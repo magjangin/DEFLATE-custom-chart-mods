@@ -409,6 +409,16 @@ namespace DEFLATE_custom_chart.Core
                     ? Chart
                     : ParseSingleBmsChart(HardBmsFilePath, "Hard", targetSampleRate);
             }
+
+            // info.txt에 하위 폴더 차트만 지정된 경우(폴더 루트에 BMS 없음)에도 기본 Chart 폴백과 아티스트를 보완한다.
+            if (Chart == null)
+            {
+                Chart = NormalChart ?? HardChart ?? EasyChart;
+                if (Chart != null && !_artistFromInfo && !string.IsNullOrWhiteSpace(Chart.Header?.Artist))
+                {
+                    Meta.Artist = Chart.Header.Artist.Trim();
+                }
+            }
         }
 
         // =========================================================================

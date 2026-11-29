@@ -2,6 +2,41 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.11] - 2026-11-29
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 버그 수정 및 파서 정합성 강화
+- **BMS 홀드 집계 누적 및 `#LNOBJ` 고아 꼬리 제거 (`BmsParser`):**
+  - 5x/6x LN 채널과 키음 기반 홀드가 혼재된 차트에서 `PairHoldNotesByKeysound`가 기존 `HoldPairedCount`/`HoldOrphanHeadCount`를 덮어쓰던 버그를 누적(`+=`)으로 수정.
+  - `#LNOBJ`가 채널 첫 노트이거나 연속 등장할 때 유령 단타로 남던 고아 Tail을 제거하고 `HoldPairedCount`/`HoldOrphanTailCount`에 정확히 반영.
+  - `#BPM`, `#BPMxx`, `#STOP`, `#STOPxx`, `#XXX02` 파싱 시 비유한 숫자(`Infinity`/`NaN`)를 차단해 타임라인 오염을 방지하고, 미사용 죽은 코드(`IsAllZerosOrEmpty`)를 제거.
+- **`info.txt` 주석 줄 오파싱 수정 (`SongInfoParser`):**
+  - `#` 또는 `//`로 시작하는 주석 줄에 `제목 :` 같은 키워드가 포함되면 실제 메타데이터를 덮어쓰던 문제를 수정하고, 리터럴 BOM 문자를 명시적 `\uFEFF`로 정리.
+- **하위 폴더 난이도 차트 전용 곡 폴백 (`CustomSongEntry`):**
+  - 곡 폴더 루트에 `.bms`가 없고 `info.txt`에만 난이도별 차트 경로가 지정된 경우에도 기본 `Chart` 폴백(`Normal → Hard → Easy`)과 BMS `#ARTIST` 보완이 동작하도록 수정.
+
+### 업데이트 내성 강화
+- **`GameData.nowDifficulty` 및 `targetKorePath` 내성 리플렉션 전면 적용:**
+  - `HwaAssetManager.ReadGameDataDifficulty` 공용 헬퍼를 신설해 `InGameRhythmHooks`, `LoadingSceneHooks`, `SongListHooks`, `AssetManagerHooks`, `SmokeTest` 전체가 `MemberFallbacks.GameData.Difficulty` 백업 리플렉션을 공유하도록 단일화.
+  - `RhythmGameController.Start`의 `targetKorePath` 읽기에도 `MemberFallbacks.GameData.TargetKorePath` 적용.
+- **리플렉션 헬퍼 안정화 (`Il2CppReflectionHelper`):**
+  - `SafeCast`/`TryInvokeParameterlessMethod` 실패 시 반복 경고 스팸을 `WarnOnce`로 억제하고, `TryConvertValue`에 Enum 변환 지원을 추가.
+
+### 병목 해결
+- **`LogLevel=0` 핫패스·씬 전환 IL2CPP 호출 제거:**
+  - `SongListHooks`: 곡 목록 진입 시 `LogLevel=0`에서 커스텀 곡마다 `CustomTrackWrapper`(18개 IL2CPP 프로퍼티 읽기)를 생성하던 병목 제거, 커서 이동(`SetSelected`) 시 `cover.sprite.name` 마샬링을 `ModLog.IsDebug` 안으로 이동.
+  - `InGameRhythmHooks` & `LoadingSceneHooks`: `InitializeKoreographyTracks`의 `totalEvents` 전수 순회, `LoadingGamePlay.Start`의 상세 로그용 리플렉션 읽기, `BuildBmsLineBarEvents`의 분포 문자열 조립을 `ModLog.IsVerbose` 안으로 이동.
+  - `BuildBmsLineBarEvents`: 원본 라인바 `IPayload` 설명 결과를 `payload.Pointer`별로 캐싱해 곡 시작 시 500+회 반복되던 IL2CPP `TryCast` 호출을 최소화.
+- **자료구조 최적화:**
+  - `BmsParser.CalculateMeasureStartTicks`: 연속 정수 마디 인덱스를 `Dictionary<int, double>`에서 `double[]` 배열로 전환해 마디·노트·라인바 패스의 해시 조회 제거.
+  - `SongInjectorHooks`: 기존 사본 재사용 판별을 `List.Contains`/`Remove` O(M)에서 `HashSet` O(1)로 개선.
+
+### 문서화 & 테스트
+- `docs/bms_mapping_spec.md`, `docs/custom_asset_modding_guide.md`, `README.md`의 구버전 설명(5x/6x LN·`#STOPxx`·BGA 확장 포맷·PNG Mipmap/FullRect·`BlockSave` 동작)을 최신 코드 기준으로 현행화.
+- 오프라인 단위 테스트 4개 추가 (총 70개 전체 통과): LN+키음 혼재 집계, `#LNOBJ` 고아 Tail 제거, 비유한 BPM/STOP/마디배율 방어, `info.txt` 주석 줄 무시.
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), 훅 대상 대조 0건.
+
 ## [1.1.10] - 2026-11-28
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

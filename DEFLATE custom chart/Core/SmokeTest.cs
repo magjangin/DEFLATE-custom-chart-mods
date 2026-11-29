@@ -243,7 +243,7 @@ namespace DEFLATE_custom_chart.Core
                 bool bgmPlaying = audio != null && audio.isPlaying && !audio.mute;
                 float t2 = audio != null ? audio.time : -1f;
                 bool bgmAdvancing = t1 >= 0f && t2 - t1 >= BgmProgressSeconds * 0.5f;
-                int currentDiff = controller != null && controller.gameData != null ? (int)controller.gameData.nowDifficulty : 1;
+                int currentDiff = HwaAssetManager.ReadGameDataDifficulty(controller.gameData, 1);
                 var activeChart = HwaAssetManager.GetLoadedBmsChart(currentDiff) ?? HwaAssetManager.LoadedBmsChart;
                 bool hasChart = activeChart != null;
                 int chartNotes = hasChart ? activeChart.Notes.Count : 0;

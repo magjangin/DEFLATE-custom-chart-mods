@@ -78,11 +78,7 @@ namespace DEFLATE_custom_chart.Hooks
 
         private static int GetCurrentDifficulty(RhythmGameController instance)
         {
-            if (instance != null && instance.gameData != null)
-            {
-                return (int)instance.gameData.nowDifficulty;
-            }
-            return 1; // 기본 Normal (1)
+            return instance != null ? HwaAssetManager.ReadGameDataDifficulty(instance.gameData, 1) : 1;
         }
 
         private static BmsChart GetActiveChartForGame(RhythmGameController instance)
@@ -276,12 +272,15 @@ namespace DEFLATE_custom_chart.Hooks
                         var gd = __instance.gameData;
                         string nowTrackId = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackID, "NowTrackID", MemberFallbacks.GameData.TrackId, string.Empty);
                         string nowTrackTitle = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackTitle, "NowTrackTitle", MemberFallbacks.GameData.Title, string.Empty);
-                        string nowTrackAuthor = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackAurthor, "NowTrackAurthor", MemberFallbacks.GameData.Author, string.Empty);
-
-                        ModLog.Verbose($"  - 곡 ID:        {nowTrackId}");
-                        ModLog.Verbose($"  - 곡 제목:      {nowTrackTitle}");
-                        ModLog.Verbose($"  - 곡 아티스트:   {nowTrackAuthor}");
-                        ModLog.Verbose($"  - 타겟 차트 Key: {gd.targetKorePath}");
+                        if (ModLog.IsVerbose)
+                        {
+                            string nowTrackAuthor = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackAurthor, "NowTrackAurthor", MemberFallbacks.GameData.Author, string.Empty);
+                            string targetKorePath = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.targetKorePath, "targetKorePath", MemberFallbacks.GameData.TargetKorePath, string.Empty);
+                            ModLog.Verbose($"  - 곡 ID:        {nowTrackId}");
+                            ModLog.Verbose($"  - 곡 제목:      {nowTrackTitle}");
+                            ModLog.Verbose($"  - 곡 아티스트:   {nowTrackAuthor}");
+                            ModLog.Verbose($"  - 타겟 차트 Key: {targetKorePath}");
+                        }
 
                         // hwa/ 커스텀 png·bga·bgm 에셋을 사본(테스트 곡)에만 적용하기 위한 활성 트랙 갱신
                         isTargetTrack = HwaAssetManager.SetActiveTrack(nowTrackId, nowTrackTitle);
@@ -394,7 +393,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     var koreo = __instance.playingKoreo;
                     int totalEvents = 0;
-                    if (koreo.Tracks != null)
+                    if (ModLog.IsVerbose && koreo.Tracks != null)
                     {
                         for (int i = 0; i < koreo.Tracks.Count; i++)
                         {
@@ -692,6 +691,7 @@ namespace DEFLATE_custom_chart.Hooks
                 int originalCount = original != null ? original.Count : 0;
                 var payloadCounts = new Dictionary<string, int>();
                 var payloadSamples = new Dictionary<string, IPayload>();
+                var payloadKeyByPtr = new Dictionary<IntPtr, string>();
                 int span = 0;
                 int firstStart = -1, lastStart = -1;
 
@@ -708,7 +708,20 @@ namespace DEFLATE_custom_chart.Hooks
                     lastStart = ev.StartSample;
 
                     var payload = ev.Payload;
-                    string key = DescribePayload(payload);
+                    string key;
+                    if (payload == null)
+                    {
+                        key = "없음";
+                    }
+                    else
+                    {
+                        IntPtr ptr = payload.Pointer;
+                        if (!payloadKeyByPtr.TryGetValue(ptr, out key))
+                        {
+                            key = DescribePayload(payload);
+                            payloadKeyByPtr[ptr] = key;
+                        }
+                    }
                     payloadCounts[key] = payloadCounts.TryGetValue(key, out int c) ? c + 1 : 1;
                     if (!payloadSamples.ContainsKey(key)) payloadSamples[key] = payload;
                 }
@@ -740,13 +753,16 @@ namespace DEFLATE_custom_chart.Hooks
                     if (bar.IsMeasureStart) measureLines++;
                 }
 
-                var dist = new List<string>();
-                foreach (var kv in payloadCounts) dist.Add($"{kv.Key}={kv.Value}");
-                int avgInterval = originalCount > 1 ? (lastStart - firstStart) / (originalCount - 1) : 0;
-
                 _summaryBarLines = events.Count;
-                ModLog.Verbose($"[★ HWA BMS 라인바 주입 ★] ({source}) trackID='{trackID}' | 원본 {originalCount}개 ➔ BMS {events.Count}개 (마디선 {measureLines} / 박자선 {events.Count - measureLines})");
-                ModLog.Verbose($"  - 원본 페이로드 분포: [{string.Join(", ", dist)}] | 마디선←'{measureKey}' 박자선←'{beatKey}' | 이벤트 길이 {span}샘플 | 원본 평균 간격 {avgInterval}샘플");
+                if (ModLog.IsVerbose)
+                {
+                    var dist = new List<string>(payloadCounts.Count);
+                    foreach (var kv in payloadCounts) dist.Add($"{kv.Key}={kv.Value}");
+                    int avgInterval = originalCount > 1 ? (lastStart - firstStart) / (originalCount - 1) : 0;
+
+                    ModLog.Verbose($"[★ HWA BMS 라인바 주입 ★] ({source}) trackID='{trackID}' | 원본 {originalCount}개 ➔ BMS {events.Count}개 (마디선 {measureLines} / 박자선 {events.Count - measureLines})");
+                    ModLog.Verbose($"  - 원본 페이로드 분포: [{string.Join(", ", dist)}] | 마디선←'{measureKey}' 박자선←'{beatKey}' | 이벤트 길이 {span}샘플 | 원본 평균 간격 {avgInterval}샘플");
+                }
                 return events;
             }
             catch (Exception ex)
