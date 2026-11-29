@@ -287,5 +287,59 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(1.0, chart.Notes[0].TimeSeconds, 6);
             Assert.Equal(3.0, chart.Notes[1].TimeSeconds, 6);
         }
+
+        [Fact]
+        public void LN_채널과_키음_홀드가_혼재된_차트에서_홀드_집계가_누적된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 kick.wav",
+                "#WAV02 홀드 시작.wav",
+                "#WAV03 홀드 끝.wav",
+                "#00051:01000100", // 5x LN 1쌍
+                "#00056:01",       // 5x LN 고아 Head 1개
+                "#00116:0203",     // 키음 홀드 1쌍
+                "#00111:03");      // 키음 고아 Tail 1개
+
+            Assert.Equal(2, chart.HoldPairedCount);
+            Assert.Equal(1, chart.HoldOrphanHeadCount);
+            Assert.Equal(1, chart.HoldOrphanTailCount);
+        }
+
+        [Fact]
+        public void LNOBJ_고아_꼬리는_유령_단타로_남지_않고_제거된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#LNOBJ ZZ",
+                "#00016:ZZ01ZZ", // 첫 ZZ는 고아 Tail(제거), 뒤 01~ZZ는 1쌍
+                "#00011:ZZZZ");  // 둘 다 고아 Tail(제거)
+
+            var note = Assert.Single(chart.Notes);
+            Assert.True(note.IsLongNote);
+            Assert.Equal(1, chart.HoldPairedCount);
+            Assert.Equal(3, chart.HoldOrphanTailCount);
+        }
+
+        [Fact]
+        public void 비유한_BPM_STOP_마디배율은_무시되고_타임라인이_오염되지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#BPM Infinity",
+                "#BPM01 Infinity",
+                "#STOPZZ Infinity",
+                "#00002:Infinity",
+                "#00008:01",
+                "#00009:ZZ",
+                "#00116:01");
+
+            Assert.Equal(120f, chart.Header.InitialBpm);
+            Assert.Empty(chart.Header.BpmTable);
+            Assert.Empty(chart.Header.StopTable);
+            var note = Assert.Single(chart.Notes);
+            Assert.True(double.IsFinite(note.TimeSeconds));
+            Assert.Equal(2.0, note.TimeSeconds, 6);
+        }
     }
 }

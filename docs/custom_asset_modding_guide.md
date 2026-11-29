@@ -53,12 +53,14 @@ DEFLATE/
 
 **곡 폴더 안의 파일 고르기 (`CustomSongEntry.ScanFiles`)**
 - BGM: `.ogg` › 이름에 `music`/`bgm`/`song`/`track`/`audio`가 들어간 파일 › 용량이 큰 파일 순 (지원 확장자 `.ogg`/`.wav`/`.mp3`)
-- BGA: 처음 나오는 `.mp4` / 커버: 이름에 `cover`·`jacket`·`thumbnail`·`thumb`·`커버`·`자켓`이 들어간 `.png`/`.jpg`가 우선, 없으면 처음 나오는 `.png` / 차트: 처음 나오는 `.bms`·`.bme`·`.bml`
-- 메타데이터: `info.txt` 우선, 없으면 처음 나오는 `.txt`
+- BGA: `.mp4`/`.webm`/`.mov`/`.m4v` 지원 (`BgaRank`: 이름에 `pv`/`bga`/`video`/`movie`/`영상`이 들어간 파일 우선)
+- 커버: 이름에 `cover`·`jacket`·`thumbnail`·`thumb`·`커버`·`자켓`이 들어간 `.png`/`.jpg`가 우선, 없으면 처음 나오는 `.png`
+- 차트: `.bms`·`.bme`·`.bml` 지원. `info.txt`의 `chart_easy`/`chart_normal`/`chart_hard` 지정을 최우선으로 쓰고, 없으면 파일명의 난이도 키워드(`easy`/`normal`/`hard` 등)를 자동 매칭하며, 미지정 난이도는 기본 BMS로 폴백
+- 메타데이터: `info.txt` 우선, 없으면 처음 나오는 `.txt` (`#`, `//` 주석 줄은 무시)
 
 ### 🖼️ PNG Cover Sprite Caching & Filtering
-- `ImageConversion.LoadImage`를 통해 PNG 바이트 데이터를 `Texture2D`로 읽어옵니다.
-- 축소/확대 시 발생하는 계단 현상(자글거리는 그래픽 노이즈) 방지를 위해 `FilterMode.Bilinear` 및 `TextureWrapMode.Clamp`, Mipmap 활성화를 적용합니다.
+- `ImageConversion.LoadImage`를 통해 PNG/JPG 바이트 데이터를 `Texture2D`(RGBA32, Mipmap 비활성화)로 읽어옵니다.
+- UI 전용 스프라이트이므로 Mipmap을 끄고(`false`) `SpriteMeshType.FullRect`를 사용해 메모리(+33%)와 윤곽 메시 계산 비용을 줄이며, `FilterMode.Bilinear` 및 `TextureWrapMode.Clamp`를 적용합니다. 2048×2048 초과 이미지는 로그로 경고합니다.
 - 중복 재할당 및 프레임 노이즈를 억제하기 위해 동일 스프라이트 할당 검사를 수행합니다.
 
 ### 🎬 VideoPlayer Addressables Override Pattern

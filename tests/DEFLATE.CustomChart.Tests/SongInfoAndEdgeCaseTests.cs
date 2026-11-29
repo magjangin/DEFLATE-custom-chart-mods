@@ -101,6 +101,20 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("normal.bme", info.NormalChart);
             Assert.Equal("hd.bms", info.HardChart);
         }
+
+        [Fact]
+        public void info_txt의_주석_줄은_메타데이터를_덮어쓰지_않는다()
+        {
+            var info = Parse(
+                "# 제목 : 주석 제목",
+                "// artist : 주석 아티스트",
+                "제목 : 실제 제목",
+                "artist : 실제 아티스트",
+                "  # title : 뒤늦은 주석");
+
+            Assert.Equal("실제 제목", info.Title);
+            Assert.Equal("실제 아티스트", info.Artist);
+        }
     }
 
     /// <summary>기존 테스트가 다루지 않던 BMS 파서 경로.</summary>

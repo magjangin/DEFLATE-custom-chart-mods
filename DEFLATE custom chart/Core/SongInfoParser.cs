@@ -49,10 +49,13 @@ namespace DEFLATE_custom_chart.Core
             {
                 if (string.IsNullOrWhiteSpace(raw)) continue;
 
-                string[] parts = raw.Split(Separators, 2);
+                string trimmedLine = raw.TrimStart('\uFEFF').TrimStart();
+                if (trimmedLine.Length == 0 || trimmedLine[0] == '#' || trimmedLine.StartsWith("//", StringComparison.Ordinal)) continue;
+
+                string[] parts = trimmedLine.Split(Separators, 2);
                 if (parts.Length < 2) continue;
 
-                string key = parts[0].Trim().TrimStart('﻿').Trim().ToLowerInvariant();
+                string key = parts[0].Trim().ToLowerInvariant();
                 string val = parts[1].Trim();
                 if (key.Length == 0 || val.Length == 0) continue;
 
@@ -106,7 +109,7 @@ namespace DEFLATE_custom_chart.Core
             while (i < val.Length && !char.IsDigit(val[i])) i++;
             int start = i;
             while (i < val.Length && char.IsDigit(val[i])) i++;
-            return i > start && int.TryParse(val.Substring(start, i - start), out level);
+            return i > start && int.TryParse(val.Substring(start, i - start), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out level);
         }
     }
 }

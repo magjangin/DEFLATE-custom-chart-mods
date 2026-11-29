@@ -23,26 +23,29 @@ namespace DEFLATE_custom_chart.Hooks
                     if (__instance == null || __instance.tracks == null) return;
 
                     // 117+곡 전체 카탈로그 덤프는 씬 진입마다 ~1,000줄 I/O 스팸 및 117개 래퍼 할당 병목을 유발하므로
-                    // 요약 + 주입된 커스텀 곡만 간결하게 기록한다.
-                    int customCount = 0;
-                    for (int i = 0; i < __instance.tracks.Length; i++)
+                    // LogLevel >= 1에서만 커스텀 곡 요약을 기록한다(LogLevel=0에서는 래퍼 생성과 18개 IL2CPP 읽기도 생략).
+                    if (ModLog.IsVerbose)
                     {
-                        var track = __instance.tracks[i];
-                        if (!SongInjectorHooks.IsCustomBlock(track)) continue;
+                        int customCount = 0;
+                        for (int i = 0; i < __instance.tracks.Length; i++)
+                        {
+                            var track = __instance.tracks[i];
+                            if (!SongInjectorHooks.IsCustomBlock(track)) continue;
 
-                        customCount++;
-                        try
-                        {
-                            var wrapped = new CustomTrackWrapper(track);
-                            ModLog.Verbose($"  [커스텀 트랙 #{i + 1}] '{wrapped.Title}' / {wrapped.Artist} (앨범: '{wrapped.AlbumName}', ID: {wrapped.UniqueID}, ★{wrapped.EZ_Star}/{wrapped.NM_Star}/{wrapped.HD_Star})");
+                            customCount++;
+                            try
+                            {
+                                var wrapped = new CustomTrackWrapper(track);
+                                ModLog.Verbose($"  [커스텀 트랙 #{i + 1}] '{wrapped.Title}' / {wrapped.Artist} (앨범: '{wrapped.AlbumName}', ID: {wrapped.UniqueID}, ★{wrapped.EZ_Star}/{wrapped.NM_Star}/{wrapped.HD_Star})");
+                            }
+                            catch (Exception trackEx)
+                            {
+                                MelonLogger.Warning($"[곡 목록 스캔] 커스텀 트랙 #{i + 1} 로깅 중 예외: {trackEx.Message}");
+                            }
                         }
-                        catch (Exception trackEx)
-                        {
-                            MelonLogger.Warning($"[곡 목록 스캔] 커스텀 트랙 #{i + 1} 로깅 중 예외: {trackEx.Message}");
-                        }
+
+                        ModLog.Verbose($"[곡 목록 카탈로그] 총 {__instance.tracks.Length}곡 (커스텀 {customCount}곡)");
                     }
-
-                    ModLog.Verbose($"[곡 목록 카탈로그] 총 {__instance.tracks.Length}곡 (커스텀 {customCount}곡)");
 
                     // config.txt SmokeTest=1이면 첫 커스텀 곡을 자동 선택·플레이해 파이프라인 전체를 점검한다.
                     SmokeTest.OnSongListReady(__instance, SongInjectorHooks.IsCustomBlock);
@@ -102,8 +105,11 @@ namespace DEFLATE_custom_chart.Hooks
                         HwaAssetManager.ApplyCustomCover(__instance.cover);
                     }
 
-                    string coverName = __instance.cover != null && __instance.cover.sprite != null ? __instance.cover.sprite.name : "null";
-                    ModLog.Debug($"[곡 블록 선택 감지] 인덱스: {__instance.IndexInTrackList} | 제목: '{titleText}' (ID: {uniqueId}) | UI 자켓: '{coverName}' | 커스텀 에셋 사본 여부: {isTargetTrack}");
+                    if (ModLog.IsDebug)
+                    {
+                        string coverName = __instance.cover != null && __instance.cover.sprite != null ? __instance.cover.sprite.name : "null";
+                        ModLog.Debug($"[곡 블록 선택 감지] 인덱스: {__instance.IndexInTrackList} | 제목: '{titleText}' (ID: {uniqueId}) | UI 자켓: '{coverName}' | 커스텀 에셋 사본 여부: {isTargetTrack}");
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -176,7 +182,7 @@ namespace DEFLATE_custom_chart.Hooks
                     {
                         var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
                         var customCover = HwaAssetManager.LoadCoverSprite();
-                        int targetStar = meta.GetLevelForDifficulty((int)__instance.gameData.nowDifficulty);
+                        int targetStar = meta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(__instance.gameData));
 
                         HwaAssetManager.ApplyMetaToGameData(__instance.gameData, customCover, targetStar);
 

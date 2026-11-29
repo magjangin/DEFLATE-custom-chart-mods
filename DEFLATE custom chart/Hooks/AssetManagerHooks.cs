@@ -417,7 +417,7 @@ namespace DEFLATE_custom_chart.Hooks
                     if (__instance.gameData != null)
                     {
                         var customCover = HwaAssetManager.LoadCoverSprite();
-                        int targetStar = HwaAssetManager.CurrentMeta.GetLevelForDifficulty((int)__instance.gameData.nowDifficulty);
+                        int targetStar = HwaAssetManager.CurrentMeta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(__instance.gameData));
                         HwaAssetManager.ApplyMetaToGameData(__instance.gameData, customCover, targetStar);
                         ModLog.Verbose($"[Panel_Result] GameData 메타데이터 재동기화 완료: '{HwaAssetManager.CurrentMeta.Title}' (★{targetStar})");
                     }

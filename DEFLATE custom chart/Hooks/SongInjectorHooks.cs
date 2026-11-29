@@ -51,7 +51,7 @@ namespace DEFLATE_custom_chart.Hooks
                     RefreshOriginalTitleCollisions(__instance.tracks);
 
                     // 1) 이미 이번 tracks 배열에 사본이 있는 곡은 재생성하지 않고 상태만 재동기화한다.
-                    var pending = new List<CustomSongEntry>(CustomSongLibrary.Entries);
+                    var reused = new HashSet<CustomSongEntry>();
 
                     foreach (var existing in __instance.tracks)
                     {
@@ -62,12 +62,17 @@ namespace DEFLATE_custom_chart.Hooks
 
                         var existingWrapper = new CustomTrackWrapper(existing);
                         var matched = CustomSongLibrary.FindByTitleAndAlbum(existingWrapper.Title, existingWrapper.AlbumName);
-                        if (matched == null || !pending.Contains(matched)) continue;
+                        if (matched == null || !reused.Add(matched)) continue;
 
                         CustomSongLibrary.RegisterInjectedTrack(matched, existingWrapper.UniqueID, existingWrapper.AudioKey, existingWrapper.VideoKey);
-                        pending.Remove(matched);
 
                         ModLog.Verbose($"[곡 목록 주입] 기존 사본 재사용: '{matched.Meta.Title}' (앨범: '{matched.Meta.Album}', ID: {existingWrapper.UniqueID})");
+                    }
+
+                    var pending = new List<CustomSongEntry>(CustomSongLibrary.Entries.Count - reused.Count);
+                    foreach (var entry in CustomSongLibrary.Entries)
+                    {
+                        if (!reused.Contains(entry)) pending.Add(entry);
                     }
 
                     if (pending.Count == 0)
