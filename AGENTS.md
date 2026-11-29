@@ -17,6 +17,7 @@
 > **v1.1.8 (2026-11-27, 7차 감사):** 난이도별 차트 지원(Easy/Normal/Hard BMS 파일명 패턴 및 info.txt chart_* 키 파싱, 미지정 난이도 자동 폴백) · 표준 5x/6x LN 채널 완벽 지원(`PairLongNotesFromLnChannels`, 고아 Head 단타 강등) · #STOPxx 및 09 채널 완벽 지원(정지 시간 누적 계산 및 타임라인 앵커링으로 싱크 완벽 유지) · 인게임 난이도 연동 주입 · 단위 테스트 61개(전체 통과). §16 참고.
 > **v1.1.9 (2026-11-28, 8차 감사):** BGA 비디오 지원 포맷 확장(`.mp4`/`.webm`/`.mov`/`.m4v`) 및 `BgaRank` 가중치 랭킹 시스템 · BMS 헤더 따옴표 자동 정제 및 `#PLAYER` 파싱 · `BlockSave` 원천 차단 강화(`SaveGamePlayDataToFile`, `UpdateGamePlayData`) · 결과 화면 메타데이터 재동기화 연동 · 단위 테스트 65개(전체 통과). §17 참고.
 > **v1.1.10 (2026-11-28, 9차 심층 감사):** 라인바(LineBar) 난이도별 차트 완벽 동기화 · `BlockSave` 조건부 Prepare 결함 수정(커스텀 곡 플레이 시 상시 100% 세이브 차단) · STOP 이벤트 동일 틱 노트 타이밍 정밀 보정(`PreStopTimeSeconds`) · 스모크 테스트 난이도 연동 · 단위 테스트 66개(전체 통과). §18 참고.
+> **v1.1.11 (2026-11-29, 10차 심층 감사):** BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열 전환 · `info.txt` 주석 줄 무시 · `nowDifficulty`/`targetKorePath` 내성 리플렉션 전면 단일화 · `LogLevel=0` 씬 진입/스크롤 IL2CPP 병목 및 라인바 `IPayload` 포인터 캐싱 최적화 · `docs/`·`README.md` 현행화 · 단위 테스트 70개(전체 통과). §19 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -565,6 +566,34 @@ Start-Process "steam://rungameid/3921360"
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 66/66, 훅 대상 대조 0건.
+
+---
+
+## 19. 10차 심층 감사 기록 (2026-11-29, v1.1.11)
+
+범위: 전체 소스 파일·테스트·도구·문서 전수 감사(버그/정합성, 업데이트 내성, `LogLevel=0` IL2CPP 병목, 문서-코드 불일치 해소).
+
+**적용한 변경**
+- `BmsParser`:
+  - `PairHoldNotesByKeysound`가 `HoldPairedCount`/`HoldOrphanHeadCount`를 덮어쓰던(`=`) 결함을 누적(`+=`)으로 수정해 5x/6x LN과 키음 홀드 혼재 차트 집계 보존.
+  - `PairLongNotes`(`#LNOBJ`)에서 첫 노트·연속 `#LNOBJ` 고아 Tail이 유령 단타로 남던 문제를 제거하고 `HoldPairedCount`/`HoldOrphanTailCount` 반영.
+  - `#BPM`/`#BPMxx`/`#STOP`/`#STOPxx`/`#XXX02` 파싱에 `IsFinite` 검사 추가, 미사용 죽은 메서드 `IsAllZerosOrEmpty` 제거.
+  - `CalculateMeasureStartTicks`를 `Dictionary<int, double>`에서 `double[]` 배열로 전환해 후속 3개 패스의 해시 조회 제거.
+- `SongInfoParser`: `#` 및 `//` 주석 줄이 메타데이터를 덮어쓰던 버그 수정, 리터럴 BOM을 `'\uFEFF'`로 명시, `TryParseLevel`에 `InvariantCulture` 적용.
+- `CustomSongEntry`: 폴더 루트에 BMS가 없고 `info.txt`에만 난이도별 차트 경로가 있을 때 기본 `Chart` 폴백(`Normal ?? Hard ?? Easy`) 및 `#ARTIST` 보완 추가.
+- `HwaAssetManager` & `Il2CppReflectionHelper`:
+  - `HwaAssetManager.ReadGameDataDifficulty` 헬퍼를 신설해 5개 파일(`InGameRhythmHooks`, `LoadingSceneHooks`, `SongListHooks`, `AssetManagerHooks`, `SmokeTest`)의 직접 `(int)gd.nowDifficulty` 접근을 `MemberFallbacks.GameData.Difficulty` 내성 리플렉션으로 단일화.
+  - `Il2CppReflectionHelper.SafeCast`/`TryInvokeParameterlessMethod` 경고 스팸을 `WarnOnce`로 통일, `TryConvertValue`에 Enum 변환 지원 추가.
+- `Hooks` 병목 해결:
+  - `SongListHooks`: `LogLevel=0`에서 `MainTrackList.Start`의 커스텀 곡별 `CustomTrackWrapper` 생성(18개 IL2CPP 읽기)과 `SetSelected`의 `cover.sprite.name` 마샬링 제거.
+  - `InGameRhythmHooks` & `LoadingSceneHooks`: `totalEvents` 전수 순회, `targetKorePath`·로딩 상세 로그 리플렉션 읽기, 라인바 분포 조립을 `ModLog.IsVerbose`로 가드. `BuildBmsLineBarEvents`에서 `IPayload.Pointer` 기반 `DescribePayload` 캐싱으로 500+회 중복 `TryCast` 제거.
+  - `SongInjectorHooks`: 기존 사본 재사용 추적을 `List.Contains`/`Remove`에서 `HashSet` O(1)로 개선.
+- 문서화 강화: `docs/bms_mapping_spec.md`, `docs/custom_asset_modding_guide.md`, `README.md`의 구버전 설명을 v1.1.8~1.1.11 구현에 맞게 전면 현행화.
+- `DEFLATE.CustomChart.Tests`: 단위 테스트 4개 추가 (총 70개 전체 통과).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 70/70, 훅 대상 대조 0건.
+
 
 
 

@@ -8,7 +8,7 @@ DEFLATE (`dizzylab.castor`, Unity / Il2Cpp) 리듬게임을 위한 **MelonLoader
 - **앨범/곡 폴더 라이브러리 (`CustomSongLibrary`)**: `hwa/` 아래 폴더를 스캔해 여러 커스텀 곡을 앨범 단위로 카탈로그화
 - **곡 복제 주입 (`SongInjectorHooks`)**: 기존 트랙을 `CustomTrackWrapper`로 캐스트·복사해, 커스텀 곡 수만큼 새 `MainTrackListBlock` 인스턴스를 곡 목록에 주입 (ID 재생성 실패 시 자동 폴백 고유 ID 부여 및 안전 가드 내장)
 - **BMS 차트 주입 (`BmsParser` / `BmsLaneMapper`)**: 곡 폴더의 BMS를 읽어 레인 노트·홀드·드롭 노트로 바꾸고, 라인바(마디선/박자선)도 BMS 기준으로 다시 만듦 — 규격은 [docs/bms_mapping_spec.md](docs/bms_mapping_spec.md)
-- **커스텀 에셋 오버라이드 (`HwaAssetManager`)**: 선택된 커스텀 곡 폴더의 PNG 자켓·MP4 BGA·BGM 오디오를 주입된 사본에만 적용 (원본 곡은 그대로 유지)
+- **커스텀 에셋 오버라이드 (`HwaAssetManager`)**: 선택된 커스텀 곡 폴더의 PNG/JPG 자켓·BGA(`.mp4`/`.webm`/`.mov`/`.m4v`)·BGM(`.ogg`/`.wav`/`.mp3`)을 주입된 사본에만 적용 (원본 곡은 그대로 유지)
 - **곡 목록 프리뷰까지 연동**: 목록에서 커서를 옮길 때의 PV 자동 미리보기(BGA/BGM)에도 커스텀 에셋 적용. 사본이 원곡에서 물려받은 오디오·영상 Key 요청만 바꾸므로 다른 곡 미리보기·인게임 로드에는 끼어들지 않음
 - **게임 업데이트 내성**: 필드·프로퍼티 이름이 바뀌면 후보 이름으로 대신 읽고(`Il2CppReflectionHelper`), 깨진 훅만 빠지고 나머지는 계속 동작(`SafePatcher`). 시작 로그에 게임 빌드 불일치 경고, 플레이 중 BMS 주입이 빠지면 경고
 - **텍스트 인코딩 자동 판별 (`TextDecoder`)**: BMS·info.txt·config.txt를 UTF-8/BOM, Shift-JIS, CP949(EUC-KR), GB18030 중 맞는 것으로 읽음 (일본어 BMS의 제목·키음 이름이 깨지지 않음)
@@ -48,7 +48,7 @@ hwa/
 - 하이햇/킥·스네어는 키음 파일명으로 정합니다: 이름에 `kick`·`snare` 또는 `킥`·`스네어`가 있으면 킥·스네어, 나머지는 하이햇([매핑 명세](docs/bms_mapping_spec.md)).
 - BMS·info.txt는 UTF-8이 아니어도 됩니다(Shift-JIS, CP949 자동 판별).
 - BMS의 `#RANDOM` 분기는 1번 분기(`#IF 1`)만 읽습니다. 롱노트는 키음 이름("홀드 시작/홀드 끝"), `#LNOBJ`, 또는 표준 5x/6x LN 채널을 지원하며, `#STOPxx` 및 `09` 채널 정지 기믹도 지원합니다.
-- 곡 폴더로 인정되는 조건: `info.txt`(또는 다른 `.txt`) · BMS 차트(`.bms`/`.bme`/`.bml`) · `.png` · `.mp4` 중 하나라도 폴더에 직접 있을 것 (`.wav`만 모아둔 키음 폴더는 자동으로 제외됩니다)
+- 곡 폴더로 인정되는 조건: `info.txt`(또는 다른 `.txt`) · BMS 차트(`.bms`/`.bme`/`.bml`) · 커버 이미지(`.png` 등) · BGA 영상(`.mp4`/`.webm`/`.mov`/`.m4v`) 중 하나라도 폴더에 직접 있을 것 (`.wav`만 모아둔 키음 폴더는 자동으로 제외됩니다)
   - 메타데이터 파일은 `info.txt`를 우선하고, 없으면 처음 나오는 `.txt`를 씁니다
   - BGM은 `.ogg` › 이름에 `music`/`bgm`/`song`/`track`/`audio`가 들어간 파일 › 용량이 큰 파일 순으로 고릅니다 (지원: `.ogg`/`.wav`/`.mp3`)
   - 곡 제목은 `info.txt`의 `title`, 없으면 곡 폴더 이름 / 앨범명은 `info.txt`의 `album`, 없으면 앨범 폴더 이름을 씁니다
@@ -72,6 +72,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 ```
 
 - `앨범 아티스트`(album artist)는 무시합니다(곡 아티스트를 덮어쓰지 않게).
+- `#` 또는 `//`로 시작하는 주석 줄은 무시합니다.
 - 메모장 ANSI(CP949)·UTF-8 모두 읽습니다.
 
 3. 첫 실행 시 `savecustomkey/config.txt`가 만들어집니다. 아래 [설정](#설정-savecustomkeyconfigtxt)을 참고하세요.
@@ -98,7 +99,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 
 > 키 이름을 잘못 쓰면(예: `NoteSwy=1`) 그 줄은 무시되고 로그에 `[ModConfig] … 알 수 없는 설정 키` 경고와 비슷한 키 제안이 남습니다.
 
-> **`BlockSave=1` 주의:** 점수만 막는 것이 아니라 커스텀 곡/원곡 구분 없이 `GameData.SaveGameData` 호출 자체를 건너뜁니다. `GameData`에 함께 들어 있는 키 설정·볼륨·입력 지연(InputDelay/VisualOffset)·즐겨찾기·플레이어 레벨/경험치·구매 목록·점수도 저장되지 않습니다. 게임 설정을 바꿔야 할 때는 `BlockSave=0`으로 두세요.
+> **`BlockSave` 동작 안내:** `BlockSave=1`(기본값)이면 원곡·커스텀 곡 구분 없이 `GameData` 저장 호출(`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`)을 차단합니다(키 설정·볼륨·오프셋 등도 저장되지 않음). 게임 설정을 저장하거나 원곡 기록을 남기려면 `BlockSave=0`으로 두세요 — `BlockSave=0`이어도 **커스텀 곡 플레이 중에는** 세이브·랭킹 오염을 막기 위해 자동으로 저장을 차단합니다.
 
 ## 빌드
 

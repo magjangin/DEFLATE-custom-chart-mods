@@ -112,7 +112,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[SafeCast] {obj.GetType().Name} -> {typeof(T).Name} Il2Cpp TryCast 실패: {ex.Message}");
+                    WarnOnce($"safecast:{obj.GetType().FullName}:{typeof(T).FullName}",
+                        $"[SafeCast] {obj.GetType().Name} -> {typeof(T).Name} Il2Cpp TryCast 실패: {ex.Message}");
                 }
             }
             return null;
@@ -376,7 +377,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[InvokeMethodResilient] 리플렉션 '{name}' 호출 실패: {ex.Message}");
+                WarnOnce($"invokerefl:{targetType.FullName}:{name}",
+                    $"[InvokeMethodResilient] 리플렉션 '{name}' 호출 실패: {ex.Message}");
                 return false;
             }
         }
@@ -398,6 +400,15 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
 
                 Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+                if (underlying.IsEnum)
+                {
+                    object parsed = val is string s
+                        ? Enum.Parse(underlying, s, true)
+                        : Enum.ToObject(underlying, val);
+                    result = (T)parsed;
+                    return true;
+                }
+
                 result = (T)Convert.ChangeType(val, underlying, System.Globalization.CultureInfo.InvariantCulture);
                 return true;
             }

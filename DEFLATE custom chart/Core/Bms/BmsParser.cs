@@ -27,16 +27,6 @@ namespace DEFLATE_custom_chart.Core.Bms
             return true;
         }
 
-        private static bool IsAllZerosOrEmpty(string line, int start)
-        {
-            for (int i = start; i < line.Length; i++)
-            {
-                char c = line[i];
-                if (c != '0' && !char.IsWhiteSpace(c)) return false;
-            }
-            return true;
-        }
-
         private static bool TryParse3Digits(string line, int startIndex, out int value)
         {
             value = 0;
@@ -191,7 +181,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 if (channel == "02")
                 {
                     string data = line.Substring(7).Trim();
-                    if (float.TryParse(data, NumberStyles.Any, CultureInfo.InvariantCulture, out float lenMult) && lenMult >= 0f)
+                    if (float.TryParse(data, NumberStyles.Any, CultureInfo.InvariantCulture, out float lenMult) && float.IsFinite(lenMult) && lenMult >= 0f)
                     {
                         measureLengths[measure] = lenMult;
                     }
@@ -229,7 +219,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && char.IsWhiteSpace(line[4]))
             {
                 // "#BPM 150" / "#BPM\t150" (공백·탭 모두) ➔ 초기 BPM
-                if (float.TryParse(ExtractHeaderValue(line, "#BPM"), NumberStyles.Any, CultureInfo.InvariantCulture, out float bpm) && bpm > 0f)
+                if (float.TryParse(ExtractHeaderValue(line, "#BPM"), NumberStyles.Any, CultureInfo.InvariantCulture, out float bpm) && float.IsFinite(bpm) && bpm > 0f)
                 {
                     chart.Header.InitialBpm = bpm;
                 }
@@ -273,7 +263,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
                     string stopKey = line.Substring(5, noteWidth).ToUpperInvariant();
                     string stopStr = line.Substring(5 + noteWidth).Trim().Trim('\"', '\'').Trim();
-                    if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double exStop) && exStop > 0)
+                    if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double exStop) && double.IsFinite(exStop) && exStop > 0)
                     {
                         chart.Header.StopTable[stopKey] = exStop;
                     }
@@ -282,7 +272,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 {
                     // "#STOP 192" 단일 기본 정지값 (01 키로 등록)
                     string stopStr = ExtractHeaderValue(line, "#STOP").Trim('\"', '\'').Trim();
-                    if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double defStop) && defStop > 0)
+                    if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double defStop) && double.IsFinite(defStop) && defStop > 0)
                     {
                         chart.Header.StopTable["01"] = defStop;
                     }
@@ -299,7 +289,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
                 string bpmKey = line.Substring(4, noteWidth).ToUpperInvariant();
                 string bpmStr = line.Substring(4 + noteWidth).Trim().Trim('\"', '\'').Trim();
-                if (float.TryParse(bpmStr, NumberStyles.Any, CultureInfo.InvariantCulture, out float exBpm))
+                if (float.TryParse(bpmStr, NumberStyles.Any, CultureInfo.InvariantCulture, out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
                 {
                     chart.Header.BpmTable[bpmKey] = exBpm;
                 }
@@ -328,10 +318,11 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         /// <summary>
         /// 변박자(#XXX02)를 고려하여 각 마디의 시작 Tick 위치를 구합니다.
+        /// 연속 정수 마디 인덱스(0..maxMeasure+1)를 배열로 반환해 후속 패스의 해시 조회를 제거합니다.
         /// </summary>
-        private Dictionary<int, double> CalculateMeasureStartTicks(Dictionary<int, float> measureLengths, int maxMeasure)
+        private double[] CalculateMeasureStartTicks(Dictionary<int, float> measureLengths, int maxMeasure)
         {
-            var startTicks = new Dictionary<int, double>();
+            var startTicks = new double[maxMeasure + 2];
             double currentTick = 0.0;
 
             for (int m = 0; m <= maxMeasure + 1; m++)
@@ -359,7 +350,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         private void BuildBpmTimeline(
             BmsChart chart,
             List<RawMeasureChannel> rawChannels,
-            Dictionary<int, double> measureStartTicks,
+            double[] measureStartTicks,
             int noteWidth)
         {
             chart.BpmEvents.Clear();
@@ -391,8 +382,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
 
                 int objectCount = raw.Data.Length / width;
-                double mStartTick = measureStartTicks.TryGetValue(raw.Measure, out double bms) ? bms : raw.Measure * TicksPerMeasure;
-                double mLengthTicks = (measureStartTicks.TryGetValue(raw.Measure + 1, out double bme) ? bme : (raw.Measure + 1) * TicksPerMeasure) - mStartTick;
+                double mStartTick = raw.Measure >= 0 && raw.Measure < measureStartTicks.Length ? measureStartTicks[raw.Measure] : raw.Measure * TicksPerMeasure;
+                double mLengthTicks = (raw.Measure >= 0 && raw.Measure + 1 < measureStartTicks.Length ? measureStartTicks[raw.Measure + 1] : (raw.Measure + 1) * TicksPerMeasure) - mStartTick;
 
                 for (int i = 0; i < objectCount; i++)
                 {
@@ -558,12 +549,12 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// 마디 시작마다 마디선 하나, 그 마디 안에서는 4분음표(960틱)마다 박자선 하나.
         /// 변박자(#XXX02) 마디는 길이만큼만 박자선이 들어가고, 마지막 마디 뒤에 곡을 닫는 마디선이 하나 더 붙습니다.
         /// </summary>
-        private void GenerateBarLines(BmsChart chart, Dictionary<int, double> measureStartTicks, int sampleRate)
+        private void GenerateBarLines(BmsChart chart, double[] measureStartTicks, int sampleRate)
         {
             chart.BarLines.Clear();
-            if (measureStartTicks.Count == 0) return;
+            if (measureStartTicks.Length == 0) return;
 
-            int lastMeasure = measureStartTicks.Count - 1;
+            int lastMeasure = measureStartTicks.Length - 1;
             for (int m = 0; m <= lastMeasure; m++)
             {
                 double measureStart = measureStartTicks[m];
@@ -599,7 +590,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         private void GenerateNotes(
             BmsChart chart,
             List<RawMeasureChannel> rawChannels,
-            Dictionary<int, double> measureStartTicks,
+            double[] measureStartTicks,
             int noteWidth,
             int sampleRate)
         {
@@ -617,8 +608,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
 
                 int objectCount = raw.Data.Length / noteWidth;
-                double mStartTick = measureStartTicks.TryGetValue(raw.Measure, out double ms) ? ms : raw.Measure * TicksPerMeasure;
-                double mEndTick = measureStartTicks.TryGetValue(raw.Measure + 1, out double me) ? me : (raw.Measure + 1) * TicksPerMeasure;
+                double mStartTick = raw.Measure >= 0 && raw.Measure < measureStartTicks.Length ? measureStartTicks[raw.Measure] : raw.Measure * TicksPerMeasure;
+                double mEndTick = raw.Measure >= 0 && raw.Measure + 1 < measureStartTicks.Length ? measureStartTicks[raw.Measure + 1] : (raw.Measure + 1) * TicksPerMeasure;
                 double mLengthTicks = mEndTick - mStartTick;
 
                 for (int i = 0; i < objectCount; i++)
@@ -728,23 +719,31 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             var toRemove = new HashSet<BmsNote>();
             var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
+            int paired = 0, orphanTails = 0;
 
             foreach (var orderedNotes in notesByChannel.Values)
             {
-                for (int i = 1; i < orderedNotes.Count; i++)
+                for (int i = 0; i < orderedNotes.Count; i++)
                 {
-                    if (orderedNotes[i].NoteValue != lnObjKey) continue;
+                    var tail = orderedNotes[i];
+                    if (tail.NoteValue != lnObjKey) continue;
+
+                    // Tail 전용 LNOBJ 개체는 항상 단타로 남기지 않고 제거한다.
+                    toRemove.Add(tail);
+
+                    // 바로 앞 노트가 없거나 이미 Tail로 소비된 경우 고아 Tail로 처리한다.
+                    if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || tail.Tick <= orderedNotes[i - 1].Tick)
+                    {
+                        orphanTails++;
+                        continue;
+                    }
 
                     var head = orderedNotes[i - 1];
-                    var tail = orderedNotes[i];
-
                     head.IsLongNote = true;
                     head.LongNoteEndTick = tail.Tick;
                     head.LongNoteEndTimeSeconds = tail.TimeSeconds;
                     head.LongNoteEndSamplePosition = tail.SamplePosition;
-
-                    // Tail 전용 LNOBJ 개체는 일괄 삭제 대상에 추가
-                    toRemove.Add(tail);
+                    paired++;
                 }
             }
 
@@ -752,6 +751,9 @@ namespace DEFLATE_custom_chart.Core.Bms
             {
                 chart.Notes.RemoveAll(n => toRemove.Contains(n));
             }
+
+            chart.HoldPairedCount += paired;
+            chart.HoldOrphanTailCount += orphanTails;
         }
 
         // =====================================================================
@@ -866,9 +868,9 @@ namespace DEFLATE_custom_chart.Core.Bms
                 chart.Notes.RemoveAll(n => toRemove.Contains(n));
             }
 
-            chart.HoldPairedCount = paired;
-            chart.HoldOrphanHeadCount = orphanHeads;
-            chart.HoldOrphanTailCount = orphanTails;
+            chart.HoldPairedCount += paired;
+            chart.HoldOrphanHeadCount += orphanHeads;
+            chart.HoldOrphanTailCount += orphanTails;
         }
 
         /// <summary>

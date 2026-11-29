@@ -153,6 +153,16 @@ namespace DEFLATE_custom_chart.Core
         }
 
         /// <summary>
+        /// GameData의 현재 난이도 인덱스(0=Easy, 1=Normal, 2=Hard)를 내성 리플렉션으로 읽습니다.
+        /// 게임 업데이트로 <c>nowDifficulty</c> 이름이 바뀌어도 <see cref="MemberFallbacks.GameData.Difficulty"/>로 폴백합니다.
+        /// </summary>
+        public static int ReadGameDataDifficulty(GameData gd, int fallback = 1)
+        {
+            if (gd == null) return fallback;
+            return Il2CppReflectionHelper.GetValueResilient(gd, () => (int)gd.nowDifficulty, "nowDifficulty", MemberFallbacks.GameData.Difficulty, fallback);
+        }
+
+        /// <summary>
         /// 활성 커스텀 곡 메타데이터와 커버를 GameData에 안전하게 주입합니다.
         /// 원본 오타 필드(NowTrackAurthor / NowTracLabel)가 향후 게임 패치에서 교정되더라도 폴백 리플렉션으로 동작합니다.
         /// </summary>

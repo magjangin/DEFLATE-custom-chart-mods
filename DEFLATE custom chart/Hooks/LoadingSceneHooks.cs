@@ -21,7 +21,8 @@ namespace DEFLATE_custom_chart.Hooks
                 var gd = instance.gameData;
 
                 var customCover = HwaAssetManager.LoadCoverSprite();
-                int targetStar = meta.GetLevelForDifficulty((int)gd.nowDifficulty);
+                int diffIdx = HwaAssetManager.ReadGameDataDifficulty(gd);
+                int targetStar = meta.GetLevelForDifficulty(diffIdx);
 
                 HwaAssetManager.ApplyMetaToGameData(gd, customCover, targetStar);
 
@@ -94,7 +95,7 @@ namespace DEFLATE_custom_chart.Hooks
                     if (coverBgImg != null) coverBgImg.sprite = customCover;
                 }
 
-                ModLog.Verbose($"[로딩 씬 커스텀 UI 주입] 제목: '{meta.Title}' | 아티스트: '{meta.Artist}' | 매퍼: '{meta.ChartAuthor}' | BGA: '{meta.BgaAuthor}' | 난이도: {gd.nowDifficulty}(★{targetStar}) | 앨범: '{meta.Album}'");
+                ModLog.Verbose($"[로딩 씬 커스텀 UI 주입] 제목: '{meta.Title}' | 아티스트: '{meta.Artist}' | 매퍼: '{meta.ChartAuthor}' | BGA: '{meta.BgaAuthor}' | 난이도: {diffIdx}(★{targetStar}) | 앨범: '{meta.Album}'");
             }
             catch (Exception ex)
             {
@@ -122,7 +123,7 @@ namespace DEFLATE_custom_chart.Hooks
                         MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmCoroutine(null, false));
                     }
 
-                    if (__instance == null || __instance.gameData == null) return;
+                    if (!ModLog.IsVerbose || __instance == null || __instance.gameData == null) return;
                     var gd = __instance.gameData;
 
                     var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
