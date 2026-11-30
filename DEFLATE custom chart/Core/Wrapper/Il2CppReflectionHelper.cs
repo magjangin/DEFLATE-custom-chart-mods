@@ -145,7 +145,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             Type targetType = target.GetType();
             if (!string.IsNullOrEmpty(directPropertyName) && TryReadMember(target, targetType, directPropertyName, out T directVal))
             {
-                return directVal;
+                return directVal != null ? directVal : defaultValue;
             }
 
             if (fallbackNames != null)
@@ -155,7 +155,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                     string name = fallbackNames[i];
                     if (!string.IsNullOrEmpty(name) && TryReadMember(target, targetType, name, out T fallbackVal))
                     {
-                        return fallbackVal;
+                        return fallbackVal != null ? fallbackVal : defaultValue;
                     }
                 }
             }
@@ -385,36 +385,36 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
         private static bool TryConvertValue<T>(object val, out T result)
         {
+            if (val == null)
+            {
+                result = default;
+                return !typeof(T).IsValueType || Nullable.GetUnderlyingType(typeof(T)) != null;
+            }
+
             if (val is T typedVal)
             {
                 result = typedVal;
                 return true;
             }
 
-            if (val != null)
+            if (typeof(T) == typeof(string))
             {
-                if (typeof(T) == typeof(string))
-                {
-                    result = (T)(object)val.ToString();
-                    return true;
-                }
-
-                Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-                if (underlying.IsEnum)
-                {
-                    object parsed = val is string s
-                        ? Enum.Parse(underlying, s, true)
-                        : Enum.ToObject(underlying, val);
-                    result = (T)parsed;
-                    return true;
-                }
-
-                result = (T)Convert.ChangeType(val, underlying, System.Globalization.CultureInfo.InvariantCulture);
+                result = (T)(object)val.ToString();
                 return true;
             }
 
-            result = default;
-            return false;
+            Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            if (underlying.IsEnum)
+            {
+                object parsed = val is string s
+                    ? Enum.Parse(underlying, s, true)
+                    : Enum.ToObject(underlying, val);
+                result = (T)parsed;
+                return true;
+            }
+
+            result = (T)Convert.ChangeType(val, underlying, System.Globalization.CultureInfo.InvariantCulture);
+            return true;
         }
 
         private static PropertyInfo FindPropertyResilient(Type type, string name)

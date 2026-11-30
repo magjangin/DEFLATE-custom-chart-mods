@@ -99,7 +99,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 
 > 키 이름을 잘못 쓰면(예: `NoteSwy=1`) 그 줄은 무시되고 로그에 `[ModConfig] … 알 수 없는 설정 키` 경고와 비슷한 키 제안이 남습니다.
 
-> **`BlockSave` 동작 안내:** `BlockSave=1`(기본값)이면 원곡·커스텀 곡 구분 없이 `GameData` 저장 호출(`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`)을 차단합니다(키 설정·볼륨·오프셋 등도 저장되지 않음). 게임 설정을 저장하거나 원곡 기록을 남기려면 `BlockSave=0`으로 두세요 — `BlockSave=0`이어도 **커스텀 곡 플레이 중에는** 세이브·랭킹 오염을 막기 위해 자동으로 저장을 차단합니다.
+> **`BlockSave` 동작 안내:** `BlockSave=1`(기본값)이면 원곡·커스텀 곡 구분 없이 `GameData` 저장 호출(`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`/`SaveLocalOnlyData`/`SaveCharBlockStates`/`QueueDeferredSave`)과 클라우드 자동 업로드(`GameDataCloudSync.ScheduleAutoUpload`)를 차단합니다(키 설정·볼륨·오프셋 등도 저장되지 않음). 게임 설정을 저장하거나 원곡 기록을 남기려면 `BlockSave=0`으로 두세요 — `BlockSave=0`이어도 **커스텀 곡 플레이 중에는** 세이브·랭킹·클라우드 동기화 오염을 막기 위해 자동으로 저장을 차단합니다.
 
 ## 빌드
 

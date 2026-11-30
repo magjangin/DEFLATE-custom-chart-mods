@@ -55,7 +55,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     foreach (var existing in __instance.tracks)
                     {
-                        if (existing == null) continue;
+                        if (existing == null || existing.gameObject == null) continue;
 
                         // 이 모드가 만든 사본만 재사용 대상이다. 원곡은 제목+앨범이 커스텀 곡과 같아도 건너뛴다.
                         if (!existing.gameObject.name.Contains(CloneNameMarker)) continue;
