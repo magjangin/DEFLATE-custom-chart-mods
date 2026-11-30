@@ -51,55 +51,46 @@ flowchart LR
 
 ## 4. 커스텀 차트 주입 & 잔여 노트 소탕(Purge) 가이드
 
-커스텀 차트를 주입할 때 기존 원본 곡의 드롭 노트를 소탕하고 BMS 드롭 노트로 바꾸는 패치입니다 (`InGameRhythmHooks.cs`의 실제 코드 요약). 레인 노트는 그보다 먼저 `LoadKoreographyEvents` Postfix에서 교체되고, 이 Postfix는 `InitializeKoreographyTracks`가 끝난 뒤에 실행됩니다.
+커스텀 차트를 주입할 때 기존 원본 곡의 드롭 노트를 소탕하고 BMS 드롭 노트로 바꾸는 패치입니다 (`InGameRhythmHooks.cs`의 실제 코드 요약). 레인 노트는 그보다 먼저 `LoadKoreographyEvents` Postfix에서 교체되고, 드롭 노트 정리·주입은 `PopulateCustomDropEvents` 공용 헬퍼가 담당하며 `InitializeKoreographyTracks` Postfix와 `LoadDropEventTimesFromKore` Postfix(루프 리셋/재로드 시 숙주 드롭 복원 방지) 양쪽에서 호출됩니다.
 
 ```csharp
-[HarmonyPatch(typeof(RhythmGameController), "InitializeKoreographyTracks")]
-public static class RhythmGameController_InitializeKoreographyTracks_Patch
+private static void PopulateCustomDropEvents(RhythmGameController instance, Koreography koreo, string source)
 {
-    public static void Postfix(RhythmGameController __instance)
+    if (instance == null) return;
+    EnsureActiveTrackFromGameData(instance);
+    if (!HwaAssetManager.IsTargetTrackActive) return;
+
+    // 1. 드롭 심벌 전용 독립 배열 초기화
+    if (instance.dropEventSamples != null) instance.dropEventSamples.Clear();
+    if (instance.processedDropSamples != null) instance.processedDropSamples.Clear();
+    instance.nextDropEventIdx = 0;
+
+    // 2. BMS 14번 채널(드롭 레인) 노트를 O(1) 레인 인덱스로 dropEventSamples에 다시 채움
+    var bmsChart = GetActiveChartForGame(instance);
+    if (bmsChart != null && bmsChart.Notes.Count > 0 && instance.dropEventSamples != null)
     {
-        if (__instance == null || __instance.playingKoreo == null) return;
-        var koreo = __instance.playingKoreo;
-
-        if (HwaAssetManager.IsTargetTrackActive)
+        var dropNotes = bmsChart.GetNotesForLane(BmsLaneMapper.Drop);
+        int targetSampleRate = TimelineSampleRate(koreo ?? instance.playingKoreo, bmsChart);
+        for (int i = 0; i < dropNotes.Count; i++)
         {
-            // 1. 드롭 심벌 전용 독립 배열 초기화
-            if (__instance.dropEventSamples != null) __instance.dropEventSamples.Clear();
-            if (__instance.processedDropSamples != null) __instance.processedDropSamples.Clear();
-            __instance.nextDropEventIdx = 0;
-
-            // 2. BMS 14번 채널(드롭 레인) 노트를 O(1) 레인 인덱스로 dropEventSamples에 다시 채움
-            var bmsChart = HwaAssetManager.LoadedBmsChart;
-            if (bmsChart != null && bmsChart.Notes.Count > 0 && __instance.dropEventSamples != null)
-            {
-                var dropNotes = bmsChart.GetNotesForLane(BmsLaneMapper.Drop);
-                int targetSampleRate = koreo.SampleRate;
-                for (int i = 0; i < dropNotes.Count; i++)
-                {
-                    var n = dropNotes[i];
-                    __instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
-                }
-            }
-
-            // 3. BMS가 없는 곡만: 원본 Koreography 트랙 중 hihat_3 외 이벤트를 비움
-            //    (원본 에셋의 mEventList를 직접 수정하므로 BMS 곡에서는 하지 않는다)
-            if (koreo.Tracks != null && bmsChart == null)
-            {
-                for (int i = 0; i < koreo.Tracks.Count; i++)
-                {
-                    var trk = koreo.Tracks[i];
-                    if (trk == null || trk.mEventList == null) continue;
-                    if (!string.Equals(trk.EventID, "hihat_3", StringComparison.OrdinalIgnoreCase))
-                    {
-                        trk.mEventList.Clear();
-                    }
-                }
-            }
+            var n = dropNotes[i];
+            instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
         }
     }
 }
+
+[HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.LoadDropEventTimesFromKore))]
+public static class RhythmGameController_LoadDropEventTimesFromKore_Patch
+{
+    public static void Postfix(RhythmGameController __instance, object[] __args)
+    {
+        if (__instance == null) return;
+        PopulateCustomDropEvents(__instance, HookArgs.First<Koreography>(__args), "LoadDropEventTimesFromKore");
+    }
+}
 ```
+
+`InitializeKoreographyTracks` Postfix에서는 위 `PopulateCustomDropEvents` 호출에 더해 **BMS가 없는 곡**일 때만 `koreo.Tracks` 중 `hihat_3` 외 트랙의 `mEventList`를 비웁니다(원본 에셋의 `mEventList`를 직접 수정하므로 BMS 곡에서는 수행하지 않음).
 
 ---
 

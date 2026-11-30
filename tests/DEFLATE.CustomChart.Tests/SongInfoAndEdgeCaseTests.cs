@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using DEFLATE_custom_chart.Core;
 using DEFLATE_custom_chart.Core.Bms;
@@ -190,10 +192,156 @@ namespace DEFLATE_custom_chart.Tests
         [Fact]
         public void 음수_틱이나_빈_BPM에서도_시간은_음수가_되지_않는다()
         {
-            var chart = Parse("#BPM 120");
+            var chart = Parse("#BPM 120", "#00016:01");
             var parser = new BmsParser();
-            // private method CalculateTimeAtTick 간접 검증: GenerateNotes에 음수 시간 방어
-            Assert.NotNull(chart);
+            var calcMethod = typeof(BmsParser).GetMethod("CalculateTimeAtTick", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(calcMethod);
+
+            double negTickTime = (double)calcMethod.Invoke(parser, new object[] { -960.0, chart.BpmEvents });
+            double emptyBpmTime = (double)calcMethod.Invoke(parser, new object[] { 1920.0, new List<BmsBpmEvent>() });
+            double nullBpmTime = (double)calcMethod.Invoke(parser, new object[] { 1920.0, null });
+
+            Assert.Equal(0.0, negTickTime);
+            Assert.Equal(0.0, emptyBpmTime);
+            Assert.Equal(0.0, nullBpmTime);
+            Assert.True(chart.Notes.All(n => n.TimeSeconds >= 0.0));
+        }
+
+        [Theory]
+        [InlineData("Unmei_Hard.bms", 2)]
+        [InlineData("Freeze_Hard.bms", 2)]
+        [InlineData("Track_EZ.bms", 0)]
+        [InlineData("Track[NM].bms", 1)]
+        [InlineData("Track (hd).bms", 2)]
+        [InlineData("ez2dj_chart.bms", -1)]
+        [InlineData("Freeze_ez.bms", 0)]
+        public void 파일명_짧은_난이도_토큰은_단어_경계를_검사해_오분류를_막는다(string fileName, int expectedDifficulty)
+        {
+            Assert.Equal(expectedDifficulty, SongInfoParser.DetectChartDifficultyFromFileName(fileName));
+        }
+
+        [Fact]
+        public void WAVCMD와_WAVVOL_지시어는_3자리_노트폭으로_오인하지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAVCMD 00 01 100",
+                "#WAVVOL 01 80",
+                "#WAV01 hihat.wav",
+                "#00016:01");
+
+            Assert.Equal(2, chart.Header.NoteValueWidth);
+            Assert.False(chart.Header.WavTable.ContainsKey("CMD"));
+            Assert.False(chart.Header.WavTable.ContainsKey("CM"));
+            Assert.False(chart.Header.WavTable.ContainsKey("VOL"));
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(BmsLaneMapper.HiHat1, note.ResolvedLane);
+        }
+
+        [Fact]
+        public void 동일_틱의_BPM_변경은_STOP보다_먼저_적용되어_새_BPM으로_정지시간을_계산한다()
+        {
+            // 120 BPM 시작. 0마디 끝(1마디 시작 3840틱 = 2.0초)에 STOP01(192 = 1마디 정지)과 BPM01(240)이 동시에 발생.
+            // #00109(STOP)를 #00108(BPM)보다 먼저 적더라도 240 BPM이 먼저 적용되어 정지 시간은 240/240 = 1.0초여야 함.
+            // 따라서 2마디 시작(7680틱) 노트는 2.0 + 1.0(정지) + 1.0(1마디 @ 240 BPM) = 4.0초에 발생.
+            var chart = Parse(
+                "#BPM 120",
+                "#BPM01 240",
+                "#STOP01 192",
+                "#00109:01",
+                "#00108:01",
+                "#00116:01",
+                "#00216:01");
+
+            Assert.Single(chart.StopEvents);
+            Assert.Equal(1.0, chart.StopEvents[0].DurationSeconds, 6);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(2.0, chart.Notes[0].TimeSeconds, 6);
+            Assert.Equal(4.0, chart.Notes[1].TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 동일_틱에_여러_STOP이_겹치면_노트는_가장_이른_정지직전_시간을_사용한다()
+        {
+            // 120 BPM (1마디 = 2.0초). 1마디 시작(2.0초)에 STOP01(96 = 1.0초)과 STOP02(48 = 0.5초)가 동시 발생.
+            // 같은 틱의 노트는 첫 STOP 직전(2.0초)에 발생해야 하고, 2마디 시작 노트는 2.0 + 1.0 + 0.5 + 2.0 = 5.5초.
+            var chart = Parse(
+                "#BPM 120",
+                "#STOP01 96",
+                "#STOP02 48",
+                "#00109:01",
+                "#00109:02",
+                "#00116:01",
+                "#00216:01");
+
+            Assert.Equal(2, chart.StopEvents.Count);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(2.0, chart.Notes[0].TimeSeconds, 6);
+            Assert.Equal(5.5, chart.Notes[1].TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 비정상적으로_큰_마디배율_XXX02는_상한으로_제한되어_행이나_OOM을_방지한다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#00002:1000000",
+                "#00116:01");
+
+            Assert.Contains(chart.Warnings, w => w.Contains("#00002"));
+            Assert.True(chart.BarLines.Count < 1000);
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(128.0, note.TimeSeconds, 6); // 64마디 × 2초(120 BPM) = 128초
+        }
+
+        [Fact]
+        public void 확장_3자리_ID_차트에서_2자리_BPM_STOP_WAV_키와_기본_STOP이_패딩되어_동작한다()
+        {
+            // #WAV001로 noteWidth=3 감지.
+            // 2자리 #WAV01, #BPM01, #STOP01 및 기본 #STOP이 공백 오염 없이 "001" 등으로 매핑되어야 함.
+            var chart = Parse(
+                "#BPM 60",
+                "#WAV01 kick.wav",
+                "#WAV001 hihat.wav",
+                "#BPM01 120",
+                "#STOP 96",
+                "#STOP02 96",
+                "#00008:001", // 0틱에서 120 BPM (1마디=2초)
+                "#00009:001", // 0틱에서 기본 #STOP 96 (1.0초 정지)
+                "#00109:002", // 1마디 시작(2.0+1.0=3.0초)에서 #STOP02 96 (1.0초 정지)
+                "#00116:001", // 3.0초에 hihat_1 (WAV001)
+                "#00211:001"); // 2마디 시작: 3.0 + 1.0 + 2.0 = 6.0초에 hihat_2
+
+            Assert.Equal(3, chart.Header.NoteValueWidth);
+            Assert.True(chart.Header.WavTable.ContainsKey("001"));
+            Assert.Equal(120f, chart.Header.BpmTable["001"]);
+            Assert.Equal(96.0, chart.Header.StopTable["001"]);
+            Assert.Equal(96.0, chart.Header.StopTable["002"]);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(3.0, chart.Notes[0].TimeSeconds, 6);
+            Assert.Equal(6.0, chart.Notes[1].TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 키음_홀드는_같은_BMS_채널이라도_게임_레인이_다르면_페어링되지_않는다()
+        {
+            // 16채널(1열)에 hihat 홀드 시작(hihat_1)과 snare 홀드 끝(snare_left)이 섞여 있어도 서로 짝지어지면 안 된다.
+            // 반면 26채널(2P 1열)의 hihat 홀드 끝(hihat_1)과는 같은 ResolvedLane(hihat_1)이므로 정상 페어링된다.
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 hihat 홀드 시작.wav",
+                "#WAV02 snare 홀드 끝.wav",
+                "#WAV03 hihat 홀드 끝.wav",
+                "#00016:0102", // 0초 hihat_1 시작, 1초 snare_left 끝(고아 Tail → 제거)
+                "#00126:03");  // 2초 hihat_1 끝 → 0초 시작과 페어링
+
+            var note = Assert.Single(chart.Notes);
+            Assert.True(note.IsLongNote);
+            Assert.Equal(BmsLaneMapper.HiHat1, note.ResolvedLane);
+            Assert.Equal(0.0, note.TimeSeconds, 6);
+            Assert.Equal(2.0, note.LongNoteEndTimeSeconds, 6);
+            Assert.Equal(1, chart.HoldPairedCount);
+            Assert.Equal(1, chart.HoldOrphanTailCount);
         }
 
         [Fact]

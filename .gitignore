@@ -17,3 +17,8 @@ Thumbs.db
 
 # 릴리즈 산출물 (tools/release.ps1)
 /dist/
+
+# 테스트/임시/Python 캐시
+TestResults/
+*.tmp
+__pycache__/
