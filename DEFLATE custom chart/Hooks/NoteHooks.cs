@@ -30,8 +30,15 @@ namespace DEFLATE_custom_chart.Hooks
         }
 
         // =========================================================================
-        // [랭킹/스코어 저장 차단] BlockSave 훅
+        // [랭킹/스코어 저장 차단] BlockSave & 커스텀 곡 세이브 격리 훅
         // =========================================================================
+        private static bool ShouldBlockSave(string trackId = null)
+        {
+            return ModConfig.Instance.BlockSave
+                || HwaAssetManager.IsTargetTrackActive
+                || (!string.IsNullOrEmpty(trackId) && CustomSongLibrary.FindByTrackID(trackId) != null);
+        }
+
         [HarmonyPatch(typeof(GameData), nameof(GameData.SaveGameData))]
         public static class GameData_SaveGameData_Patch
         {
@@ -44,7 +51,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 try
                 {
-                    if (ModConfig.Instance.BlockSave || HwaAssetManager.IsTargetTrackActive)
+                    if (ShouldBlockSave())
                     {
                         if (!_loggedOnce)
                         {
@@ -62,16 +69,16 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
-        [HarmonyPatch(typeof(GameData), "SaveGamePlayDataToFile")]
+        [HarmonyPatch(typeof(GameData), nameof(GameData.SaveGamePlayDataToFile))]
         public static class GameData_SaveGamePlayDataToFile_Patch
         {
-            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), "SaveGamePlayDataToFile");
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.SaveGamePlayDataToFile));
 
             public static bool Prefix()
             {
                 try
                 {
-                    if (ModConfig.Instance.BlockSave || HwaAssetManager.IsTargetTrackActive)
+                    if (ShouldBlockSave())
                     {
                         ModLog.Verbose("[BlockSave] SaveGamePlayDataToFile 차단 (커스텀/블록세이브)");
                         return false;
@@ -85,16 +92,17 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
-        [HarmonyPatch(typeof(GameData), "UpdateGamePlayData")]
+        [HarmonyPatch(typeof(GameData), nameof(GameData.UpdateGamePlayData))]
         public static class GameData_UpdateGamePlayData_Patch
         {
-            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), "UpdateGamePlayData");
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.UpdateGamePlayData));
 
-            public static bool Prefix()
+            public static bool Prefix(object[] __args)
             {
                 try
                 {
-                    if (ModConfig.Instance.BlockSave || HwaAssetManager.IsTargetTrackActive)
+                    string trackId = HookArgs.First<string>(__args);
+                    if (ShouldBlockSave(trackId))
                     {
                         ModLog.Verbose("[BlockSave] UpdateGamePlayData 차단 (커스텀/블록세이브)");
                         return false;
@@ -103,6 +111,99 @@ namespace DEFLATE_custom_chart.Hooks
                 catch (Exception ex)
                 {
                     MelonLogger.Warning($"[GameData.UpdateGamePlayData] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameData), nameof(GameData.SaveLocalOnlyData))]
+        public static class GameData_SaveLocalOnlyData_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.SaveLocalOnlyData));
+
+            public static bool Prefix(ref bool __result)
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] SaveLocalOnlyData 차단 (커스텀/블록세이브)");
+                        __result = false;
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameData.SaveLocalOnlyData] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameData), nameof(GameData.SaveCharBlockStates))]
+        public static class GameData_SaveCharBlockStates_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.SaveCharBlockStates));
+
+            public static bool Prefix()
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] SaveCharBlockStates 차단 (커스텀/블록세이브)");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameData.SaveCharBlockStates] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameData), nameof(GameData.QueueDeferredSave))]
+        public static class GameData_QueueDeferredSave_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.QueueDeferredSave));
+
+            public static bool Prefix()
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] QueueDeferredSave 차단 (커스텀/블록세이브)");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameData.QueueDeferredSave] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.ScheduleAutoUpload))]
+        public static class GameDataCloudSync_ScheduleAutoUpload_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.ScheduleAutoUpload));
+
+            public static bool Prefix()
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] ScheduleAutoUpload 차단 (커스텀/블록세이브)");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameDataCloudSync.ScheduleAutoUpload] Prefix 예외: {ex.Message}");
                 }
                 return true;
             }
@@ -169,6 +270,7 @@ namespace DEFLATE_custom_chart.Hooks
             public static bool Prepare() => ModConfig.Instance.NoteSway && Il2CppReflectionHelper.HasPatchTarget(typeof(NoteObject), "UpdateNotePosition");
 
             private static int _cachedFrame = -1;
+            private static bool _cachedPaused;
             private static float _cachedSample;
             private static int _cachedSampleRate = 44100;
 
@@ -184,6 +286,7 @@ namespace DEFLATE_custom_chart.Hooks
             public static void ResetFrameCache()
             {
                 _cachedFrame = -1;
+                _cachedPaused = false;
                 _cachedSample = 0f;
                 _cachedSampleRate = 44100;
                 _consecutiveFailures = 0;
@@ -196,21 +299,32 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     var cfg = ModConfig.Instance;
                     if (_tripped || !cfg.NoteSway || __instance == null || __instance.isProcessed) return;
-                    if (Time.timeScale <= 0f) return; // 일시정지 중 불필요한 연산 및 떨림 방지
 
                     int frame = Time.frameCount;
                     if (_cachedFrame != frame)
                     {
+                        if (Time.timeScale <= 0f)
+                        {
+                            _cachedFrame = frame;
+                            _cachedPaused = true;
+                            return; // 일시정지 중 불필요한 연산 및 떨림 방지
+                        }
+
                         var gc = __instance.gameController;
                         if (gc == null || gc.audioCom == null) return;
 
                         _cachedFrame = frame;
+                        _cachedPaused = false;
                         _cachedSample = (float)gc.audioCom.timeSamples;
                         // 게임 시계(timeSamples)는 재생 중인 클립 단위이므로 클립 주파수를 우선한다(48kHz 커스텀 음악에서 감쇠 시간 오차 방지).
                         var playingClip = gc.audioCom.clip;
                         _cachedSampleRate = playingClip != null && playingClip.frequency > 0
                             ? playingClip.frequency
                             : (gc.playingKoreo != null && gc.playingKoreo.SampleRate > 0 ? gc.playingKoreo.SampleRate : 44100);
+                    }
+                    else if (_cachedPaused)
+                    {
+                        return;
                     }
 
                     float startSample = __instance.moveStartSample;
@@ -240,9 +354,10 @@ namespace DEFLATE_custom_chart.Hooks
                         * cfg.NoteSwayAmplitude
                         * dampingFactor;
 
-                    Vector3 pos = __instance.transform.localPosition;
+                    var tr = __instance.transform;
+                    Vector3 pos = tr.localPosition;
                     pos.x += swayOffset;
-                    __instance.transform.localPosition = pos;
+                    tr.localPosition = pos;
                     _consecutiveFailures = 0;
                 }
                 catch (Exception ex)

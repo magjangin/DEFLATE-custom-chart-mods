@@ -31,8 +31,9 @@ $changelog = Join-Path $root "CHANGELOG.md"
 $modVer = ([regex]::Match((Get-Content $modCs -Raw), 'const string Version = "([0-9.]+)"')).Groups[1].Value
 $logVer = ([regex]::Match((Get-Content $changelog -Raw), '(?m)^## \[([0-9.]+)\]')).Groups[1].Value
 $asmVer = ([regex]::Match((Get-Content $asmInfo -Raw), 'AssemblyVersion\("([0-9]+\.[0-9]+\.[0-9]+)')).Groups[1].Value
-if (-not $modVer -or $modVer -ne $logVer -or $modVer -ne $asmVer) {
-    throw "버전 불일치: DeflateMod.Version=$modVer, CHANGELOG=$logVer, AssemblyInfo=$asmVer"
+$fileVer = ([regex]::Match((Get-Content $asmInfo -Raw), 'AssemblyFileVersion\("([0-9]+\.[0-9]+\.[0-9]+)')).Groups[1].Value
+if (-not $modVer -or $modVer -ne $logVer -or $modVer -ne $asmVer -or $modVer -ne $fileVer) {
+    throw "버전 불일치: DeflateMod.Version=$modVer, CHANGELOG=$logVer, AssemblyVersion=$asmVer, AssemblyFileVersion=$fileVer"
 }
 $tag = "v$modVer"
 Write-Host "버전 $modVer 확인 (DeflateMod / CHANGELOG / AssemblyInfo 일치)"

@@ -101,6 +101,64 @@ namespace DEFLATE_custom_chart.Core
             else if (HardKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.HardLevel = v; }
         }
 
+        private static readonly string[] EasyDifficultyKeywords = { "easy", "ez", "이지", "쉬움" };
+        private static readonly string[] NormalDifficultyKeywords = { "normal", "nm", "노멀", "노말", "보통" };
+        private static readonly string[] HardDifficultyKeywords = { "hard", "hd", "하드", "어려움" };
+
+        /// <summary>
+        /// 파일명에서 난이도 키워드 포함 여부를 판정합니다.
+        /// 2글자 영문 약어(<c>ez</c>/<c>nm</c>/<c>hd</c>)는 앞뒤가 영숫자가 아닌 경우(단어/구분자 경계)만 인정하여
+        /// <c>Unmei_Hard.bms</c>(nm 포함)나 <c>Freeze_Hard.bms</c>(ez 포함)의 오분류를 방지합니다.
+        /// </summary>
+        internal static bool HasDifficultyKeyword(string text, params string[] keywords)
+        {
+            if (string.IsNullOrEmpty(text) || keywords == null) return false;
+            foreach (var kw in keywords)
+            {
+                if (string.IsNullOrEmpty(kw)) continue;
+                bool requireBoundary = IsShortAsciiDifficultyToken(kw);
+                int searchFrom = 0;
+                while (searchFrom <= text.Length - kw.Length)
+                {
+                    int idx = text.IndexOf(kw, searchFrom, StringComparison.OrdinalIgnoreCase);
+                    if (idx < 0) break;
+
+                    if (!requireBoundary || IsWordBoundaryMatch(text, idx, kw.Length))
+                    {
+                        return true;
+                    }
+                    searchFrom = idx + 1;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>BMS 파일명(또는 스템)에서 난이도 인덱스(0=Easy, 1=Normal, 2=Hard, -1=미지정)를 판별합니다.</summary>
+        internal static int DetectChartDifficultyFromFileName(string fileNameOrStem)
+        {
+            if (string.IsNullOrWhiteSpace(fileNameOrStem)) return -1;
+            string stem = System.IO.Path.GetFileNameWithoutExtension(fileNameOrStem);
+            if (HasDifficultyKeyword(stem, EasyDifficultyKeywords)) return 0;
+            if (HasDifficultyKeyword(stem, NormalDifficultyKeywords)) return 1;
+            if (HasDifficultyKeyword(stem, HardDifficultyKeywords)) return 2;
+            return -1;
+        }
+
+        private static bool IsShortAsciiDifficultyToken(string kw)
+        {
+            return string.Equals(kw, "ez", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(kw, "nm", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(kw, "hd", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsWordBoundaryMatch(string text, int startIndex, int length)
+        {
+            bool leftOk = startIndex == 0 || !char.IsLetterOrDigit(text[startIndex - 1]);
+            int afterIndex = startIndex + length;
+            bool rightOk = afterIndex >= text.Length || !char.IsLetterOrDigit(text[afterIndex]);
+            return leftOk && rightOk;
+        }
+
         /// <summary>"8", "★8", "8 (★)" 처럼 숫자 앞뒤에 기호가 붙어도 첫 정수를 읽습니다.</summary>
         internal static bool TryParseLevel(string val, out int level)
         {

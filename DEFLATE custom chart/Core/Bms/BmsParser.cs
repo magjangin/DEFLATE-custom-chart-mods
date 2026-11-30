@@ -16,7 +16,58 @@ namespace DEFLATE_custom_chart.Core.Bms
         // 4분음표 1박 틱 수 (라인바 박자선 간격)
         public const int TicksPerBeat = TicksPerMeasure / 4;
 
+        // 비정상 #XXX02 마디 배율로 GenerateBarLines가 무한 루프/OOM에 빠지는 것을 막는 상한
+        private const float MaxMeasureLengthMultiplier = 64f;
+
         private static readonly char[] WhitespaceChars = { ' ', '\t' };
+
+        private static bool IsAsciiAlphaNum(char c)
+        {
+            return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+
+        private static bool IsAllAsciiAlphaNum(string text, int start, int length)
+        {
+            for (int i = 0; i < length; i++)
+            {
+                if (!IsAsciiAlphaNum(text[start + i])) return false;
+            }
+            return true;
+        }
+
+        private static bool IsNonSlotWavDirective(string line, int hashIndex)
+        {
+            if (string.Compare(line, hashIndex, "#WAVVOL", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                return true;
+            }
+            if (string.Compare(line, hashIndex, "#WAVCMD", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                return line.Length == hashIndex + 7 || char.IsWhiteSpace(line[hashIndex + 7]);
+            }
+            return false;
+        }
+
+        private static bool TryExtractIndexedHeaderKeyValue(string line, int prefixLength, int noteWidth, out string key, out string value)
+        {
+            key = null;
+            value = null;
+            if (line == null || line.Length <= prefixLength) return false;
+
+            int spaceIdx = line.IndexOfAny(WhitespaceChars, prefixLength);
+            if (spaceIdx < 0) return false;
+
+            int keyLen = spaceIdx - prefixLength;
+            if (keyLen < 2 || keyLen > noteWidth || !IsAllAsciiAlphaNum(line, prefixLength, keyLen))
+            {
+                return false;
+            }
+
+            string rawKey = line.Substring(prefixLength, keyLen).ToUpperInvariant();
+            key = keyLen < noteWidth ? rawKey.PadLeft(noteWidth, '0') : rawKey;
+            value = line.Substring(spaceIdx).Trim().Trim('\"', '\'').Trim();
+            return true;
+        }
 
         private static bool IsAllZeros(string data, int start, int length)
         {
@@ -72,13 +123,14 @@ namespace DEFLATE_custom_chart.Core.Bms
                     while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
                     if (line.Length - start < 5 || line[start] != '#') continue;
                     if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) != 0) continue;
+                    if (IsNonSlotWavDirective(line, start)) continue;
 
                     // 예: #WAV01 sample.wav -> key: 01 (len 2)
                     // 예: #WAV1A2 sample.wav -> key: 1A2 (len 3)
                     int keyStart = start + 4;
                     int spaceIdx = line.IndexOfAny(WhitespaceChars, keyStart);
                     int keyEnd = spaceIdx > 0 ? spaceIdx : line.Length;
-                    if (keyEnd - keyStart == 3)
+                    if (keyEnd - keyStart == 3 && IsAllAsciiAlphaNum(line, keyStart, 3))
                     {
                         return 3; // 확장 3글자 ID 감지
                     }
@@ -183,6 +235,11 @@ namespace DEFLATE_custom_chart.Core.Bms
                     string data = line.Substring(7).Trim();
                     if (float.TryParse(data, NumberStyles.Any, CultureInfo.InvariantCulture, out float lenMult) && float.IsFinite(lenMult) && lenMult >= 0f)
                     {
+                        if (lenMult > MaxMeasureLengthMultiplier)
+                        {
+                            lenMult = MaxMeasureLengthMultiplier;
+                            chart.Warnings.Add($"#{measure:D3}02: 마디 배율 {data}이 상한({MaxMeasureLengthMultiplier})을 넘어 {MaxMeasureLengthMultiplier}로 제한됨");
+                        }
                         measureLengths[measure] = lenMult;
                     }
                 }
@@ -258,38 +315,39 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             else if (line.StartsWith("#STOP", StringComparison.OrdinalIgnoreCase))
             {
-                if (line.Length >= (5 + noteWidth) && !char.IsWhiteSpace(line[5]))
+                if (line.Length > 5 && !char.IsWhiteSpace(line[5]))
                 {
                     // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
-                    string stopKey = line.Substring(5, noteWidth).ToUpperInvariant();
-                    string stopStr = line.Substring(5 + noteWidth).Trim().Trim('\"', '\'').Trim();
-                    if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double exStop) && double.IsFinite(exStop) && exStop > 0)
+                    if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr) &&
+                        double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double exStop) &&
+                        double.IsFinite(exStop) && exStop > 0)
                     {
                         chart.Header.StopTable[stopKey] = exStop;
                     }
                 }
                 else
                 {
-                    // "#STOP 192" 단일 기본 정지값 (01 키로 등록)
+                    // "#STOP 192" 단일 기본 정지값 (01 / 001 키로 등록)
                     string stopStr = ExtractHeaderValue(line, "#STOP").Trim('\"', '\'').Trim();
                     if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double defStop) && double.IsFinite(defStop) && defStop > 0)
                     {
-                        chart.Header.StopTable["01"] = defStop;
+                        chart.Header.StopTable["01".PadLeft(noteWidth, '0')] = defStop;
                     }
                 }
             }
-            else if (line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase) && line.Length >= (4 + noteWidth))
+            else if (line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase) && !IsNonSlotWavDirective(line, 0))
             {
-                string wavKey = line.Substring(4, noteWidth).ToUpperInvariant();
-                string wavFile = line.Substring(4 + noteWidth).Trim().Trim('\"', '\'').Trim();
-                chart.Header.WavTable[wavKey] = wavFile;
+                if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string wavKey, out string wavFile))
+                {
+                    chart.Header.WavTable[wavKey] = wavFile;
+                }
             }
-            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length >= (4 + noteWidth) && !char.IsWhiteSpace(line[4]))
+            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && !char.IsWhiteSpace(line[4]))
             {
                 // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
-                string bpmKey = line.Substring(4, noteWidth).ToUpperInvariant();
-                string bpmStr = line.Substring(4 + noteWidth).Trim().Trim('\"', '\'').Trim();
-                if (float.TryParse(bpmStr, NumberStyles.Any, CultureInfo.InvariantCulture, out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
+                if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr) &&
+                    float.TryParse(bpmStr, NumberStyles.Any, CultureInfo.InvariantCulture, out float exBpm) &&
+                    float.IsFinite(exBpm) && exBpm > 0f)
                 {
                     chart.Header.BpmTable[bpmKey] = exBpm;
                 }
@@ -432,16 +490,21 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
-            // Tick 순서대로 정렬 (동일 Tick 시 출현 순서 OrderIndex 유지)
+            // Tick 순서대로 정렬 (동일 Tick 시 BPM(03/08)이 STOP(09)보다 먼저 적용되도록 정렬, 같은 종류는 출현 순서 OrderIndex 유지)
             anchors.Sort((a, b) =>
             {
                 int cmp = a.Tick.CompareTo(b.Tick);
+                if (cmp != 0) return cmp;
+                int aIsStop = a.StopValue.HasValue ? 1 : 0;
+                int bIsStop = b.StopValue.HasValue ? 1 : 0;
+                cmp = aIsStop.CompareTo(bIsStop);
                 return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
             });
 
             double prevTick = 0.0;
             double prevTime = 0.0;
             float currentBpm = chart.Header.InitialBpm > 0f ? chart.Header.InitialBpm : 130.0f;
+            int eventOrder = 0;
 
             foreach (var anchor in anchors)
             {
@@ -456,9 +519,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                     double preStopTime = prevTime;
                     // STOP 계산: 192 = 1마디 정지 = 4박 정지 = 240 / bpm 초
                     double stopSec = (anchor.StopValue.Value / 192.0) * (240.0 / safeBpm);
+                    int stopOrder = eventOrder++;
                     chart.StopEvents.Add(new BmsStopEvent
                     {
-                        OrderIndex = anchor.OrderIndex,
+                        OrderIndex = stopOrder,
                         Tick = anchor.Tick,
                         StopValue = anchor.StopValue.Value,
                         DurationSeconds = stopSec
@@ -467,7 +531,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                     chart.BpmEvents.Add(new BmsBpmEvent
                     {
-                        OrderIndex = anchor.OrderIndex,
+                        OrderIndex = stopOrder,
                         Tick = anchor.Tick,
                         Bpm = currentBpm,
                         TimeSeconds = prevTime,
@@ -480,7 +544,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     currentBpm = anchor.NewBpm.Value;
                     chart.BpmEvents.Add(new BmsBpmEvent
                     {
-                        OrderIndex = anchor.OrderIndex,
+                        OrderIndex = eventOrder++,
                         Tick = anchor.Tick,
                         Bpm = currentBpm,
                         TimeSeconds = prevTime
@@ -528,13 +592,19 @@ namespace DEFLATE_custom_chart.Core.Bms
             BmsBpmEvent currentEvent = bpmEvents[bestIdx];
             if (Math.Abs(tick - currentEvent.Tick) < 1e-6)
             {
-                // 동일 틱에 STOP 이벤트가 있었다면 정지 시작 시점(PreStopTime)으로 판정
+                // 동일 틱에 STOP 이벤트가 여러 개 겹치더라도 가장 이른 정지 시작 시점(PreStopTime)으로 판정
+                double? earliestPreStop = null;
                 for (int i = bestIdx; i >= 0 && Math.Abs(bpmEvents[i].Tick - tick) < 1e-6; i--)
                 {
                     if (bpmEvents[i].PreStopTimeSeconds.HasValue)
                     {
-                        return Math.Max(0.0, bpmEvents[i].PreStopTimeSeconds.Value);
+                        double candidate = bpmEvents[i].PreStopTimeSeconds.Value;
+                        earliestPreStop = earliestPreStop.HasValue ? Math.Min(earliestPreStop.Value, candidate) : candidate;
                     }
+                }
+                if (earliestPreStop.HasValue)
+                {
+                    return Math.Max(0.0, earliestPreStop.Value);
                 }
             }
 
@@ -660,6 +730,23 @@ namespace DEFLATE_custom_chart.Core.Bms
             return grouped;
         }
 
+        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByResolvedLane(List<BmsNote> sortedNotes)
+        {
+            var grouped = new Dictionary<string, List<BmsNote>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var note in sortedNotes)
+            {
+                string lane = BmsLaneMapper.ResolveNoteLane(note);
+                if (string.IsNullOrEmpty(lane)) continue;
+                if (!grouped.TryGetValue(lane, out var list))
+                {
+                    list = new List<BmsNote>();
+                    grouped[lane] = list;
+                }
+                list.Add(note);
+            }
+            return grouped;
+        }
+
         /// <summary>
         /// 표준 BMS 롱노트 채널(5x / 6x)의 노트들을 Tick 순으로 2개씩 짝지어(Head ~ Tail) 롱노트로 변환합니다.
         /// (호출 시점에 chart.Notes는 이미 Tick 순으로 정렬되어 있어야 합니다.)
@@ -667,6 +754,17 @@ namespace DEFLATE_custom_chart.Core.Bms
         private void PairLongNotesFromLnChannels(BmsChart chart)
         {
             if (chart.Notes.Count == 0) return;
+
+            bool hasLnChannel = false;
+            foreach (var note in chart.Notes)
+            {
+                if (BmsLaneMapper.IsLnChannel(note.Channel))
+                {
+                    hasLnChannel = true;
+                    break;
+                }
+            }
+            if (!hasLnChannel) return;
 
             var toRemove = new HashSet<BmsNote>();
             var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
@@ -777,7 +875,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// (호출 시점에 chart.Notes는 이미 Tick 순으로 정렬되어 있어야 합니다.)
         ///
         /// 매칭 규칙 (GRC2 <c>HoldNoteProcessor.MatchHoldNotes</c> / sxtg2 <c>CalculateHoldNoteLengths</c>와 동일):
-        ///   - 레인(= BMS 채널)이 같고, Head보다 뒤에 있는 Tail 중 **가장 가까운 것** 하나와 짝
+        ///   - 레인(<see cref="BmsNote.ResolvedLane"/>)이 같고, Head보다 뒤에 있는 Tail 중 **가장 가까운 것** 하나와 짝
         ///   - 한 번 소비된 Tail은 다른 Head가 다시 가져가지 못함
         ///   - 짝이 맞은 Tail은 차트에서 제거 (안 그러면 홀드 끝 지점에 유령 단타가 하나 더 생김)
         ///   - 짝을 못 찾은 Head는 단타로 강등, 고아 Tail은 제거
@@ -802,12 +900,12 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             if (startCount == 0 && endCount == 0) return;
 
-            // 2. 레인(채널)별로 Head ➔ 가장 가까운 Tail 매칭 (chart.Notes는 이미 Tick 순)
+            // 2. 게임 레인(ResolvedLane)별로 Head ➔ 가장 가까운 Tail 매칭 (chart.Notes는 이미 Tick 순)
             var consumedTails = new HashSet<BmsNote>();
             var toRemove = new HashSet<BmsNote>();
             int paired = 0, orphanHeads = 0, orphanTails = 0;
 
-            foreach (var ordered in GroupSortedNotesByChannel(chart.Notes).Values)
+            foreach (var ordered in GroupSortedNotesByResolvedLane(chart.Notes).Values)
             {
                 int tailSearchIdx = 0;
 

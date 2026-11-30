@@ -267,22 +267,12 @@ namespace DEFLATE_custom_chart.Core
                     if (BmsFilePath == null) BmsFilePath = f;
 
                     string stem = Path.GetFileNameWithoutExtension(f);
-                    if (EasyBmsFilePath == null && HasDifficultyKeyword(stem, "easy", "ez", "이지", "쉬움")) EasyBmsFilePath = f;
-                    else if (NormalBmsFilePath == null && HasDifficultyKeyword(stem, "normal", "nm", "노멀", "노말", "보통")) NormalBmsFilePath = f;
-                    else if (HardBmsFilePath == null && HasDifficultyKeyword(stem, "hard", "hd", "하드", "어려움")) HardBmsFilePath = f;
+                    if (EasyBmsFilePath == null && SongInfoParser.HasDifficultyKeyword(stem, "easy", "ez", "이지", "쉬움")) EasyBmsFilePath = f;
+                    else if (NormalBmsFilePath == null && SongInfoParser.HasDifficultyKeyword(stem, "normal", "nm", "노멀", "노말", "보통")) NormalBmsFilePath = f;
+                    else if (HardBmsFilePath == null && SongInfoParser.HasDifficultyKeyword(stem, "hard", "hd", "하드", "어려움")) HardBmsFilePath = f;
                 }
             }
             BgmFilePath = bestBgm;
-        }
-
-        private static bool HasDifficultyKeyword(string text, params string[] keywords)
-        {
-            if (string.IsNullOrEmpty(text) || keywords == null) return false;
-            foreach (var kw in keywords)
-            {
-                if (text.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            }
-            return false;
         }
 
         private string ResolveSongFilePath(string relativeOrFileName)
@@ -437,11 +427,13 @@ namespace DEFLATE_custom_chart.Core
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 if (ImageConversion.LoadImage(tex, fileData))
                 {
+                    tex.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                     tex.filterMode = FilterMode.Bilinear;
                     tex.wrapMode = TextureWrapMode.Clamp;
                     // FullRect: 기본값(Tight)은 생성 시 알파를 훑어 윤곽 메시를 만든다 — 큰 커버에서 곡마다 메인 스레드 비용이 크고,
                     // 불투명한 자켓에는 결과가 사각형과 같다(UI Image·SpriteRenderer 모두 동일하게 보임).
                     CoverSprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                    CoverSprite.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                     CoverSprite.name = Path.GetFileNameWithoutExtension(CoverFilePath);
                     ModLog.Verbose($"[커스텀 곡] PNG 커버 로드: '{Meta.Title}' ({tex.width}x{tex.height})");
                     WarnIfCoverTooLarge(tex.width, tex.height);
@@ -557,16 +549,32 @@ namespace DEFLATE_custom_chart.Core
                 yield break;
             }
 
+            bool onLoadedInvoked = false;
+            AudioClip newClip = null;
             try
             {
                 if (www.result == UnityWebRequest.Result.Success)
                 {
-                    BgmClip = DownloadHandlerAudioClip.GetContent(www);
-                    if (BgmClip != null)
+                    newClip = DownloadHandlerAudioClip.GetContent(www);
+                    if (newClip != null)
                     {
-                        BgmClip.name = Path.GetFileNameWithoutExtension(BgmFilePath);
-                        ApplyLoadedBgm(targetAudioSource, forcePlay, onLoaded, fromCache: false);
+                        newClip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                        newClip.name = Path.GetFileNameWithoutExtension(BgmFilePath);
+
+                        if (_bgmRequest != null)
+                        {
+                            try { _bgmRequest.Dispose(); } catch (Exception ex) { ModLog.Debug($"[커스텀 곡] 기존 BGM 요청 해제 생략 ({ex.GetType().Name})"); }
+                            _bgmRequest = null;
+                        }
+
+                        _bgmRequest = www;
+                        BgmClip = newClip;
                         loaded = true;
+
+                        Action<AudioClip> trackedOnLoaded = onLoaded != null
+                            ? clip => { onLoadedInvoked = true; onLoaded(clip); }
+                            : null;
+                        ApplyLoadedBgm(targetAudioSource, forcePlay, trackedOnLoaded, fromCache: false);
                     }
                     else
                     {
@@ -581,16 +589,39 @@ namespace DEFLATE_custom_chart.Core
             catch (Exception ex)
             {
                 MelonLogger.Error($"[커스텀 곡] BGM 후처리 예외 ('{Meta.Title}'): {ex.Message}");
+                if (!onLoadedInvoked)
+                {
+                    loaded = false;
+                }
             }
             finally
             {
                 // 성공하면 스트리밍 클립이 요청의 버퍼를 쓰므로 클립과 수명을 같이한다. 실패한 요청만 즉시 해제.
-                if (loaded && currentGen == _loadGeneration) _bgmRequest = www;
-                else www?.Dispose();
+                if (!loaded || currentGen != _loadGeneration)
+                {
+                    bool requestOwnedHere = ReferenceEquals(_bgmRequest, www);
+                    if (ReferenceEquals(BgmClip, newClip) && newClip != null)
+                    {
+                        BgmClip = null;
+                    }
+                    if (!onLoadedInvoked && newClip != null)
+                    {
+                        UnityEngine.Object.Destroy(newClip);
+                    }
+                    if (requestOwnedHere)
+                    {
+                        _bgmRequest = null;
+                    }
+                    if (!loaded || requestOwnedHere)
+                    {
+                        www?.Dispose();
+                    }
+                    loaded = false;
+                }
                 _isBgmLoading = false;
             }
 
-            if (!loaded) onFailed?.Invoke();
+            if (!loaded && !onLoadedInvoked) onFailed?.Invoke();
         }
 
         private void ApplyLoadedBgm(AudioSource targetAudioSource, bool forcePlay, Action<AudioClip> onLoaded, bool fromCache)

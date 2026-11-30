@@ -380,6 +380,31 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        private static void PopulateCustomDropEvents(RhythmGameController instance, Koreography koreo, string source)
+        {
+            if (instance == null) return;
+            EnsureActiveTrackFromGameData(instance);
+            if (!HwaAssetManager.IsTargetTrackActive) return;
+
+            if (instance.dropEventSamples != null) instance.dropEventSamples.Clear();
+            if (instance.processedDropSamples != null) instance.processedDropSamples.Clear();
+            instance.nextDropEventIdx = 0;
+
+            var bmsChart = GetActiveChartForGame(instance);
+            if (bmsChart != null && bmsChart.Notes.Count > 0 && instance.dropEventSamples != null)
+            {
+                var dropNotes = bmsChart.GetNotesForLane(BmsLaneMapper.Drop);
+                int targetSampleRate = TimelineSampleRate(koreo ?? instance.playingKoreo, bmsChart);
+                for (int i = 0; i < dropNotes.Count; i++)
+                {
+                    var n = dropNotes[i];
+                    instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
+                }
+                _summaryLaneCounts[BmsLaneMapper.Drop] = instance.dropEventSamples.Count;
+                ModLog.Verbose($"  - [BMS 14번 채널] ({source}) 커스텀 드롭(Drop) 노트 샘플 {instance.dropEventSamples.Count}개 dropEventSamples 주입 완료!");
+            }
+        }
+
         [HarmonyPatch(typeof(RhythmGameController), "InitializeKoreographyTracks")]
         public static class RhythmGameController_InitializeKoreographyTracks_Patch
         {
@@ -411,26 +436,10 @@ namespace DEFLATE_custom_chart.Hooks
                         ApplyCustomClipToKoreography(koreo);
                         EnsureInGameCustomBgm(__instance, "InitializeKoreographyTracks");
 
-                        // 1. 드롭 심벌 전용 독립 배열 초기화
-                        if (__instance.dropEventSamples != null) __instance.dropEventSamples.Clear();
-                        if (__instance.processedDropSamples != null) __instance.processedDropSamples.Clear();
-                        __instance.nextDropEventIdx = 0;
+                        // 1~2. 드롭 심벌 전용 독립 배열 초기화 및 BMS 14번 채널 주입
+                        PopulateCustomDropEvents(__instance, koreo, "InitializeKoreographyTracks");
 
-                        // 2. 드롭 레인으로 라우팅되는 BMS 노트(14번 채널)를 O(1) 레인 인덱스로 dropEventSamples에 주입
                         var bmsChart = GetActiveChartForGame(__instance);
-                        if (bmsChart != null && bmsChart.Notes.Count > 0 && __instance.dropEventSamples != null)
-                        {
-                            var dropNotes = bmsChart.GetNotesForLane(BmsLaneMapper.Drop);
-                            int targetSampleRate = TimelineSampleRate(koreo, bmsChart);
-                            for (int i = 0; i < dropNotes.Count; i++)
-                            {
-                                var n = dropNotes[i];
-                                __instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
-                            }
-                            _summaryLaneCounts[BmsLaneMapper.Drop] = __instance.dropEventSamples.Count;
-                            ModLog.Verbose($"  - [BMS 14번 채널] 커스텀 드롭(Drop) 노트 샘플 {__instance.dropEventSamples.Count}개 dropEventSamples 주입 완료!");
-                        }
-
                         // 3. Koreography 원본 차트 트랙 중 hihat_3 이외 트랙의 mEventList 클리어
                         if (koreo.Tracks != null && bmsChart == null)
                         {
@@ -457,6 +466,27 @@ namespace DEFLATE_custom_chart.Hooks
                 catch (Exception ex)
                 {
                     MelonLogger.Error($"[InitializeKoreographyTracks] Postfix 예외: {ex.Message}");
+                }
+            }
+        }
+
+        // 루프 리셋/재로드 경로에서 LoadDropEventTimesFromKore가 숙주 드롭 노트를 되살리지 못하도록 차단·재주입한다.
+        [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.LoadDropEventTimesFromKore))]
+        public static class RhythmGameController_LoadDropEventTimesFromKore_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.LoadDropEventTimesFromKore));
+
+            public static void Postfix(RhythmGameController __instance, object[] __args)
+            {
+                try
+                {
+                    if (__instance == null) return;
+                    var src = HookArgs.First<Koreography>(__args);
+                    PopulateCustomDropEvents(__instance, src, "LoadDropEventTimesFromKore");
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Error($"[LoadDropEventTimesFromKore] Postfix 처리 중 예외: {ex.Message}");
                 }
             }
         }

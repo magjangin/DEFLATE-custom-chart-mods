@@ -18,6 +18,7 @@
 > **v1.1.9 (2026-11-28, 8차 감사):** BGA 비디오 지원 포맷 확장(`.mp4`/`.webm`/`.mov`/`.m4v`) 및 `BgaRank` 가중치 랭킹 시스템 · BMS 헤더 따옴표 자동 정제 및 `#PLAYER` 파싱 · `BlockSave` 원천 차단 강화(`SaveGamePlayDataToFile`, `UpdateGamePlayData`) · 결과 화면 메타데이터 재동기화 연동 · 단위 테스트 65개(전체 통과). §17 참고.
 > **v1.1.10 (2026-11-28, 9차 심층 감사):** 라인바(LineBar) 난이도별 차트 완벽 동기화 · `BlockSave` 조건부 Prepare 결함 수정(커스텀 곡 플레이 시 상시 100% 세이브 차단) · STOP 이벤트 동일 틱 노트 타이밍 정밀 보정(`PreStopTimeSeconds`) · 스모크 테스트 난이도 연동 · 단위 테스트 66개(전체 통과). §18 참고.
 > **v1.1.11 (2026-11-29, 10차 심층 감사):** BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열 전환 · `info.txt` 주석 줄 무시 · `nowDifficulty`/`targetKorePath` 내성 리플렉션 전면 단일화 · `LogLevel=0` 씬 진입/스크롤 IL2CPP 병목 및 라인바 `IPayload` 포인터 캐싱 최적화 · `docs/`·`README.md` 현행화 · 단위 테스트 70개(전체 통과). §19 참고.
+> **v1.1.12 (2026-11-30, 11차 심층 감사):** `Unmei_Hard`/`Freeze_Hard` 짧은 난이도 토큰 경계 검사·커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 스트림/콜백 안전성 · `LoadDropEventTimesFromKore` 드롭 복원 차단 · `BmsParser` `#WAVCMD` 무시/동일 틱 BPM→STOP/다중 STOP/`#XXX02` 64x 상한/3자리 패딩/`ResolvedLane` 홀드 격리 · `GameData`/`GameDataCloudSync` 세이브 격리 훅 확장(총 60개 Harmony 패치: `58 OK + 2 SKIP`, 문제 0건) · `NoteSway` `timeScale`/`transform` 캐싱 · `Il2CppReflectionHelper` null 읽기 보존 · 단위 테스트 83개(전체 통과). §20 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -53,7 +54,7 @@
 
 ### ① 에셋 번들 변조 대신 런타임 GameObject 복제 & 메모리 주입 채택
 - **이유:** Addressables 에셋 번들(`.bundle`)을 직접 변조하면 Steam 파일 무결성 검사 시 깨지고 게임 패치 시 모드가 파괴됩니다.
-- **방식:** 원곡 트랙(1순위 `WindShifter`, 2순위 첫 번째 유효 원곡 블록 자동 폴백)의 `MainTrackListBlock` GameObject를 런타임에 `UnityEngine.Object.Instantiate`로 복제하고 고유 ID를 부여한 뒤, `MainTrackList.tracks` (`Il2CppReferenceArray<MainTrackListBlock>`) 배열을 `N -> N + 커스텀곡수`로 확장 주입합니다. 원본 곡과 커스텀 곡이 완벽히 공존합니다.
+- **방식:** 원곡 트랙(1순위 `WindShifter`, 2순위 첫 번째 유효 원곡 블록 자동 폴백, 3순위 임의 원곡 블록 `anyOriginalBlock`)의 `MainTrackListBlock` GameObject를 런타임에 `UnityEngine.Object.Instantiate`로 복제하고 고유 ID를 부여한 뒤(`existing.gameObject != null` 가드 포함), `MainTrackList.tracks` (`Il2CppReferenceArray<MainTrackListBlock>`) 배열을 `N -> N + 커스텀곡수`로 확장 주입합니다. 원본 곡과 커스텀 곡이 완벽히 공존합니다.
 
 ### ② 곡 선택 / 인게임 컨텍스트 분리 (`HwaAssetManager.EnterSongSelect` / `EnterGameplay`)
 - **이유:** 곡 목록 프리뷰용 훅(`FavControl` 프리뷰, 빠른 스크롤 시 지연 콜백 취소 등)이 인게임의 실제 로드 요청에 끼어들면, 콜백이 취소돼 게임이 오디오를 영원히 기다리거나 원본 로직이 스킵됩니다(구버전에서 로딩 무한 대기/크래시 발생).
@@ -71,12 +72,12 @@
 ### ③ 내성 강화 리플렉션 래퍼 및 오타/인덱싱 최적화 (`CustomTrackWrapper` & `Il2CppReflectionHelper`)
 - **이유:** Unity Il2Cpp 게임은 버전 패치 시 필드/프로퍼티의 이름이나 대소문자, 접두사(`_`, `m_`), 메서드 시그니처가 변경되거나 상속 계층 구조가 바뀔 수 있습니다. 또한 게임 원본 코드(`GameData`, `LoadingGamePlay`)에 `NowTrackAurthor`, `NowTracLabel` 같은 오타 필드가 존재합니다.
 - **해결책:**
-  - `Il2CppReflectionHelper` & `MemberFallbacks`: `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`로 `BaseType` 상속 체인까지 캐시 기반 리플렉션 탐색을 수행하며(`DeclaredOnly` 계층 순회, 파라미터 없는 메서드 캐싱, `WarnOnce` 중복 경고 억제, `TryAdaptValueForTargetType` 타입 안전 변환), 모든 백업 리플렉션 후보군을 `Core/Wrapper/MemberFallbacks.cs` 한 곳에 단일화(Single Source of Truth)하여 패치 시 수정 지점을 1곳으로 집약했습니다.
-  - **Harmony 패치 등록 가드 (`Il2CppReflectionHelper.HasPatchTarget`)**: 문자열 기반(`[HarmonyPatch(typeof(...), "...")]`) 훅 9곳과 보조 UI/로깅 훅(`HUDHooks`, `KeyIndicatorHooks`)에 `Prepare()` 가드를 적용해 대상이 없으면 `[HarmonyGuard]` 경고 1회 후 '건너뜀'으로 처리합니다. 전체 훅의 실패 격리는 ⑤의 `SafePatcher`가 담당합니다.
+  - `Il2CppReflectionHelper` & `MemberFallbacks`: `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`로 `BaseType` 상속 체인까지 캐시 기반 리플렉션 탐색을 수행하며(`DeclaredOnly` 계층 순회, 파라미터 없는 메서드 캐싱, `WarnOnce` 중복 경고 억제, `TryAdaptValueForTargetType` 타입 안전 변환, 백업 `TryConvertValue`의 유효 `null` 값 보존), 모든 백업 리플렉션 후보군을 `Core/Wrapper/MemberFallbacks.cs` 한 곳에 단일화(Single Source of Truth)하여 패치 시 수정 지점을 1곳으로 집약했습니다.
+  - **Harmony 패치 등록 가드 (`Il2CppReflectionHelper.HasPatchTarget`)**: 문자열 기반 훅과 보조 UI/로깅/세이브/드롭 훅(`HUDHooks`, `KeyIndicatorHooks`, `NoteHooks`, `LoadDropEventTimesFromKore` 등)에 `Prepare()` 가드를 적용해 대상이 없으면 `[HarmonyGuard]` 경고 1회 후 '건너뜀'으로 처리합니다. 전체 훅의 실패 격리는 ⑤의 `SafePatcher`가 담당합니다.
   - `CustomTrackWrapper`: `SafeCast<MainTrackListBlock>` 실패(`null`) 시에도 `directGetter`/`directSetter`에 `null`을 전달하여 백업 리플렉션 경로가 실제로 동작하도록 보장합니다(`ReadBlockMember`/`WriteBlockMember`). `DiscID`(**`string`** — Il2Cpp 덤프 기준)를 포함한 전체 `MainTrackListBlock` 메타데이터를 래핑합니다.
-  - `HwaAssetManager.ApplyMetaToGameData` & `CustomTrackWrapper.ApplySongMetadata`: 곡 메타데이터(제목/아티스트/매퍼 `NowTrackScore`/BGA 제작자/앨범)/커버/난이도 별 표기를 `MainTrackListBlock`과 `GameData`에 일관 주입합니다.
+  - `HwaAssetManager.ApplyMetaToGameData` & `CustomTrackWrapper.ApplySongMetadata`: 곡 메타데이터(제목/아티스트/매퍼 `NowTrackScore`/BGA 제작자/앨범)/커버/난이도 별 표기를 `MainTrackListBlock`과 `GameData`에 일관 주입합니다. `HwaAssetManager.IsInSongSelectContext`는 `private set;`으로 캡슐화되어 `EnterSongSelect`/`EnterGameplay`로만 전환됩니다.
   - **엣지 케이스 & 파서 안전성:** `ModConfig`와 `CustomSongEntry.ParseInfoTxt`에서 UTF-8 BOM(`\uFEFF`)을 자동 제거하며, `InGameRhythmHooks`에서는 `playingKoreo.SampleRate <= 0` 방어 및 곡 시작 시 `NoteObject_UpdateNotePosition_Patch.ResetFrameCache()`로 프레임 캐시를 초기화합니다. `SongListHooks`의 카탈로그 스캔도 `CustomTrackWrapper` + 트랙 단위 예외 격리로 보호됩니다.
-  - **성능 & 메모리 최적화:** `CustomSongLibrary`는 `TrackID`/`Title` O(1) 딕셔너리 인덱스를 유지하고 `Scan()` 재스캔 시 기존 `Texture2D`/`Sprite`/`AudioClip`을 `ResetLoadedAssets()`로 즉시 해제합니다. `BmsChart`는 파싱 시 레인별 노트 인덱스(`_notesByLane`)를 미리 구축하고(`GetNotesForLane` O(1)), `BmsLaneMapper.ResolveLaneId(trackID, object laneTypeValue)`로 열거형 **이름**만으로 레인을 판별하며(타입 비의존, ⑤ 표의 ⑥ 참고), `CustomSongEntry.LoadBgmCoroutine`은 `Time.realtimeSinceStartup` 실시간 타임아웃 가드로 고프레임 환경에서의 조기 타임아웃을 방지합니다.
+  - **성능 & 메모리 최적화:** `CustomSongLibrary`는 `TrackID`/`Title` O(1) 딕셔너리 인덱스를 유지하고 `Scan()` 재스캔 시 기존 `Texture2D`/`Sprite`/`AudioClip`을 `ResetLoadedAssets()`로 즉시 해제합니다. 런타임 생성 `Texture2D`/`CoverSprite`/`BgmClip`에는 `HideFlags.DontUnloadUnusedAsset`을 부여하고 `LoadBgmCoroutine`에서 스트림/콜백 수명을 안전하게 보호합니다. `BmsChart`는 파싱 시 레인별 노트 인덱스(`_notesByLane`)를 미리 구축하고(`GetNotesForLane` O(1)), `BmsLaneMapper.ResolveLaneId(trackID, object laneTypeValue)`로 열거형 **이름**만으로 레인을 판별하며(타입 비의존, ⑤ 표의 ⑥ 참고), `CustomSongEntry.LoadBgmCoroutine`은 `Time.realtimeSinceStartup` 실시간 타임아웃 가드로 고프레임 환경에서의 조기 타임아웃을 방지합니다. `NoteSway`는 `Time.timeScale <= 0f` 검사를 `_cachedFrame` 블록 안으로 옮기고 `transform`을 로컬 캐시합니다.
 
 ### ④ BMS 시간 계산 공식
 - 사용자 프로필 및 BMS 표준 공식 준수:
@@ -123,10 +124,10 @@
 - **숙주 에셋 원복:** 커스텀 곡 플레이 중 바꾼 숙주 `Koreography.SourceClip`은 곡 목록 진입 시 `InGameRhythmHooks.RestoreHostKoreography()`로 되돌립니다(공유 Addressables 에셋이라 그대로 두면 같은 세션의 원곡 플레이에 영향).
 
 ### ⑨ 게임 없이 하는 검증: 단위 테스트 & 훅 대상 대조 (v1.1.3~)
-- **단위 테스트 (`tests/DEFLATE.CustomChart.Tests`, xUnit, net8.0, 53개):** 모드 소스 중 게임 타입을 참조하지 않는 파일(`Core/Bms/*.cs`, `Core/TextDecoder.cs`, `Core/SongInfoParser.cs`)만 **링크**해서 테스트합니다. 게임 파일 안의 순수 로직은 이렇게 별도 파일로 떼어 내 테스트에 링크하는 것이 원칙입니다(v1.1.6 info.txt 파서가 그 예). `ModLog`는 MelonLoader에 의존하므로 `TestStubs.cs`의 스텁으로 대체합니다. → 링크된 파일에 게임/Unity/MelonLoader 타입을 쓰면 테스트 프로젝트가 깨집니다(그런 코드는 다른 파일로 분리).
-  - 실행: `dotnet test tests/DEFLATE.CustomChart.Tests`. GitHub Actions(`.github/workflows/offline-tests.yml`)가 main 푸시·PR마다, `tools/release.ps1`이 빌드 전에 실행합니다.
+- **단위 테스트 (`tests/DEFLATE.CustomChart.Tests`, xUnit, net8.0, 83개):** 모드 소스 중 게임 타입을 참조하지 않는 파일(`Core/Bms/*.cs`, `Core/TextDecoder.cs`, `Core/SongInfoParser.cs`, `Core/Wrapper/MemberFallbacks.cs`)만 **링크**해서 테스트합니다. 게임 파일 안의 순수 로직은 이렇게 별도 파일로 떼어 내 테스트에 링크하는 것이 원칙입니다(v1.1.6 info.txt 파서·v1.1.12 파일명 난이도 경계 검사가 그 예). `ModLog`는 MelonLoader에 의존하므로 `TestStubs.cs`의 스텁으로 대체합니다. → 링크된 파일에 게임/Unity/MelonLoader 타입을 쓰면 테스트 프로젝트가 깨집니다(그런 코드는 다른 파일로 분리).
+  - 실행: `dotnet test tests/DEFLATE.CustomChart.Tests`. GitHub Actions(`.github/workflows/offline-tests.yml`)가 main 푸시·PR마다, `tools/release.ps1`이 빌드 전에 실행합니다(`AssemblyVersion`/`AssemblyFileVersion` 일치 포함).
   - 주의: BMS 채널 줄은 `#MMMCC` — `#00116`은 **1마디** 16채널입니다(테스트 작성 때 0마디로 착각해 8개가 실패했음).
-- **훅 대상 대조 (`tools/check_hook_targets.py`):** 새 `Decompiled/` 덤프와 `Hooks/*.cs`의 `[HarmonyPatch]`를 대조해 `MISSING`(대상 삭제·개명)·`OVERLOADED`(모호성)·`PARAM`(이름 바인딩 파라미터 개명)을 게임 실행 전에 보고합니다. `object[] __args` 훅은 이름 검사를 건너뜁니다. 2026-11-24 덤프 기준 문제 0건, 파라미터명 변이 주입으로 `PARAM` 검출 확인.
+- **훅 대상 대조 (`tools/check_hook_targets.py`):** 새 `Decompiled/` 덤프와 `Hooks/*.cs`의 `[HarmonyPatch]`(총 60개)를 대조해 `MISSING`(대상 삭제·개명)·`OVERLOADED`(모호성)·`PARAM`(이름 바인딩 파라미터 개명)을 게임 실행 전에 보고합니다. `object[] __args` 훅은 이름 검사를 건너뜁니다. v1.1.12 기준 `58 OK`, `2 SKIP`(`VideoPlayer.Play`/`Prepare`), 문제 0건.
 - **인게임 스모크 테스트(§3-⑥)를 대체하지 않습니다.** 훅·씬·에셋 주입은 여전히 게임에서만 확인됩니다.
 
 ### ⑧ 로그 상세도 (`Core/ModLog.cs`, config `LogLevel`)
@@ -149,11 +150,12 @@
 | `SimpleRandomVideo.LoadVideoSmart` | Prefix | 곡 선택/결과/인게임 BGA VideoPlayer에 커스텀 MP4 URL 주입 |
 | `LoadingGamePlay.Start` | Postfix | `EnterGameplay`, 로딩 UI 메타데이터 주입(오타 필드 폴백 포함) |
 | `RhythmGameController.Start` | Prefix / Postfix | Prefix: `EnterGameplay`(최후 안전망). Postfix: 인게임 BGM 0ms 즉시 할당(`EnsureInGameCustomBgm`), 오토플레이(`AutoMode` 또는 스모크 테스트) 강제, 판정 파라미터 로깅, 스모크 테스트 점검 예약 |
-| `RhythmGameController.InitializeKoreographyTracks` | Postfix | `dropEventSamples`에 O(1) 드롭 레인 노트 주입 및 원본 잔여 이벤트 정리 |
+| `RhythmGameController.InitializeKoreographyTracks` | Postfix | `dropEventSamples`에 O(1) 드롭 레인 노트 주입(`PopulateCustomDropEvents`) 및 원본 잔여 이벤트 정리 |
+| `RhythmGameController.LoadDropEventTimesFromKore` | Postfix (`__args`) | 루프 리셋/재로드 시 숙주 드롭 노트가 복원되지 않도록 `PopulateCustomDropEvents`로 차단·재주입 |
 | `RhythmGameController.LoadKoreographyEvents` | Postfix (`__args`) | **[핵심]** 게임 레인(`hihat_1~4`, `snare_left`/`kick_left`/`kick_right`/`snare_right`, `drop`)별로 BMS 노트를 O(1) 인덱스로 주입. 노트는 파싱 시 **채널=열, 키음=하이햇/킥·스네어**로 정확히 한 레인에 배정(`docs/bms_mapping_spec.md`) |
 | `RhythmGameController.ReplaceLaneEventsFromTrack` / `AtSample` | Postfix | 재시작·모드 전환 시 레인 이벤트가 원본 차트로 복원되지 않도록 커스텀 BMS 노트 재주입 |
 | `RhythmGameController.LoadLineBarEvents` / `ReplaceLineBarEventsFromTrack` / `AtSample` | Postfix | BMS 마디/박자 기반 커스텀 라인바 이벤트 주입 및 재시작 복원 방지 |
-| `GameData.SaveGameData` | Prefix | `BlockSave=1`일 때 세이브 방지 (스코어 덮어쓰기 방지) |
+| `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `GameDataCloudSync.ScheduleAutoUpload` | Prefix | `BlockSave=1` 또는 커스텀 곡 활성(`ShouldBlockSave`) 시 상시 차단 — `BlockSave=0`의 순정 곡 저장·클라우드 동기화는 정상 유지 |
 | `Key_indicator.Start` | Prefix | 곡 시작 시 거슬리는 키 가이드 UI 강제 숨김 |
 
 ---
@@ -274,6 +276,12 @@
 | 이전 | 노트 이중 생성·타이밍·로그 정리 | BMS 노트 1개=게임 레인 1개(채널=열, 키음=하이햇/킥·스네어, 킥·스네어 실측 열 배치), 노트 샘플 위치를 커스텀 음악 주파수 기준으로 계산(48kHz 드리프트 수정)+`[BMS 타이밍]` 안내, 숙주 `SourceClip` 원복, `LogLevel`(0/1/2)과 로그 전용 훅 Prepare 생략, 곡당 한 줄 `[커스텀 차트]` 요약, `ChartDiagnostics`(레인 배치·원곡 동시 출현), 스모크 테스트에 중복·누락 검사 |
 | `b1483d1` | 전수 감사·정리 | §9 참조: 무동작 `LoadVideoClip` 훅·미사용 코드(`CustomAlbumWrapper` 등) 삭제, 활성 곡 판정 중복 통합, 죽은 디버그 분기 제거, NoteSway 감쇠를 클립 주파수 기준으로 통일, 스모크 PASS |
 | v1.1.0 | 첫 릴리즈·인코딩·업데이트 감지 | `TextDecoder`(Shift-JIS/CP949 BMS·info.txt·config.txt), `GameCompat` Steam 업데이트 대기 경고(`TargetBuildID`/`StateFlags`)·자동 업데이트 안내(LogLevel 1), 지문 기록을 설정 로드 뒤로 이동, 버전 단일 출처 `DeflateMod.Version`, `CHANGELOG.md`, `tools/release.ps1` |
+| v1.1.12 | 11차 심층 감사·안정화 | `ez`/`nm`/`hd` 경계 검사(`Unmei_Hard`/`Freeze_Hard`), 커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 안전성, `LoadDropEventTimesFromKore` 드롭 복원 차단, `BmsParser` `#WAVCMD` 무시·동일 틱 BPM→STOP·다중 STOP·`#XXX02` 64x 상한·3자리 패딩·`ResolvedLane` 홀드 격리, `GameData`/`GameDataCloudSync` 세이브 격리(60훅 `58 OK + 2 SKIP`), `NoteSway` 캐싱, `Il2CppReflectionHelper` null 보존, 테스트 83개. §20 참고 |
+| v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
+| v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
+| v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
+| v1.1.8 | 7차 감사·난이도/LN/STOP | Easy/Normal/Hard 난이도별 BMS 및 `info.txt` `chart_*`, 표준 5x/6x LN 채널 페어링, `#STOPxx`/09 채널 타임라인 누적, 테스트 61개. §16 참고 |
+| v1.1.7 | 6차 감사·내성/정렬/가드 | 템플릿 3차 폴백(`anyOriginalBlock`), 로딩 UI 전면 내성 리플렉션(`MemberFallbacks.LoadingUi`), BMS 동일 틱 `OrderIndex` 안정 정렬, BGM `_loadGeneration` 세대 가드, `NoteSway` 일시정지 가드, `SafePatcher` 로더 예외 진단, 테스트 57개. §15 참고 |
 | v1.1.6 | 5차 감사 2부·입력 파일 | `SongInfoParser` 분리·`subtitle`/`album artist` 덮어쓰기 수정·키 확장, config.txt 오타 키 경고(`SuggestKey`), 커버 `SpriteMeshType.FullRect`·대형 커버 경고, 스캔/주입 ms 로그, 테스트 53개, README info.txt 형식. §14 참고 |
 | v1.1.5 | 5차 감사·업데이트 내성 | 깨진 직접 접근 기억(⑩), `__args` 훅 10개 추가·미사용 파라미터 삭제(⑧), 일반 플레이 주입 누락 경고(⑪), Koreography 없을 때 레인 비움 수정, 템플릿 탐색 시 원곡 전체 래핑 제거. §14 참고 |
 | v1.1.4 | 실기 검증·스모크 수정 | v1.1.2·v1.1.3 인게임 확인(스모크 PASS, 사용자 경로 끝까지·결과 화면), `SmokeTest` 곡 단위 집계 초기화(`OnGameplayStarting`)·타이틀 로그인 메뉴 안내·대기 180초. §13 참고 |
@@ -593,6 +601,42 @@ Start-Process "steam://rungameid/3921360"
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 70/70, 훅 대상 대조 0건.
+
+---
+
+## 20. 11차 심층 감사 기록 (2026-11-30, v1.1.12)
+
+범위: 전체 코드·테스트·릴리즈 스크립트·세이브 격리·문서 정합성 심층 점검.
+
+**적용한 변경**
+- `SongInfoParser` & `CustomSongEntry`:
+  - `HasDifficultyKeyword`를 `SongInfoParser`로 통합하고 2글자 영문 토큰(`ez`/`nm`/`hd`)에 단어/구분자 경계 검사를 추가해 `Unmei_Hard.bms`/`Freeze_Hard.bms` 오분류 수정(`DetectChartDifficultyFromFileName` 테스트 연동).
+  - `LoadCoverSprite`의 `Texture2D`/`CoverSprite` 및 `LoadBgmCoroutine`의 `BgmClip`에 `HideFlags.DontUnloadUnusedAsset` 적용.
+  - `LoadBgmCoroutine`에서 새 요청 할당 전 기존 `_bgmRequest`를 선제 `Dispose()`하고, `ApplyLoadedBgm` 실패 시 `BgmClip`이 해제된 스트림을 가리키지 않도록 정리하며 `onLoaded` 호출 후 `onFailed`가 중복 실행되지 않게 수정.
+- `InGameRhythmHooks`:
+  - `RhythmGameController.LoadDropEventTimesFromKore` Harmony Postfix 훅과 `PopulateCustomDropEvents` 공용 헬퍼를 추가해 루프 리셋/재로드 시 숙주 드롭 노트가 복원되지 않도록 차단·재주입.
+- `BmsParser`:
+  - `DetectNoteValueWidth` 및 `#WAV` 파싱에서 `#WAVCMD`/`#WAVVOL*` 지시어 제외 및 2/3자리 영숫자 키만 허용.
+  - `BuildBpmTimeline`에서 동일 틱 이벤트 정렬 시 BPM(`03`/`08`)이 STOP(`09`)보다 먼저 적용되도록 수정(순차 `eventOrder` 부여로 `CompareBpmEventsByTick` 일관성 보장)하고, `CalculateTimeAtTick`에서 동일 틱 다중 STOP 중 가장 이른 `PreStopTimeSeconds` 반환.
+  - `#XXX02` 마디 배율 상한(`MaxMeasureLengthMultiplier = 64f`) 가드로 `GenerateBarLines` 행/OOM 방지.
+  - `noteWidth == 3` 차트에서 2자리 `#BPMxx`/`#STOPxx`/`#WAVxx` 키 공백 오염 방지(0-패딩) 및 단일 `#STOP <val>` 키 `"001"` 패딩.
+  - `PairHoldNotesByKeysound`를 `Channel` 대신 `ResolvedLane` 기준으로 그룹화해 크로스 레인 페어링 차단.
+  - `PairLongNotesFromLnChannels`에서 5x/6x LN 채널 노트가 없으면 `GroupSortedNotesByChannel` 할당 생략.
+- `NoteHooks`:
+  - `GameData.SaveLocalOnlyData`, `SaveCharBlockStates`, `QueueDeferredSave`, `GameDataCloudSync.ScheduleAutoUpload` 훅을 추가하고 `UpdateGamePlayData`에 `HookArgs.First<string>(__args)` 기반 `trackID` 검사를 추가(`ShouldBlockSave`)해 순정 세이브를 깨지 않으면서 커스텀 곡 세이브·자동 업로드를 완전 격리.
+  - `NoteSway`의 `Time.timeScale <= 0f` 검사를 `_cachedFrame` 블록 안으로 이동(`_cachedPaused`)하고 `transform`을 로컬 캐시.
+- `SongInjectorHooks`, `Il2CppReflectionHelper`, `HwaAssetManager`, `BmsLaneMapper`, `tools/release.ps1`:
+  - `SongInjectorHooks` 재사용 루프에 `existing.gameObject != null` 가드 추가.
+  - `Il2CppReflectionHelper.TryConvertValue`/`GetValueResilient`에서 유효한 `null` 값을 읽기 실패로 취급하지 않도록 수정.
+  - `HwaAssetManager.IsInSongSelectContext`를 `private set;`으로 변경하고 미사용 프로퍼티 6개(`HwaDirectoryPath`, `BgaFilePath`, `CoverFilePath`, `InfoFilePath`, `BmsFilePath`, `CustomCoverSprite`) 제거.
+  - `BmsLaneMapper`의 미사용 `NormalizeChannel`, `ColumnOf` 제거.
+  - `tools/release.ps1`에서 `AssemblyFileVersion` 일치 여부도 함께 검증.
+- `DEFLATE.CustomChart.Tests` & `.gitignore`:
+  - `BmsParserTests`의 미사용 `Eps` 상수 제거, `SongInfoAndEdgeCaseTests`의 무동작 테스트를 리플렉션 직접 검증으로 교체하고 회귀 테스트 추가 → 총 **83개** 전체 통과.
+  - `.gitignore`에 `TestResults/`, `*.tmp`, `__pycache__/` 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 83/83, 훅 대상 대조 0건(총 60개 Harmony 패치: `58 OK + 2 SKIP`).
 
 
 

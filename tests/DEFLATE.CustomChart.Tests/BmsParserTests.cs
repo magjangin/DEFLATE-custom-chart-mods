@@ -10,8 +10,6 @@ namespace DEFLATE_custom_chart.Tests
     /// </summary>
     public class BmsParserTests
     {
-        private const double Eps = 1e-6;
-
         // 채널 줄은 #MMMCC:데이터 — 앞 3자리가 마디, 뒤 2자리가 채널 (#00116 = 1마디 16채널).
         private static BmsChart Parse(params string[] lines) => new BmsParser().Parse(string.Join("\n", lines));
 

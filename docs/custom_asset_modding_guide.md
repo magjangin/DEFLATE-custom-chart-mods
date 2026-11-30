@@ -55,12 +55,12 @@ DEFLATE/
 - BGM: `.ogg` › 이름에 `music`/`bgm`/`song`/`track`/`audio`가 들어간 파일 › 용량이 큰 파일 순 (지원 확장자 `.ogg`/`.wav`/`.mp3`)
 - BGA: `.mp4`/`.webm`/`.mov`/`.m4v` 지원 (`BgaRank`: 이름에 `pv`/`bga`/`video`/`movie`/`영상`이 들어간 파일 우선)
 - 커버: 이름에 `cover`·`jacket`·`thumbnail`·`thumb`·`커버`·`자켓`이 들어간 `.png`/`.jpg`가 우선, 없으면 처음 나오는 `.png`
-- 차트: `.bms`·`.bme`·`.bml` 지원. `info.txt`의 `chart_easy`/`chart_normal`/`chart_hard` 지정을 최우선으로 쓰고, 없으면 파일명의 난이도 키워드(`easy`/`normal`/`hard` 등)를 자동 매칭하며, 미지정 난이도는 기본 BMS로 폴백
+- 차트: `.bms`·`.bme`·`.bml` 지원. `info.txt`의 `chart_easy`/`chart_normal`/`chart_hard` 지정을 최우선으로 쓰고, 없으면 파일명의 난이도 키워드(`easy`/`normal`/`hard` 등 — `ez`/`nm`/`hd` 약어는 단어/구분자 경계 검사 적용)를 자동 매칭하며, 미지정 난이도는 기본 BMS로 폴백
 - 메타데이터: `info.txt` 우선, 없으면 처음 나오는 `.txt` (`#`, `//` 주석 줄은 무시)
 
 ### 🖼️ PNG Cover Sprite Caching & Filtering
 - `ImageConversion.LoadImage`를 통해 PNG/JPG 바이트 데이터를 `Texture2D`(RGBA32, Mipmap 비활성화)로 읽어옵니다.
-- UI 전용 스프라이트이므로 Mipmap을 끄고(`false`) `SpriteMeshType.FullRect`를 사용해 메모리(+33%)와 윤곽 메시 계산 비용을 줄이며, `FilterMode.Bilinear` 및 `TextureWrapMode.Clamp`를 적용합니다. 2048×2048 초과 이미지는 로그로 경고합니다.
+- UI 전용 스프라이트이므로 Mipmap을 끄고(`false`) `SpriteMeshType.FullRect`를 사용해 메모리(+33%)와 윤곽 메시 계산 비용을 줄이며, `FilterMode.Bilinear` 및 `TextureWrapMode.Clamp`를 적용합니다. `Texture2D`와 `CoverSprite`에는 `HideFlags.DontUnloadUnusedAsset`을 부여해 씬 전환 시 미사용 에셋 정리에 의해 해제되지 않도록 보호합니다. 2048×2048 초과 이미지는 로그로 경고합니다.
 - 중복 재할당 및 프레임 노이즈를 억제하기 위해 동일 스프라이트 할당 검사를 수행합니다.
 
 ### 🎬 VideoPlayer Addressables Override Pattern
@@ -75,7 +75,7 @@ player.Play();
 ```
 
 ### 🎵 BGM AudioSource Streaming Playback
-- `UnityWebRequestMultimedia.GetAudioClip`을 사용하여 OGG/WAV/MP3를 비동기로 받아옵니다.
+- `UnityWebRequestMultimedia.GetAudioClip`을 사용하여 OGG/WAV/MP3를 비동기로 받아옵니다. 로드된 `BgmClip`에는 `HideFlags.DontUnloadUnusedAsset`을 적용하고 `_bgmRequest` 수명을 클립과 함께 관리해(`ResetLoadedAssets` 또는 새 요청 덮어쓰기 시 해제) 스트리밍 버퍼 조기 해제를 방지합니다.
 - 주입 직후 기존 `audioCom.Stop()` → `audioCom.clip = customClip` → `audioCom.Play()`를 호출하여 원본 오디오를 오버라이드합니다.
 - 음원 길이에 맞춰 `RhythmGameController.UpdateSongDurationScrollbar` 진행률 바가 자동 연동됩니다.
 
