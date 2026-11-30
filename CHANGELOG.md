@@ -2,6 +2,37 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.12] - 2026-11-30
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 버그 수정 및 차트/에셋 안정성 강화
+- **파일명 짧은 난이도 토큰 단어 경계 검사 (`SongInfoParser` / `CustomSongEntry`):**
+  - `ez`, `nm`, `hd`에 단어/구분자 경계 검사를 적용해 `Unmei_Hard.bms`(`nm` 포함)나 `Freeze_Hard.bms`(`ez` 포함)가 Normal/Easy로 오분류되던 문제 수정.
+- **커스텀 BGM/커버 수명 및 비동기 로드 안전성 (`CustomSongEntry`):**
+  - 런타임 생성 `Texture2D`, `CoverSprite`, `BgmClip`에 `HideFlags.DontUnloadUnusedAsset` 적용.
+  - `LoadBgmCoroutine`에서 새 요청 보관 전 기존 `_bgmRequest`를 선제 `Dispose()`하고, `ApplyLoadedBgm` 실패 시 `BgmClip`이 해제된 스트림을 가리킨 채 캐시되지 않도록 정리하며 `onLoaded` 성공/진입 후 `onFailed`가 중복 호출되지 않게 수정.
+- **드롭 노트 호스트 차트 복원 차단 (`InGameRhythmHooks`):**
+  - `RhythmGameController.LoadDropEventTimesFromKore` Harmony Postfix 훅(`PopulateCustomDropEvents` 공용 헬퍼)을 추가해 루프 리셋/재로드 시 숙주 드롭 노트가 되살아나지 않도록 차단·재주입.
+- **BMS 파서 정합성 및 방어 강화 (`BmsParser`):**
+  - `DetectNoteValueWidth`와 `#WAV` 헤더 파싱에서 `#WAVCMD`, `#WAVVOL*` 등 비슬롯 지시어를 무시하고 2/3자리 영숫자 키만 허용.
+  - `BuildBpmTimeline` & `CalculateTimeAtTick`: 동일 틱에서 BPM 변경(`03`/`08`)이 `STOP`(`09`)보다 먼저 적용되도록 정렬하고, 동일 틱에 여러 `STOP`이 겹치면 가장 이른 `PreStopTimeSeconds`를 반환하도록 수정.
+  - `#XXX02` 마디 길이 배율 상한(`64f`) 가드로 `GenerateBarLines` 행/OOM 방지.
+  - `noteWidth == 3` 확장 ID 차트에서 2자리 `#BPMxx`/`#STOPxx`/`#WAVxx` 키 공백 오염을 막고 0-패딩(`001` 등)하며, 단일 `#STOP <val>` 키도 `"001"`로 패딩.
+  - `PairHoldNotesByKeysound`를 `Channel` 대신 `ResolvedLane` 기준으로 그룹화해 같은 채널 내 타 레인 키음 홀드 오페어링 차단.
+  - `PairLongNotesFromLnChannels`에서 5x/6x LN 채널 노트가 없으면 `GroupSortedNotesByChannel` 할당을 생략.
+- **세이브 격리 강화 & 핫패스/리플렉션 개선:**
+  - `NoteHooks`: `GameData.SaveLocalOnlyData`, `SaveCharBlockStates`, `QueueDeferredSave`, `GameDataCloudSync.ScheduleAutoUpload` 훅을 추가하고 `UpdateGamePlayData`의 `trackID` 검사까지 통합(`ShouldBlockSave`)해 순정 세이브를 건드리지 않으면서 커스텀 곡 세이브·클라우드 자동 업로드를 완전 격리. `NoteSway`의 `Time.timeScale <= 0f` 검사를 `_cachedFrame` 블록 안으로 옮기고 `transform`을 로컬 캐시.
+  - `SongInjectorHooks`: 기존 사본 재사용 루프에 `existing.gameObject != null` 가드 추가.
+  - `Il2CppReflectionHelper`: 백업 리플렉션 읽기(`TryConvertValue`)에서 유효한 `null` 프로퍼티 값을 실패로 오인해 폴백 체인을 계속 타던 문제 수정.
+  - `HwaAssetManager`: `IsInSongSelectContext` setter를 `private set;`으로 제한하고 미사용 파사드 프로퍼티 6개 제거.
+  - `BmsLaneMapper`: 미사용 `NormalizeChannel`, `ColumnOf` 제거.
+  - `tools/release.ps1`: `AssemblyFileVersion` 일치 검증 추가.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 13개 추가/실질화 (총 **83개** 전체 통과): `CalculateTimeAtTick` 음수/빈 BPM 직접 검증, `Unmei_Hard.bms`/`Freeze_Hard.bms` 난이도 판정, `#WAVCMD`/`#WAVVOL` 무시, 동일 틱 BPM+STOP 순서, 다중 STOP 시점, `#XXX02` 상한, 3자리 ID 패딩, 키음 홀드 레인 격리 등.
+- Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (`58 OK`, `2 SKIP`).
+
 ## [1.1.11] - 2026-11-29
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

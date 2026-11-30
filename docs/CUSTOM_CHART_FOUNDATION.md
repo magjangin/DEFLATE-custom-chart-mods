@@ -155,7 +155,8 @@ $$\text{StartSample} = \text{Time (seconds)} \times \text{SampleRate}$$
 
 ### 4.5 `InGameRhythmHooks.cs` (인게임 리듬 게임 제어)
 - `RhythmGameController.Start` (Postfix): 인게임 진입 로그, 활성 커스텀 곡 갱신, `AutoPlay` 설정 시 오토 모드 강제, 커스텀 BGM/BGA/커버 사전 할당.
-- `RhythmGameController.InitializeKoreographyTracks` (Postfix): 트랙 수/총 노트 수 로그. 커스텀 곡이면 `dropEventSamples`를 비우고 BMS 14번 채널 드롭 노트를 다시 채움 (BMS가 없는 곡은 `hihat_3` 외 원본 트랙 이벤트를 비움).
+- `RhythmGameController.InitializeKoreographyTracks` (Postfix): 트랙 수/총 노트 수 로그. 커스텀 곡이면 `PopulateCustomDropEvents`로 `dropEventSamples`를 비우고 BMS 14번 채널 드롭 노트를 다시 채움 (BMS가 없는 곡은 `hihat_3` 외 원본 트랙 이벤트를 비움).
+- `RhythmGameController.LoadDropEventTimesFromKore` (Postfix): 루프 리셋/재로드 경로에서 숙주 드롭 노트가 복원되지 않도록 `PopulateCustomDropEvents`로 차단·재주입.
   > ⚠️ **실측 확인:** 이 메서드의 **Prefix 시점에는 `__instance.playingKoreo`가 아직 `null`**이다. `playingKoreo`는 `InitializeKoreographyTracks` 메서드 내부에서 세팅되므로, Prefix에서 `playingKoreo`를 읽거나 트랙을 미리 조작하려는 시도는 전부 조용히 실패한다(예외 없이 null 체크에 걸려 리턴됨). 노트 데이터를 만지려면 4.5.1의 `LoadKoreographyEvents`를 노려야 한다.
 - `RhythmGameController.LoadKoreographyEvents` (Postfix): 레인 노트를 BMS 노트로 교체 (4.5.1).
 - `RhythmGameController.ReplaceLaneEventsFromTrack` / `ReplaceLaneEventsFromTrackAtSample` (Postfix): 재시작·모드 전환 등 레인 이벤트 재로드 시 원본 차트로 되돌아가지 않도록 커스텀 BMS 노트를 다시 주입.
@@ -246,9 +247,9 @@ if (isTargetLane && globalFirstStart != int.MaxValue)
 
 ### 4.6 `NoteHooks.cs`
 - `RhythmGameController.RecalculateAllNoteCount` (Postfix): 총 노트 수 재계산 시점 추적.
-- `GameData.SaveGameData` (Prefix): `BlockSave=1`이면 세이브 호출 자체를 건너뜀 (원곡 포함, `GameData` 전체가 저장되지 않음).
+- `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` & `GameDataCloudSync.ScheduleAutoUpload` (Prefix): `BlockSave=1`이거나 커스텀 곡이 활성 상태(`ShouldBlockSave`)면 세이브·클라우드 자동 업로드를 차단 (`BlockSave=0`의 순정 곡 저장·동기화는 정상 동작).
 - `NoteObject.Initialize` (Postfix): `NoteSpeedChaos=1`이면 `moveStartSample`을 당기거나 미뤄 노트별/레인별 낙하 속도를 바꿈 (판정 시점 `moveEndSample`은 그대로).
-- `NoteObject.UpdateNotePosition` (Postfix): `NoteSway=1`이면 노트 x 위치에 사인파 흔들림을 더함 (낙하 진행률 기준, 노트 하나당 `NoteSwaySpeed × 5`번 왕복).
+- `NoteObject.UpdateNotePosition` (Postfix): `NoteSway=1`이면 노트 x 위치에 사인파 흔들림을 더함 (`_cachedFrame` 내 `Time.timeScale <= 0f` 일시정지 가드, `transform` 로컬 캐시).
 
 > `LaneController.AddEventToLane(KoreographyEvent evt)`도 존재하지만 **개별 노트 하나씩** 받는 시그니처라 노트 여러 개를 넣으려면 반복 호출이 필요하다. 차트 전체를 한 번에 갈아끼우는 용도로는 4.5.1의 `LoadKoreographyEvents` 쪽이 더 적합하다(검증 완료). `AddEventToLane`은 실시간으로 노트 하나를 즉석 추가하고 싶을 때 정도만 고려.
 

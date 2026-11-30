@@ -94,18 +94,6 @@ namespace DEFLATE_custom_chart.Core.Bms
             return (c == '5' || c == '6') && ChannelToColumn.ContainsKey(channel);
         }
 
-        /// <summary>롱노트/2P 채널을 표준 1P 채널(16/11/12/13/14)로 정규화합니다.</summary>
-        public static string NormalizeChannel(string channel)
-        {
-            if (string.IsNullOrEmpty(channel) || channel.Length < 2) return channel;
-            char c = channel[0];
-            if (c == '5' || c == '2' || c == '6')
-            {
-                return "1" + channel[1];
-            }
-            return channel;
-        }
-
         /// <summary>킥·스네어 키음 이름 키워드. 홀드 키음("홀드 시작")처럼 한글 이름도 받는다(v1.1.3~).</summary>
         private static readonly string[] KickSnareKeywords = { "kick", "snare", "킥", "스네어" };
 
@@ -127,20 +115,6 @@ namespace DEFLATE_custom_chart.Core.Bms
             if (string.IsNullOrEmpty(channel) || !ChannelToColumn.TryGetValue(channel, out int column)) return null;
             if (column == 0) return Drop;
             return IsKickSnareKeysound(keysoundFile) ? KickSnareByColumn[column - 1] : HiHatByColumn[column - 1];
-        }
-
-        /// <summary>게임 레인 ID ➔ 화면 열(1~4). 드롭/미지정은 0.</summary>
-        public static int ColumnOf(string gameLane)
-        {
-            for (int i = 0; i < 4; i++)
-            {
-                if (string.Equals(HiHatByColumn[i], gameLane, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(KickSnareByColumn[i], gameLane, StringComparison.OrdinalIgnoreCase))
-                {
-                    return i + 1;
-                }
-            }
-            return 0;
         }
 
         /// <summary>
