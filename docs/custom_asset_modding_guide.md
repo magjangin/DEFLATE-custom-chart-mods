@@ -30,7 +30,7 @@ DEFLATE/
 
 | 폴더 상태 | 판정 |
 | :--- | :--- |
-| `info.txt`(또는 다른 `.txt`) · `.bms/.bme/.bml` · `.png` · `.mp4` 중 하나라도 직접 있음 | **곡 폴더** |
+| `info.txt`(또는 다른 `.txt`) · `.bms/.bme/.bml` · `.png`(또는 키워드 포함 `.jpg`/`.jpeg`) · `.mp4/.webm/.mov/.m4v` 중 하나라도 직접 있음 | **곡 폴더** |
 | 오디오 파일만 있음 (`.wav` 키음 모음 등) | 곡 아님 → 무시 |
 | 에셋 없이 하위 폴더만 있음 | **앨범 폴더** (하위 폴더들을 곡으로 스캔) |
 
@@ -109,7 +109,7 @@ player.Play();
 - **타겟 클래스**: `Panel_Result`, `SimpleRandomVideo`, `VideoPlayer`
 - **주입 메커니즘**:
   - `Panel_Result.GetPreviewClip` Prefix에서 결과 화면 파형/재생 미리듣기 위젯이 커스텀 BGM `AudioClip`을 직접 받도록 오버라이드합니다.
-  - `Panel_Result.Awake` Postfix에서 자식 렌더러 계층구조 스캔(`ApplyCustomCoverToHierarchy`) 및 내부 `VideoPlayer` URL 바인딩을 실행합니다.
+  - `Panel_Result.Awake` Postfix에서 `GameData` 메타데이터(`Title`, `Author`, `Cover`, 난이도 별점) 재동기화, 자식 렌더러 계층구조 스캔(`ApplyCustomCoverToHierarchy`) 및 내부 `VideoPlayer` URL 바인딩을 실행합니다.
   - `Panel_Result.ApplyText` Postfix에서 점수 표출 시점의 `VideoPlayer`에 커스텀 BGA를 재바인딩하여 배경 영상이 원본으로 되돌아가는 것을 막습니다.
   - `SimpleRandomVideo.LoadVideoSmart` / `LoadVideo` 및 전역 `VideoPlayer.Play` / `Prepare` Prefix에서 커스텀 곡이 활성 상태일 때 외부 MP4 URL을 일관되게 강제 적용합니다.
 
