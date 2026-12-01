@@ -2,6 +2,33 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.14] - 2026-12-01
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 업데이트 내성 강화 & 테스트 분리
+- **순수 로직 분리 및 단위 테스트 링크 확장:**
+  - `ModConfig`에서 파싱·유효성 검사·오타 제안을 순수 .NET `Core/ModConfigParser.cs`로 분리하고, 잘못된 설정 값(`AutoPlay=maybe`, `LogLevel=abc` 등) 입력 시 `[ModConfig] 잘못된 설정 값` 경고를 남기도록 개선(`Save()` 템플릿 `BlockSave` 안내도 현행화).
+  - `Il2CppReflectionHelper`의 값 변환 로직(`TryConvertValue`/`TryAdaptValueForTargetType`)을 순수 .NET `Core/Wrapper/ValueConversionHelper.cs`로 분리.
+  - `tests/DEFLATE.CustomChart.Tests`에 `ModConfigParser`, `ValueConversionHelper`, `HookArgs` 3개 파일을 추가 링크.
+- **리플렉션 폴백 캐싱 & `DiffCtrl` 내성 강화 (`Il2CppReflectionHelper` / `MemberFallbacks` / `SongListHooks`):**
+  - `Il2CppReflectionHelper`에 해결된 백업 멤버·메서드 O(1) 캐시(`ResolvedReadMemberCache`/`ResolvedWriteMemberCache`/`ResolvedMethodCache`)를 추가해 매 호출마다 후보 배열을 재탐색하던 비용 제거.
+  - `MemberFallbacks.DiffCtrl`을 신설하고 `SongListHooks.ReadDiffCtrlDifficulty`에서 `diffCtrl.myDifficulty`를 내성 리플렉션으로 읽도록 통일.
+- **`SafePatcher` Core 헬퍼 사전 JIT 점검 확대 (`SafePatcher`):**
+  - `WarnBrokenHelpers` 점검 범위를 `.Hooks`뿐 아니라 게임 타입 의존 Core 핵심 헬퍼(`HwaAssetManager`, `ChartDiagnostics`, `SmokeTest`, `CustomTrackWrapper`)까지 확대.
+
+### 병목 해결
+- **곡 목록 사본 주입 IL2CPP 마샬링 대폭 절감 (`CustomTrackWrapper` / `SongInjectorHooks`):**
+  - 원곡 제목 충돌 검사와 복제 템플릿 탐색을 단일 패스(`ScanOriginalTracks`)로 통합해 원곡 116+곡 `TrackTitle` 중복 읽기를 제거.
+  - 기존 사본 재사용 루프에서 18개 멤버 전체 래핑 대신 5개 필수 멤버만 직접 읽도록 경량화.
+  - `CustomTrackWrapper.Clone()`(C# 메모리 복제)을 추가해 `CreateTrackBlock`에서 불필요한 초기 `ApplyTo`·`new CustomTrackWrapper(cloneBlock)` 왕복(곡당 36회 IL2CPP 호출)을 제거.
+- **인게임 레인 로드 경량화 (`InGameRhythmHooks`):**
+  - `BuildBmsLaneEvents`의 `lane.laneEvents.Count` 읽기를 `ModLog.IsVerbose` 안으로 이동해 `LogLevel=0`에서 9개 레인마다 발생하던 IL2CPP 카운트 조회 제거.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 6개 추가 (총 **95개** 전체 통과): `ModConfigParser`(유연한 bool·`AutoMode` 하위호환·클램프/비유한 방어·오타 제안·잘못된 값 수집), `ValueConversionHelper`(null 보존·Enum·문화권 무관 변환), `HookArgs`(타입 기반 추출·문자열 요약), `MemberFallbacks.DiffCtrl`.
+- Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (`61 OK`, `2 SKIP`).
+
 ## [1.1.13] - 2026-12-01
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -159,20 +159,29 @@ namespace DEFLATE_custom_chart.Core
                 || method.GetCustomAttributes(typeof(HarmonyTranspiler), false).Length > 0;
         }
 
+        private static readonly HashSet<string> InspectedCoreHelperNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "HwaAssetManager", "ChartDiagnostics", "SmokeTest", "CustomTrackWrapper"
+        };
+
         /// <summary>
-        /// 훅 컨테이너(…Hooks 정적 클래스)의 공용 헬퍼 메서드도 미리 JIT해, 게임 업데이트로 깨진 헬퍼를 경고만 합니다.
+        /// 훅 컨테이너(…Hooks 정적 클래스)와 게임 타입에 직접 의존하는 핵심 헬퍼(HwaAssetManager 등)를 미리 JIT해,
+        /// 게임 업데이트로 깨진 헬퍼를 경고만 합니다.
         /// 헬퍼는 여러 훅이 공유하므로 훅을 막지 않고, 어떤 헬퍼가 깨졌는지 로그로 알려 수정 지점을 좁힙니다.
         /// 람다/코루틴 등 컴파일러 생성 타입은 의도적으로 실패를 흡수하는 백업 경로(directGetter 등)이므로 제외합니다.
         /// </summary>
         private static void WarnBrokenHelpers(Assembly assembly)
         {
-            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             try
             {
                 foreach (var type in AccessTools.GetTypesFromAssembly(assembly))
                 {
                     if (type == null || type.IsNested || type.Namespace == null) continue;
-                    if (!type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal)) continue;
+                    bool isHooksClass = type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal);
+                    bool isCoreHelper = (type.Namespace.EndsWith(".Core", StringComparison.Ordinal) || type.Namespace.EndsWith(".Core.Wrapper", StringComparison.Ordinal))
+                        && InspectedCoreHelperNames.Contains(type.Name);
+                    if (!isHooksClass && !isCoreHelper) continue;
 
                     foreach (var method in type.GetMethods(flags))
                     {

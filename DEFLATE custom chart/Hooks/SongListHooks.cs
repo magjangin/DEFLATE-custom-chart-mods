@@ -203,11 +203,22 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
-        private static int GetTargetStarCount(DiffCtrl diffCtrl)
+        private static int ReadDiffCtrlDifficulty(DiffCtrl diffCtrl)
         {
-            if (diffCtrl == null) return 8;
+            if (diffCtrl == null) return 1;
+            return Il2CppReflectionHelper.GetValueResilient(
+                diffCtrl,
+                () => (int)diffCtrl.myDifficulty,
+                "myDifficulty",
+                MemberFallbacks.DiffCtrl.MyDifficulty,
+                1);
+        }
+
+        private static int GetTargetStarCount(DiffCtrl diffCtrl, out int diffIdx)
+        {
+            diffIdx = ReadDiffCtrlDifficulty(diffCtrl);
             var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
-            return meta.GetLevelForDifficulty((int)diffCtrl.myDifficulty);
+            return meta.GetLevelForDifficulty(diffIdx);
         }
 
         private static void ApplyCustomDiffDisplay(DiffCtrl diffCtrl, bool logUpdate = false)
@@ -216,31 +227,27 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 if (diffCtrl == null || !HwaAssetManager.IsTargetTrackActive) return;
 
-                int targetStar = GetTargetStarCount(diffCtrl);
+                int targetStar = GetTargetStarCount(diffCtrl, out int diffIdx);
+                string levelStr = targetStar.ToString();
 
                 if (diffCtrl.starsCtrl != null)
                 {
                     HwaAssetManager.SafeGenerateStarImages(diffCtrl.starsCtrl, targetStar);
                 }
 
-                if (diffCtrl.Diff_Text != null)
+                if (diffCtrl.Diff_Text != null && !string.Equals(diffCtrl.Diff_Text.text, levelStr, StringComparison.Ordinal))
                 {
-                    string levelStr = targetStar.ToString();
-                    if (!string.Equals(diffCtrl.Diff_Text.text, levelStr, StringComparison.Ordinal))
-                    {
-                        diffCtrl.Diff_Text.text = levelStr;
-                    }
+                    diffCtrl.Diff_Text.text = levelStr;
                 }
 
                 if (diffCtrl.gameData != null)
                 {
-                    string levelStr = targetStar.ToString();
                     Il2CppReflectionHelper.SetValueResilient(diffCtrl.gameData, () => diffCtrl.gameData.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
                 }
 
                 if (logUpdate)
                 {
-                    ModLog.Debug($"[DiffCtrl UI 난이도 갱신] 난이도: {diffCtrl.myDifficulty} -> ★{targetStar}");
+                    ModLog.Debug($"[DiffCtrl UI 난이도 갱신] 난이도: {diffIdx} -> ★{targetStar}");
                 }
             }
             catch (Exception ex)

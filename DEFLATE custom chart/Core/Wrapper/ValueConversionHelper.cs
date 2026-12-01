@@ -1,0 +1,97 @@
+using System;
+using System.Globalization;
+
+namespace DEFLATE_custom_chart.Core.Wrapper
+{
+    /// <summary>
+    /// 백업 리플렉션 읽기/쓰기 시 타입 안전 변환 유틸리티 (순수 .NET — Il2Cpp/MelonLoader 미참조, 단위 테스트 대상).
+    /// </summary>
+    internal static class ValueConversionHelper
+    {
+        internal static bool TryConvertValue<T>(object val, out T result)
+        {
+            if (val == null)
+            {
+                result = default;
+                return !typeof(T).IsValueType || Nullable.GetUnderlyingType(typeof(T)) != null;
+            }
+
+            if (val is T typedVal)
+            {
+                result = typedVal;
+                return true;
+            }
+
+            if (typeof(T) == typeof(string))
+            {
+                result = (T)(object)val.ToString();
+                return true;
+            }
+
+            Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            if (underlying.IsEnum)
+            {
+                object parsed = val is string s
+                    ? Enum.Parse(underlying, s, true)
+                    : Enum.ToObject(underlying, val);
+                result = (T)parsed;
+                return true;
+            }
+
+            result = (T)Convert.ChangeType(val, underlying, CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        internal static bool TryAdaptValueForTargetType(object value, Type memberType, out object adapted)
+        {
+            if (memberType == null)
+            {
+                adapted = null;
+                return false;
+            }
+
+            if (value == null)
+            {
+                if (!memberType.IsValueType || Nullable.GetUnderlyingType(memberType) != null)
+                {
+                    adapted = null;
+                    return true;
+                }
+                adapted = null;
+                return false;
+            }
+
+            if (memberType.IsInstanceOfType(value))
+            {
+                adapted = value;
+                return true;
+            }
+
+            if (memberType == typeof(string))
+            {
+                adapted = value.ToString();
+                return true;
+            }
+
+            try
+            {
+                Type underlying = Nullable.GetUnderlyingType(memberType) ?? memberType;
+                if (underlying.IsEnum)
+                {
+                    adapted = value is string s
+                        ? Enum.Parse(underlying, s, true)
+                        : Enum.ToObject(underlying, value);
+                    return true;
+                }
+
+                adapted = Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+                return true;
+            }
+            catch
+            {
+                adapted = null;
+                return false;
+            }
+        }
+    }
+}
