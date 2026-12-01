@@ -2,6 +2,35 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.13] - 2026-12-01
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 버그 수정 및 정합성/수명 안전성 강화
+- **BMS 파서 정밀도 및 경계 방어 (`BmsParser`):**
+  - `DetectNoteValueWidth`/`Parse` 초입에 null·빈 문자열 가드를 추가해 `ArgumentNullException` 방지.
+  - `#TITLE`, `#ARTIST`, `#TOTAL` 등 헤더 지시어 판별에 토큰 경계 검사(`MatchesHeaderDirective`)를 적용해 `#TITLEFONT`, `#ARTISTURL`, `#TOTALNOTES` 등 확장 지시어가 실제 메타데이터를 덮어쓰던 문제 수정.
+  - 3자리 확장 ID 차트(`noteWidth == 3`)에서 2자리 `#LNOBJ ZZ`를 `"0ZZ"`로 0-패딩 정규화하고, `PairLongNotes`에서 5x/6x LN 채널을 제외해 5x LN 노트가 `#LNOBJ`로 오인 삭제되지 않도록 차단.
+  - `AddBarLine`/`GenerateNotes`의 샘플 위치 계산을 `SecondsToSample` (`Math.Round` + `int.MaxValue` 클램프)로 통일해 `InGameRhythmHooks.ResolveSamplePosition`과 반올림 정책 일치.
+- **텍스트 인코딩 및 줄바꿈 처리 개선 (`TextDecoder`):**
+  - UTF-32 LE(`FF FE 00 00`)/BE(`00 00 FE FF`) BOM을 UTF-16보다 먼저 검사해 UTF-32 LE 파일 오판 방지.
+  - `ReadAllLines`를 `StringReader` 루프로 교체해 `\r\n`, `\n`, 단독 `\r`(CR-only) 줄바꿈을 모두 지원하고 `Substring` 할당 제거.
+- **곡 스캔·에셋 수명·콜백 안전성 (`SongInfoParser` / `CustomSongEntry`):**
+  - `SongInfoParser.Apply`의 차트 경로 키(`chart_*`) 판정에도 단어 경계 검사(`HasDifficultyKeyword`)를 적용해 `chart_unmei`/`chart_freeze` 오분류 차단.
+  - `CustomSongEntry.ScanFiles`에서 난이도 키워드 판별을 `DetectChartDifficultyFromFileName`으로 단일화하고, 미지정 기본 BMS(`genericBms`)가 있을 때 알파벳상 `easy`가 기본 차트로 잡히지 않도록 우선순위(`generic ?? Normal ?? Hard ?? Easy`) 정리.
+  - `CustomSongEntry.ParseBmsChart`에서 동일 파일 경로 중복 파싱을 로컬 캐시로 제거.
+  - `CustomSongEntry.LoadCoverSprite` 예외 발생 시 생성된 `Texture2D`를 정리해 네이티브 누수 방지, `LoadBgmCoroutine` 세대 교체 시 `onFailed` 호출 및 `_isBgmLoading` 세대 가드 추가.
+- **세이브·클라우드 동기화 격리 완성 (`NoteHooks`):**
+  - `GameData.FlushDeferredSaveIfNeeded`, `GameDataCloudSync.HandleGameDataSaved`, `GameDataCloudSync.UploadLatestSave` Prefix 훅 추가 (`UploadLatestSave` 차단 시 실패 콜백 즉시 호출로 UI 무한 대기 방지).
+
+### 병목 해결 및 문서화
+- `BmsParser`: `ToUpperInvariantIfNeeded`로 불필요한 대문자 문자열 할당을 제거하고 `GenerateBarLines` 리스트 초기 용량 예약.
+- `AGENTS.md`·`README.md`·`docs/bms_mapping_spec.md`: 중복 구분선 정리, 세이브/클라우드 차단 훅 목록 반영, 5x/6x LN·2P 채널 및 `ResolvedLane` 홀드 매칭 규칙 현행화.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 6개 추가 (총 **89개** 전체 통과): null/빈 입력 가드, 헤더 토큰 경계 검사, 3자리 `#LNOBJ` 패딩 및 5x LN 격리, `chart_unmei`/`chart_freeze` 경계 검사, CR-only 줄바꿈, UTF-32 LE BOM.
+- Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (`61 OK`, `2 SKIP`).
+
 ## [1.1.12] - 2026-11-30
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

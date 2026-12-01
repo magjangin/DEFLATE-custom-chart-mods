@@ -117,6 +117,19 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("실제 제목", info.Title);
             Assert.Equal("실제 아티스트", info.Artist);
         }
+
+        [Fact]
+        public void 차트_경로_키의_짧은_토큰은_단어_경계를_검사해_오분류를_막는다()
+        {
+            var info = Parse(
+                "chart_unmei : unmei.bms",
+                "chart_freeze : freeze.bms",
+                "chart_ez : ok_ez.bms");
+
+            Assert.Equal("ok_ez.bms", info.EasyChart);
+            Assert.Null(info.NormalChart);
+            Assert.Null(info.HardChart);
+        }
     }
 
     /// <summary>기존 테스트가 다루지 않던 BMS 파서 경로.</summary>
@@ -409,6 +422,30 @@ namespace DEFLATE_custom_chart.Tests
             {
                 File.Delete(path);
             }
+        }
+
+        [Fact]
+        public void ReadAllLines는_CR_단독_줄바꿈도_분리한다()
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, "a=1\rb=2\r", new UTF8Encoding(false));
+                Assert.Equal(new[] { "a=1", "b=2" }, TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void UTF32_LE_BOM을_UTF16으로_오판하지_않고_읽는다()
+        {
+            var payload = Encoding.UTF32.GetBytes("#TITLE 테스트");
+            var bytes = new byte[] { 0xFF, 0xFE, 0x00, 0x00 }.Concat(payload).ToArray();
+            Assert.Equal("#TITLE 테스트", TextDecoder.Decode(bytes, TextDecoder.Preference.Chart));
+            Assert.Equal("utf-32le (BOM)", TextDecoder.LastEncodingName);
         }
     }
 }
