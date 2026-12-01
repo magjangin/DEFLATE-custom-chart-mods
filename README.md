@@ -111,7 +111,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 
 ## 릴리즈
 
-- 최신 버전은 [Releases](https://github.com/magjangin/DEFLATE-custom-chart-mods/releases)에서 받으세요. zip 안의 DLL을 `<게임 폴더>\Mods\`에 넣으면 됩니다.
+- 최신 버전은 [Releases](https://github.com/magjangin/DEFLATE-custom-chart-mods/releases)에서 받으세요. 첨부된 `DEFLATE custom chart.dll`을 `<게임 폴더>\Mods\`에 넣으면 됩니다.
 - 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 릴리즈 절차는 [AGENTS.md §8](AGENTS.md)을 보세요.
 
 ## 문서

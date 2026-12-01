@@ -4,9 +4,9 @@
 
 .DESCRIPTION
   1) 버전 일치 확인: DeflateMod.Version = CHANGELOG.md 최상단 ## [버전] = AssemblyInfo AssemblyVersion(앞 3자리)
-  2) dotnet test (tests/, 게임 불필요) → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
-  3) dist\DEFLATE-custom-chart-v<버전>.zip (DLL 하나) + SHA256 + 릴리즈 노트 초안 생성
-  -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create
+  2) dotnet test (tests/, 게임 불필요) → check_hook_targets.py → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
+  3) dist\DEFLATE custom chart.dll 복사 + SHA256 + 릴리즈 노트 초안 생성
+  -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 
 .EXAMPLE
   .\tools\release.ps1
@@ -63,14 +63,12 @@ if ($LASTEXITCODE -ne 0) { throw "빌드 실패" }
 $dll = Join-Path $root "DEFLATE custom chart\bin\Release\net6.0\DEFLATE custom chart.dll"
 if (-not (Test-Path $dll)) { throw "DLL을 찾을 수 없습니다: $dll" }
 
-# ── 3. zip + 노트 ──
+# ── 3. DLL + 노트 ──
 $dist = Join-Path $root "dist"
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
-$zip = Join-Path $dist "DEFLATE-custom-chart-$tag.zip"
-if (Test-Path $zip) { Remove-Item $zip }
-Compress-Archive -Path $dll -DestinationPath $zip
-$sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-$dllSha = (Get-FileHash $dll -Algorithm SHA256).Hash.ToLower()
+$distDll = Join-Path $dist "DEFLATE custom chart.dll"
+Copy-Item -Path $dll -Destination $distDll -Force
+$dllSha = (Get-FileHash $distDll -Algorithm SHA256).Hash.ToLower()
 
 $section = [regex]::Match((Get-Content $changelog -Raw), "(?ms)^## \[$([regex]::Escape($modVer))\][^\n]*\n(.*?)(?=^## \[|\z)").Groups[1].Value.Trim()
 $notes = @"
@@ -78,17 +76,16 @@ $section
 
 ## 설치
 1. DEFLATE에 MelonLoader **0.7.3**을 설치하고 게임을 한 번 실행합니다.
-2. zip 안의 ``DEFLATE custom chart.dll``을 ``<게임 폴더>\Mods\``에 넣습니다.
+2. 첨부된 ``DEFLATE custom chart.dll``을 ``<게임 폴더>\Mods\``에 넣습니다.
 3. 커스텀 곡을 ``<게임 폴더>\hwa\``에 넣습니다(README 참고). 게임은 Steam으로 실행하세요.
 4. ``MelonLoader\Latest.log``에서 ``[GameCompat] … → 일치``와 ``[SafePatcher] … 실패 0``을 확인하세요.
 
 ## SHA256
-- ``DEFLATE-custom-chart-$tag.zip``: ``$sha``
 - ``DEFLATE custom chart.dll``: ``$dllSha`` (``Latest.log``의 ``SHA256 Hash:``와 비교)
 "@
 $notesFile = Join-Path $dist "release-notes-$tag.md"
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
-Write-Host "생성: $zip"
+Write-Host "생성: $distDll"
 Write-Host "생성: $notesFile"
 
 if (-not $Publish) { return }
@@ -112,5 +109,5 @@ if (git tag --list $tag) { throw "태그 $tag 가 이미 있습니다. 세 곳�
 
 Invoke-Native "git tag" { git tag -a $tag -m "DEFLATE Custom Chart $tag" }
 Invoke-Native "git push (태그)" { git push origin $tag }
-Invoke-Native "gh release create" { gh release create $tag $zip --title "DEFLATE Custom Chart $tag" --notes-file $notesFile }
+Invoke-Native "gh release create" { gh release create $tag $distDll --title "DEFLATE Custom Chart $tag" --notes-file $notesFile }
 Write-Host "게시 완료: $tag"
