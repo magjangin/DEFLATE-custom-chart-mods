@@ -39,27 +39,31 @@ namespace DEFLATE_custom_chart.Core
 
         public ModConfig()
         {
-            UpdateDerivedValues();
+            ApplyValues(new ModConfigParser.ConfigValues());
         }
 
-        private void UpdateDerivedValues()
+        private ModConfig(ModConfigParser.ConfigValues values)
         {
-            NoteSwayAmplitude = SanitizeFloat(NoteSwayAmplitude, 0f, 10000f, 20.0f);
-            NoteSwaySpeed = SanitizeFloat(NoteSwaySpeed, 0f, 1000f, 0.8f);
-            NoteSwayDampingTime = SanitizeFloat(NoteSwayDampingTime, 0f, 60f, 0.4f);
-            NoteSpeedChaosMin = SanitizeFloat(NoteSpeedChaosMin, 0.1f, 20f, 0.6f);
-            NoteSpeedChaosMax = SanitizeFloat(NoteSpeedChaosMax, NoteSpeedChaosMin, 20f, 1.8f);
-            if (NoteSpeedChaosMax < NoteSpeedChaosMin) NoteSpeedChaosMax = NoteSpeedChaosMin;
-
-            NoteSwayAngularFreq = NoteSwaySpeed * 10.0f * (float)Math.PI;
+            ApplyValues(values);
         }
 
-        private static float SanitizeFloat(float value, float min, float max, float fallback)
+        private void ApplyValues(ModConfigParser.ConfigValues v)
         {
-            if (!float.IsFinite(value)) return fallback;
-            if (value < min) return min;
-            if (value > max) return max;
-            return value;
+            v.Sanitize();
+            AutoPlay = v.AutoPlay;
+            BlockSave = v.BlockSave;
+            NoteSway = v.NoteSway;
+            NoteSwayAmplitude = v.NoteSwayAmplitude;
+            NoteSwaySpeed = v.NoteSwaySpeed;
+            NoteSwayDamping = v.NoteSwayDamping;
+            NoteSwayDampingTime = v.NoteSwayDampingTime;
+            NoteSwayAngularFreq = v.NoteSwayAngularFreq;
+            NoteSpeedChaos = v.NoteSpeedChaos;
+            NoteSpeedChaosMin = v.NoteSpeedChaosMin;
+            NoteSpeedChaosMax = v.NoteSpeedChaosMax;
+            NoteSpeedChaosPerLane = v.NoteSpeedChaosPerLane;
+            SmokeTest = v.SmokeTest;
+            LogLevel = v.LogLevel;
         }
 
         private static string ConfigFilePath =>
@@ -97,25 +101,6 @@ namespace DEFLATE_custom_chart.Core
             }
         }
 
-        private static readonly char[] KeyValueSeparators = { '=' };
-
-        private static readonly HashSet<string> TrueWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "true", "트루", "참", "켜기", "켜짐", "활성화", "on", "1", "enable", "enabled", "y", "yes"
-        };
-
-        private static readonly HashSet<string> FalseWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "false", "폴스", "거짓", "끄기", "꺼짐", "비활성화", "off", "0", "disable", "disabled", "n", "no"
-        };
-
-        /// <summary>config.txt에 쓰는 키 전체(새 버전에서 키가 늘면 여기에도 추가). AutoMode는 AutoPlay의 옛 이름이다.</summary>
-        private static readonly string[] KnownKeys =
-        {
-            "AutoPlay", "BlockSave", "NoteSway", "NoteSwayAmplitude", "NoteSwaySpeed", "NoteSwayDamping", "NoteSwayDampingTime",
-            "NoteSpeedChaos", "NoteSpeedChaosMin", "NoteSpeedChaosMax", "NoteSpeedChaosPerLane", "SmokeTest", "LogLevel",
-        };
-
         /// <summary>
         /// 옛 버전이 만든 config.txt에는 새로 생긴 키(LogLevel, SmokeTest 등)가 없어 사용자가 존재를 모른다.
         /// 사용자 주석·값은 그대로 두고, 빠진 키만 현재 값(=기본값)으로 파일 끝에 덧붙인다.
@@ -126,7 +111,7 @@ namespace DEFLATE_custom_chart.Core
             {
                 if (seenKeys.Contains("AutoMode")) seenKeys.Add("AutoPlay");
                 var missing = new List<string>();
-                foreach (var key in KnownKeys)
+                foreach (var key in ModConfigParser.KnownKeys)
                 {
                     if (!seenKeys.Contains(key)) missing.Add(key);
                 }
@@ -171,82 +156,13 @@ namespace DEFLATE_custom_chart.Core
 
         private static HashSet<string> LoadFromTxt()
         {
-            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var unknownKeys = new List<string>();
-            var config = new ModConfig();
             string[] lines = TextDecoder.ReadAllLines(ConfigFilePath, TextDecoder.Preference.Korean);
-            foreach (var line in lines)
-            {
-                string trimmed = line.Trim().TrimStart('\uFEFF');
-                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith("#") || !trimmed.Contains("=")) continue;
+            var parsed = ModConfigParser.ParseLines(lines);
 
-                string[] parts = trimmed.Split(KeyValueSeparators, 2);
-                string key = parts[0].Trim();
-                string val = parts[1].Trim();
-                seenKeys.Add(key);
-
-                if (key.Equals("AutoPlay", StringComparison.OrdinalIgnoreCase) || key.Equals("AutoMode", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.AutoPlay = b;
-                }
-                else if (key.Equals("BlockSave", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.BlockSave = b;
-                }
-                else if (key.Equals("NoteSway", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.NoteSway = b;
-                }
-                else if (key.Equals("NoteSwayAmplitude", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) config.NoteSwayAmplitude = f;
-                }
-                else if (key.Equals("NoteSwaySpeed", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) config.NoteSwaySpeed = f;
-                }
-                else if (key.Equals("NoteSwayDamping", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.NoteSwayDamping = b;
-                }
-                else if (key.Equals("NoteSwayDampingTime", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) config.NoteSwayDampingTime = f;
-                }
-                else if (key.Equals("NoteSpeedChaos", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.NoteSpeedChaos = b;
-                }
-                else if (key.Equals("NoteSpeedChaosMin", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) config.NoteSpeedChaosMin = f;
-                }
-                else if (key.Equals("NoteSpeedChaosMax", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) config.NoteSpeedChaosMax = f;
-                }
-                else if (key.Equals("NoteSpeedChaosPerLane", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.NoteSpeedChaosPerLane = b;
-                }
-                else if (key.Equals("SmokeTest", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) config.SmokeTest = b;
-                }
-                else if (key.Equals("LogLevel", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int lv)) config.LogLevel = Math.Clamp(lv, 0, 2);
-                }
-                else
-                {
-                    unknownKeys.Add(key);
-                }
-            }
-
-            config.UpdateDerivedValues();
-            Instance = config;
-            WarnUnknownKeys(unknownKeys);
-            return seenKeys;
+            Instance = new ModConfig(parsed.Values);
+            WarnUnknownKeys(parsed.UnknownKeys);
+            WarnInvalidValues(parsed.InvalidValues);
+            return parsed.SeenKeys;
         }
 
         /// <summary>
@@ -256,68 +172,24 @@ namespace DEFLATE_custom_chart.Core
         private static void WarnUnknownKeys(List<string> unknownKeys)
         {
             if (unknownKeys.Count == 0) return;
-            var parts = new List<string>();
+            var parts = new List<string>(unknownKeys.Count);
             foreach (var key in unknownKeys)
             {
-                string suggestion = SuggestKey(key);
+                string suggestion = ModConfigParser.SuggestKey(key);
                 parts.Add(suggestion != null ? $"'{key}'('{suggestion}'?)" : $"'{key}'");
             }
             MelonLogger.Warning($"[ModConfig] config.txt에 알 수 없는 설정 키가 있어 무시했습니다: {string.Join(", ", parts)}");
         }
 
-        internal static string SuggestKey(string key)
+        private static void WarnInvalidValues(List<(string Key, string RawValue)> invalidValues)
         {
-            string best = null;
-            int bestDistance = 3;
-            foreach (var known in KnownKeys)
+            if (invalidValues.Count == 0) return;
+            var parts = new List<string>(invalidValues.Count);
+            foreach (var item in invalidValues)
             {
-                int d = EditDistance(key.ToLowerInvariant(), known.ToLowerInvariant());
-                if (d < bestDistance) { bestDistance = d; best = known; }
+                parts.Add($"{item.Key}='{item.RawValue}'");
             }
-            return best;
-        }
-
-        private static int EditDistance(string a, string b)
-        {
-            var prev = new int[b.Length + 1];
-            var cur = new int[b.Length + 1];
-            for (int j = 0; j <= b.Length; j++) prev[j] = j;
-            for (int i = 1; i <= a.Length; i++)
-            {
-                cur[0] = i;
-                for (int j = 1; j <= b.Length; j++)
-                {
-                    int cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                    cur[j] = Math.Min(Math.Min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
-                }
-                var t = prev; prev = cur; cur = t;
-            }
-            return prev[b.Length];
-        }
-
-        private static bool TryParseFloat(string val, out float result)
-        {
-            return float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && float.IsFinite(result);
-        }
-
-        private static bool TryParseFlexibleBool(string input, out bool result)
-        {
-            result = false;
-            if (string.IsNullOrWhiteSpace(input)) return false;
-
-            string trimmed = input.Trim();
-            if (TrueWords.Contains(trimmed))
-            {
-                result = true;
-                return true;
-            }
-            if (FalseWords.Contains(trimmed))
-            {
-                result = false;
-                return true;
-            }
-
-            return bool.TryParse(trimmed, out result);
+            MelonLogger.Warning($"[ModConfig] config.txt에 잘못된 설정 값이 있어 기본값을 사용합니다: {string.Join(", ", parts)}");
         }
 
         public static void Save()
@@ -332,7 +204,7 @@ namespace DEFLATE_custom_chart.Core
                     "# 오토 플레이 (1 = 켜짐, 0 = 꺼짐)",
                     $"AutoPlay={(Instance.AutoPlay ? 1 : 0)}",
                     "",
-                    "# 베스트 스코어 / 랭킹 저장 차단 (1 = 켜짐, 0 = 꺼짐)",
+                    "# 베스트 스코어 / 랭킹 저장 차단 (1 = 전체 차단, 0 = 순정 곡만 허용 / 커스텀 곡은 항상 자동 차단)",
                     $"BlockSave={(Instance.BlockSave ? 1 : 0)}",
                     "",
                     "# 노트가 눈송이처럼 좌우로 흔들리며 내려오는 연출 (1 = 켜짐, 0 = 꺼짐)",
