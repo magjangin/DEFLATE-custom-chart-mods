@@ -1,0 +1,38 @@
+# DEFLATE — 게임 업데이트 대응 & 복구 플레이북
+
+> 상위 허브 문서: [AGENTS.md](../../AGENTS.md)  
+> 이 문서는 `AGENTS.md` 분량 경량화를 위해 원문을 손실 없이 분리한 상세 문서입니다.
+
+---
+
+## 6. 게임 업데이트 대응 & 복구 플레이북 (Update Survival Playbook)
+
+게임 패치 이후 일부 기능이 동작하지 않거나 경고가 뜰 때 다음 순서대로 복구합니다. (2026-11-19 1.2 대응을 이 순서로 수행함)
+
+1. **로그 1차 진단 (`<GameDir>/MelonLoader/Latest.log`, 이전 실행은 `MelonLoader/Logs/`):**
+   - `[GameCompat]` → `불일치!`면 게임이 바뀐 것. 현재 게임 버전/Build ID를 확인합니다.
+   - `[SafePatcher] 훅 적용 요약` → `실패 N`과 실패 훅 이름, 바로 위의 개별 오류(대상 없음/모호성/파라미터명/본문 JIT 실패)를 확인합니다.
+   - `[HarmonyGuard]` → `Prepare()`에서 대상 메서드를 못 찾아 건너뛴 훅.
+   - `[GetValueResilient]` / `[SetValueResilient]` / `[InvokeMethodResilient]` → `WarnOnce`로 1회만 기록된 변경 필드/프로퍼티.
+   - `[커스텀 차트] … 호출되지 않았습니다` / `주입된 노트 N개 ≠ BMS` → 훅은 적용됐지만 게임이 레인 로드 경로를 바꿔 BMS 주입이 빠진 것(v1.1.5~, §3-⑤ ⑪). `SafePatcher` 실패 0이어도 이 경고가 있으면 깨진 것입니다.
+2. **어셈블리 갱신 & 시그니처 재덤프:**
+   - **Steam 경유로** 게임을 1회 실행(`Start-Process "steam://rungameid/3921360"`)해 MelonLoader가 `MelonLoader/Il2CppAssemblies/`를 재생성하게 합니다. MelonLoader를 재설치했거나 버전을 올린 직후에는 이 폴더가 아예 없어 빌드가 불가능합니다.
+   - 재덤프 전에 기존 `Decompiled/`를 스크래치 폴더에 복사해 둡니다(구/신 비교용, `Decompiled/`는 gitignore 대상).
+   - `dotnet run --project SignatureDumper -c Release --framework net8.0`
+3. **변경점 특정:**
+   - `dotnet build -c Release`의 컴파일 오류가 가장 정확한 1차 목록입니다(단, 선언부 오류가 있으면 C#이 메서드 본문 오류 보고를 생략하므로 고친 뒤 반복 빌드).
+   - 훅 대상 시그니처 대조(저장소 루트): `python tools/check_hook_targets.py` (`--verbose`면 정상 훅의 대상 시그니처도 출력). 예전 bash 스니펫을 대체하며, 이름으로 받는 Prefix/Postfix 파라미터(`isSelected`, `__instance` 제외 등)가 새 시그니처에 있는지까지 봅니다(§3-⑨).
+     `MISSING`(대상 삭제·개명), `OVERLOADED`(Harmony 모호성 예외 — `[HarmonyPatch]`에 인자 타입 배열 지정 필요), `PARAM`(파라미터 개명 → 훅 파라미터 수정 또는 `HookArgs`로 전환, §3-⑤ ⑧). 종료 코드 1이면 문제 있음.
+   - 게임 없이 도는 부분(BMS 파서·인코딩)은 `dotnet test tests/DEFLATE.CustomChart.Tests`로 회귀를 확인합니다.
+4. **단일 지점 수정:**
+   - 필드/프로퍼티 이름 변경 → `DEFLATE custom chart/Core/Wrapper/MemberFallbacks.cs`의 해당 후보 배열에 새 이름 추가 (모든 래퍼/훅에 자동 전파).
+   - 메서드 이름/시그니처 변경 → 해당 훅의 `[HarmonyPatch]` 및 `Prepare()` 대상명 갱신.
+   - 열거형/타입 이동 → 게임 타입을 직접 참조하지 않고 이름·리플렉션 기반으로 전환(§5-6).
+   - 대응이 끝나면 `Core/GameCompat.cs`의 `Reference*` 상수와 §1 기준 빌드 표기를 새 빌드로 갱신.
+5. **빌드 & 런타임 검증:**
+   - `dotnet build -c Release` (경고 0 / 오류 0) → `Get-FileHash "<GameDir>Mods\DEFLATE custom chart.dll"`과 `Latest.log`의 `SHA256 Hash:` 일치 확인.
+   - 로그에서 `[GameCompat] … → 일치`, `[SafePatcher] … 실패 0`, `[커스텀 곡 라이브러리] hwa/ 스캔 완료` 확인.
+   - **무인 스모크 테스트(권장):** `<GameDir>savecustomkey\config.txt`를 백업 → 맨 끝에 `SmokeTest=1` 추가 → Steam 경유 실행 → 타이틀에 로그인 메뉴가 뜨면 `Offline mode` 선택 → `Latest.log`에서 `[SmokeTest] PASS` 확인 → **config.txt 원복**. 메뉴 선택 후 약 25초면 판정이 나옵니다(§3-⑥, §5-18). 테스트 중에는 게임을 조작하지 마세요(사용자 입력이 끼면 로딩 씬 경로로 진입해 점검이 건너뛰어집니다).
+   - **수동 게임플레이 체크리스트:** 곡 선택 화면에 커스텀 곡 표시(`[곡 목록 주입 완료]`) → 커서 이동 시 커버/BGM·BGA 프리뷰 → 플레이 진입 시 로딩 UI 메타데이터(`[로딩 씬 커스텀 UI 주입]`) → `[HwaAssetManager] 컨텍스트 전환` → 인게임 `[★ HWA BMS 노트 주입 ★]` 레인별 로그와 실제 노트/라인바 → 결과 화면.
+
+---
