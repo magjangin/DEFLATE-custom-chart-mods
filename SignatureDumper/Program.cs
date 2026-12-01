@@ -57,6 +57,7 @@ namespace SignatureDumper
             {
                 Console.WriteLine($"\n[Error] Failed: {ex.Message}");
                 Console.WriteLine(ex.StackTrace);
+                Environment.ExitCode = 1;
             }
         }
 

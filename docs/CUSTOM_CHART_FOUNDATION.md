@@ -1,6 +1,6 @@
 # DEFLATE Custom Chart Foundation Guide
 > **DEFLATE 게임 (dizzylab) MelonLoader Il2Cpp 기반 커스텀 차트 개발 & 내부 아키텍처 기초 문서**  
-> **작성자:** 화영왕 (Hwa-young-wang) | **버전:** v1.0.0
+> **작성자:** 화영왕 (Hwa-young-wang) | **기준 빌드:** DEFLATE 1.2 (Steam Build `26402105`, v1.1.15 현행)
 
 ---
 
@@ -122,7 +122,7 @@ $$\text{Time} = \text{prevTime} + \frac{(\text{tick} - \text{prevTick}) \times 2
 오디오 샘플 연동 변환 공식:
 $$\text{StartSample} = \text{Time (seconds)} \times \text{SampleRate}$$
 
-*(파싱 단계에서는 `BmsParser`가 기본 `SampleRate = 44100`으로 `SamplePosition`을 사전 계산하고, 인게임 주입 단계(`InGameRhythmHooks.ResolveSamplePosition`)에서 `playingKoreo.SampleRate`가 44100Hz와 다르면 `TimeSeconds × playingKoreo.SampleRate`로 동적 재계산합니다. `playingKoreo.SampleRate <= 0`인 비정상 상황에서는 차트의 기본 샘플레이트로 안전 폴백합니다.)*
+*(파싱 단계에서는 `BmsParser`가 기본 `SampleRate = 44100`으로 `SamplePosition`을 사전 계산하고, 인게임 주입 단계(`InGameRhythmHooks.TimelineSampleRate` / `ResolveSamplePosition`)에서는 실제 재생 중인 커스텀 BGM 클립의 `clip.frequency`를 최우선으로 사용해 동적 재계산합니다. 클립이 아직 없으면 `playingKoreo.SampleRate` → 차트 기본 샘플레이트 순으로 폴백합니다.)*
 
 ---
 
@@ -131,7 +131,7 @@ $$\text{StartSample} = \text{Time (seconds)} \times \text{SampleRate}$$
 본 레포지토리 모드(`DEFLATE_custom_chart`)는 다음과 같은 훅 클래스들로 모듈화되어 구성되어 있습니다:
 
 ### 4.1 `SongListHooks.cs` (곡 목록 및 패널 모니터링)
-- `MainTrackList.Start` (Postfix, `Priority.Last`): 수록된 모든 트랙 카탈로그 정보를 스캔하여 제목, 아티스트, 각 에셋 Key 로그 출력. 곡 목록 프리뷰 컨텍스트(`IsInSongSelectContext`)를 다시 켬.
+- `MainTrackList.Start` (Postfix, `Priority.Last`): 곡 목록 프리뷰 컨텍스트(`IsInSongSelectContext`)를 다시 켜고, `LogLevel >= 1`일 때 주입된 커스텀 트랙 요약과 총 곡 수를 로그 출력(자동 `SmokeTest=1` 진입점 포함).
 - `MainTrackList.GoToTrack` / `TrackListBlockCtrl.OnPointerClick`: 곡 탐색 커서/클릭 로그.
 - `TrackListBlockCtrl.SetSelected` (Postfix): 선택된 블록의 ID(및 UI 제목 폴백)로 활성 커스텀 곡(`Active`)을 O(1) 갱신하고, 커스텀 곡이면 목록 UI 자켓을 교체하며 BGM 비동기 스트리밍 사전 로드(Preload)를 개시.
 - `MainTrackList.GotoSceneData` (Prefix): 플레이 확정 시 커스텀 곡이면 `ApplyMetaToGameData`로 `gameData`의 제목/아티스트/매퍼(`NowTrackScore`)/BGA 제작자/앨범/난이도/커버를 커스텀 값으로 미리 주입.
@@ -181,7 +181,7 @@ $$\text{StartSample} = \text{Time (seconds)} \times \text{SampleRate}$$
 
 ```csharp
 // DEFLATE custom chart/Hooks/InGameRhythmHooks.cs — BuildBmsLaneEvents 중 BMS 분기
-var bmsChart = HwaAssetManager.LoadedBmsChart;
+var bmsChart = GetActiveChartForGame(instance);
 if (bmsChart != null && bmsChart.Notes.Count > 0)
 {
     // trackID("hihat_2") 또는 laneType 열거형 '이름' ➔ 게임 레인 ID("hihat_2"). 노트는 파싱 시 채널(열)+키음(하이햇/킥·스네어)으로 정확히 한 레인에 배정됨
@@ -247,7 +247,7 @@ if (isTargetLane && globalFirstStart != int.MaxValue)
 
 ### 4.6 `NoteHooks.cs`
 - `RhythmGameController.RecalculateAllNoteCount` (Postfix): 총 노트 수 재계산 시점 추적.
-- `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` & `GameDataCloudSync.ScheduleAutoUpload` (Prefix): `BlockSave=1`이거나 커스텀 곡이 활성 상태(`ShouldBlockSave`)면 세이브·클라우드 자동 업로드를 차단 (`BlockSave=0`의 순정 곡 저장·동기화는 정상 동작).
+- `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `FlushDeferredSaveIfNeeded` & `GameDataCloudSync.ScheduleAutoUpload` / `HandleGameDataSaved` / `UploadLatestSave` (Prefix): `BlockSave=1`이거나 커스텀 곡이 활성 상태(`ShouldBlockSave`)면 세이브·클라우드 업로드를 차단 (`BlockSave=0`의 순정 곡 저장·동기화는 정상 동작).
 - `NoteObject.Initialize` (Postfix): `NoteSpeedChaos=1`이면 `moveStartSample`을 당기거나 미뤄 노트별/레인별 낙하 속도를 바꿈 (판정 시점 `moveEndSample`은 그대로).
 - `NoteObject.UpdateNotePosition` (Postfix): `NoteSway=1`이면 노트 x 위치에 사인파 흔들림을 더함 (`_cachedFrame` 내 `Time.timeScale <= 0f` 일시정지 가드, `transform` 로컬 캐시).
 
@@ -346,5 +346,5 @@ public static class MainTrackList_Start_Patch
 
 ## 6. 결론 및 향후 모딩 방향
 
-본 기초 문서는 DEFLATE 모드의 현재 구조(v1.0.0)를 바탕으로 작성되었습니다.
+본 기초 문서는 DEFLATE 모드의 현재 아키텍처(기준 게임 1.2)를 바탕으로 작성되었습니다.
 - **다음 단계:** Addressables 에셋 번들 자체 교체 방식 대신 런타임 메모리 주입(Memory Injection) 방식을 안정화하여, 게임 에셋 훼손 없이 완벽한 오프라인 커스텀 차트 플레이 환경을 구성할 수 있습니다.

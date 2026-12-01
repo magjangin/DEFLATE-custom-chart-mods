@@ -2,6 +2,27 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.15] - 2026-12-01
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 툴링 & 릴리즈 관문 강화
+- **`tools/check_hook_targets.py` 고도화:**
+  - 오버로드 지정 패치(`[HarmonyPatch(typeof(T), ..., new Type[] { ... })]`) 인식 추가.
+  - `Prepare()`의 `HasPatchTarget(...)` 대상이 `[HarmonyPatch]` 대상과 다르면 `GUARD_MISMATCH`로 보고하도록 교차 검증 추가, 총 훅/OK/SKIP 요약 출력.
+- **`tools/release.ps1` 자동 훅 대조 게이트:**
+  - `Decompiled/` 폴더와 `python`이 존재하면 빌드 전에 `check_hook_targets.py`를 자동 실행해 문제가 있으면 릴리즈를 중단하도록 강화.
+- **`SignatureDumper` 견고성 보완:**
+  - 실행 실패 시 종료 코드 `1` 반환(`Environment.ExitCode = 1`), JSON 제어문자(`\b`/`\f`/`\uXXXX`) 및 `char` 리터럴 작은따옴표(`\'`) 이스케이프 추가.
+
+### 병목·코드/로그 청소 & 문서 전수 현행화
+- `AssetManagerHooks.MainTrackList_Start_Patch`: `LogLevel=0`에서 커스텀 곡마다 `TrackTitle`을 불필요하게 읽던 호출을 `ModLog.IsVerbose` 안으로 이동.
+- `GameCompat`, `SafePatcher`, `InGameRhythmHooks`: 경고 메시지의 플레이북 경로를 `docs/handover/update-playbook.md`로 현행화하고 `HwaAssetManager`/`CustomSongEntry` 주석 정정.
+- `docs/CUSTOM_CHART_FOUNDATION.md`, `docs/custom_asset_modding_guide.md`, `docs/README.md`, `docs/handover/update-playbook.md`, `docs/handover/audit-history.md`, `AGENTS.md`, `README.md` 전수 현행화.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 **95개** 전체 통과, Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 63개 훅: `61 OK / 2 SKIP`).
+
 ## [1.1.14] - 2026-12-01
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

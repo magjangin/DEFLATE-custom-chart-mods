@@ -114,7 +114,7 @@ namespace DEFLATE_custom_chart.Core
             if (report.Failed.Count > 0)
             {
                 MelonLogger.Warning(summary);
-                MelonLogger.Warning($"[SafePatcher] 실패 훅: {string.Join(", ", report.Failed)} → AGENTS.md '업데이트 대응 플레이북' 참고");
+                MelonLogger.Warning($"[SafePatcher] 실패 훅: {string.Join(", ", report.Failed)} → docs/handover/update-playbook.md 참고");
             }
             else
             {
