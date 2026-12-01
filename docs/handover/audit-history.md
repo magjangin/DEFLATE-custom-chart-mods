@@ -1,15 +1,10 @@
-# DEFLATE — 검증 상태 및 1~11차 심층 감사 이력
+# DEFLATE — 검증 상태 및 전체 심층 감사 이력
 
 > 상위 허브 문서: [AGENTS.md](../../AGENTS.md)  
 > 이 문서는 `AGENTS.md` 분량 경량화를 위해 원문을 손실 없이 분리한 상세 문서입니다.
 
 ---
 
-# DEFLATE Custom Chart & Song Injector Mod - Handover Guide (AGENTS.md)
-
-> 본 문서는 **DEFLATE (`dizzylab.castor`)** 커스텀 차트 및 곡 주입기 모드에 대한 멀티 에이전트 및 개발자 핸드오버 문서입니다.  
-> 인게임 실기 검증 및 구조적 안정화가 완료된 최신 아키텍처와 개발 노하우를 기록합니다.
->
 > **현재 검증 상태 (2026-11-20, 게임 1.2 / Build `26402105`):** 컴파일 경고 0 · `[SafePatcher] 성공 52 / 건너뜀 2(설정상 비활성) / 실패 0` · `[GameCompat] 일치`.
 > **게임플레이 실기 검증 완료:** ① 무인 스모크 테스트(`SmokeTest=1`, §3-⑥) `PASS` — BMS 노트 1104개/9레인·라인바 296개 주입, 커스텀 BGM 재생, BGA URL 일치. ② 사용자 수동 플레이(로딩 씬 경유) 로그에서 곡 목록 주입 → 로딩 UI 메타데이터 → 인게임 노트/라인바/BGM/BGA 주입 확인.
 > **2026-11-20 추가 수정·검증:** 노트 이중 생성(하이햇+킥·스네어 양쪽 복제, 열도 어긋남) 및 48000Hz 음악 타이밍 드리프트 수정 → 스모크 `PASS`, 게임 `AllNoteCount` 552 = BMS 552, 화면에서 노트가 BMS 열대로 한 번씩만 표시됨을 캡처로 확인.
@@ -28,6 +23,7 @@
 > **v1.1.12 (2026-11-30, 11차 심층 감사):** `Unmei_Hard`/`Freeze_Hard` 짧은 난이도 토큰 경계 검사·커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 스트림/콜백 안전성 · `LoadDropEventTimesFromKore` 드롭 복원 차단 · `BmsParser` `#WAVCMD` 무시/동일 틱 BPM→STOP/다중 STOP/`#XXX02` 64x 상한/3자리 패딩/`ResolvedLane` 홀드 격리 · `GameData`/`GameDataCloudSync` 세이브 격리 훅 확장(총 60개 Harmony 패치: `58 OK + 2 SKIP`, 문제 0건) · `NoteSway` `timeScale`/`transform` 캐싱 · `Il2CppReflectionHelper` null 읽기 보존 · 단위 테스트 83개(전체 통과). §20 참고.
 > **v1.1.13 (2026-12-01, 12차 심층 감사):** `BmsParser` null 가드·헤더 토큰 경계 검사(`MatchesHeaderDirective`)·3자리 `#LNOBJ` 패딩·5x LN 격리·`SecondsToSample` 반올림 통일·`ToUpperInvariantIfNeeded`/`BarLines.Capacity` · `TextDecoder` UTF-32 BOM 우선 판별·`StringReader` CR-only 지원 · `SongInfoParser` `chart_*` 경계 검사 · `CustomSongEntry` 기본 차트 선택/경로 중복 파싱 제거/커버 예외 텍스처 해제/BGM 세대 가드 · `NoteHooks` `FlushDeferredSaveIfNeeded`/`HandleGameDataSaved`/`UploadLatestSave` 차단 추가(총 63개 Harmony 패치: `61 OK + 2 SKIP`, 문제 0건) · 단위 테스트 89개(전체 통과). §21 참고.
 > **v1.1.14 (2026-12-01, 13차 심층 감사):** `ModConfigParser`·`ValueConversionHelper` 순수 .NET 분리 및 잘못된 config 값 경고 · `Il2CppReflectionHelper` 해결 멤버/메서드 O(1) 캐시 · `MemberFallbacks.DiffCtrl` 내성 통일 · `SafePatcher` Core 헬퍼 사전 JIT 확대 · `CustomTrackWrapper.Clone()` & `SongInjectorHooks` 단일 패스(`ScanOriginalTracks`)·사본 재사용/생성 IL2CPP 호출 절감 · `BuildBmsLaneEvents` `LogLevel=0` 카운트 읽기 제거 · `tests/` 링크 확대(`ModConfigParser`·`ValueConversionHelper`·`HookArgs`) & 단위 테스트 95개(전체 통과). §22 참고.
+> **v1.1.15 (2026-12-01, 14차 심층 감사):** `check_hook_targets.py` 오버로드 패치/가드 불일치(`GUARD_MISMATCH`) 검사·`release.ps1` 빌드 전 훅 대조 자동 게이트·`SignatureDumper` 종료코드/JSON 이스케이프 보강 · `AssetManagerHooks` `LogLevel=0` `TrackTitle` 읽기 제거 및 로그/주석 현행화 · `docs/`(`CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `docs/README.md`, `update-playbook.md`, `audit-history.md`) 전수 정비 · 단위 테스트 95개(전체 통과), 총 63훅(`61 OK + 2 SKIP`, 문제 0건). §23 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -52,6 +48,7 @@
 | v1.1.12 | 11차 심층 감사·안정화 | `ez`/`nm`/`hd` 경계 검사(`Unmei_Hard`/`Freeze_Hard`), 커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 안전성, `LoadDropEventTimesFromKore` 드롭 복원 차단, `BmsParser` `#WAVCMD` 무시·동일 틱 BPM→STOP·다중 STOP·`#XXX02` 64x 상한·3자리 패딩·`ResolvedLane` 홀드 격리, `GameData`/`GameDataCloudSync` 세이브 격리(60훅 `58 OK + 2 SKIP`), `NoteSway` 캐싱, `Il2CppReflectionHelper` null 보존, 테스트 83개. §20 참고 |
 | v1.1.13 | 12차 심층 감사·정밀화 | `BmsParser` null 가드·헤더 토큰 경계·3자리 `#LNOBJ`·5x LN 격리·`SecondsToSample`·문자열/용량 최적화, `TextDecoder` UTF-32 BOM·CR-only, `SongInfoParser`/`CustomSongEntry` 차트 분류·중복 파싱·수명 가드, 세이브/클라우드 3훅 추가(63훅 `61 OK + 2 SKIP`), 테스트 89개. §21 참고 |
 | v1.1.14 | 13차 심층 감사·내성/병목 | `ModConfigParser`/`ValueConversionHelper` 분리, `Il2CppReflectionHelper` O(1) 폴백 캐시, `MemberFallbacks.DiffCtrl`, `SafePatcher` Core 헬퍼 점검, `SongInjectorHooks` 단일 패스·`Clone()` 최적화, `LogLevel=0` 카운트 읽기 제거, 테스트 95개. §22 참고 |
+| v1.1.15 | 14차 심층 감사·툴링/문서 | `check_hook_targets.py` 오버로드/`GUARD_MISMATCH` 검사·`release.ps1` 자동 대조 게이트·`SignatureDumper` 종료코드/JSON 보강, `AssetManagerHooks` `LogLevel=0` 최적화, `docs/` 전수 현행화, 테스트 95개, 63훅(`61 OK + 2 SKIP`). §23 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -427,3 +424,24 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 95/95, 훅 대상 대조 0건(총 63개 Harmony 패치: `61 OK + 2 SKIP`).
+
+---
+
+## 23. 14차 심층 감사 기록 (2026-12-01, v1.1.15)
+
+범위: 업데이트 대응 툴링·릴리즈 게이트 자동화, 코드/로그 문구 청소, 전체 `docs/` 전수 현행화 및 저장소 청소.
+
+**적용한 변경**
+- `tools/check_hook_targets.py` & `tools/release.ps1`:
+  - `check_hook_targets.py`에서 오버로드 지정 `[HarmonyPatch(typeof(T), ..., new Type[] { ... })]` 인식 및 `Prepare()`의 `HasPatchTarget(...)` 불일치(`GUARD_MISMATCH`) 교차 검증 추가, 요약 줄(`총 N개 훅 (OK X / SKIP Y / 문제 Z건)`) 출력.
+  - `tools/release.ps1` 빌드 전 단계(`2b`)에 `Decompiled/` + `python` 존재 시 `check_hook_targets.py` 자동 검증 게이트 추가.
+- `SignatureDumper`:
+  - `Program.Main` 예외 시 `Environment.ExitCode = 1;` 설정, `SignatureDumper.EscapeJson` 제어문자(`\b`/`\f`/`\uXXXX`) 및 `FormatLiteral` 작은따옴표(`\'`) 이스케이프 보완.
+- 코드/주석/로그 청소 (`AssetManagerHooks`, `InGameRhythmHooks`, `GameCompat`, `SafePatcher`, `HwaAssetManager`, `CustomSongEntry`):
+  - `AssetManagerHooks.MainTrackList_Start_Patch`의 `TrackTitle` 읽기를 `ModLog.IsVerbose` 내부로 이동(`LogLevel=0` 병목 제거).
+  - 경고 로그의 `AGENTS.md §6` 경로를 `docs/handover/update-playbook.md`로 현행화하고 `HwaAssetManager`/`CustomSongEntry` 주석 정정.
+- 문서 전수 현행화:
+  - `docs/CUSTOM_CHART_FOUNDATION.md`, `docs/custom_asset_modding_guide.md`, `docs/README.md`, `docs/handover/update-playbook.md`, `docs/handover/audit-history.md`(중복 헤더 제거), `AGENTS.md`, `README.md` 정비.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, 단위 테스트 95/95, 훅 대상 대조 문제 0건(총 63개 훅: `61 OK + 2 SKIP`).

@@ -64,7 +64,7 @@ namespace DEFLATE_custom_chart.Core
                 {
                     MelonLogger.Warning(line + " → 불일치!");
                     MelonLogger.Warning("[GameCompat] 게임이 업데이트되었습니다. [SafePatcher] 요약과 [HarmonyGuard]/[GetValueResilient] 경고를 확인하고, "
-                        + "게임 1회 실행 → SignatureDumper 재덤프 → 재빌드 순서(AGENTS.md §6)로 대응하세요.");
+                        + "게임 1회 실행 → SignatureDumper 재덤프 → 재빌드 순서(docs/handover/update-playbook.md)로 대응하세요.");
                 }
 
                 WarnSteamUpdateState(acfText);
@@ -87,7 +87,7 @@ namespace DEFLATE_custom_chart.Core
                 return;
             }
             MelonLogger.Warning($"[GameCompat] MelonLoader {v} (기준 {ReferenceMelonLoaderVersion}) → 불일치! "
-                + "Il2CppAssemblies가 다른 생성기로 다시 만들어졌을 수 있습니다. [SafePatcher] 요약을 확인하고, 필요하면 재빌드하세요(AGENTS.md §6).");
+                + "Il2CppAssemblies가 다른 생성기로 다시 만들어졌을 수 있습니다. [SafePatcher] 요약을 확인하고, 필요하면 재빌드하세요(docs/handover/update-playbook.md).");
         }
 
         private static string SafeRead(Func<string> reader)

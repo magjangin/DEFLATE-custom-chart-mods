@@ -44,6 +44,15 @@ $testOut = & dotnet test $testProj -c Release -nologo 2>&1
 $testOut | Write-Host
 if ($LASTEXITCODE -ne 0) { throw "단위 테스트 실패" }
 
+# ── 2b. 훅 대상 시그니처 대조 (Decompiled/와 python이 모두 있을 때) ──
+$decompiledDir = Join-Path $root "Decompiled"
+$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
+if ((Test-Path $decompiledDir) -and $pythonCmd) {
+    $hookCheckOut = & $pythonCmd.Source (Join-Path $root "tools\check_hook_targets.py") 2>&1
+    $hookCheckOut | Write-Host
+    if ($LASTEXITCODE -ne 0) { throw "훅 대상 시그니처 대조 실패 (check_hook_targets.py)" }
+}
+
 # ── 2. 빌드 ──
 # -warnaserror: AGENTS.md §5-7 원칙(경고 0 / 오류 0)을 릴리즈 관문으로 강제
 $buildArgs = @("build", $proj, "-c", "Release", "-nologo", "-warnaserror")

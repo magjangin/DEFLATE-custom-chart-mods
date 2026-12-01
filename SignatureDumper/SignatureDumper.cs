@@ -332,7 +332,7 @@ namespace SignatureDumper
             {
                 case null: return "null";
                 case string s: return $"\"{EscapeJson(s)}\"";
-                case char c: return $"'{EscapeJson(c.ToString())}'";
+                case char c: return $"'{(c == '\'' ? "\\'" : EscapeJson(c.ToString()))}'";
                 case bool b: return b ? "true" : "false";
                 case IFormattable f: return f.ToString(null, System.Globalization.CultureInfo.InvariantCulture);
                 default: return value.ToString();
@@ -692,7 +692,25 @@ namespace SignatureDumper
         private string EscapeJson(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
+            var sb = new StringBuilder(s.Length);
+            foreach (char c in s)
+            {
+                switch (c)
+                {
+                    case '\\': sb.Append("\\\\"); break;
+                    case '"': sb.Append("\\\""); break;
+                    case '\b': sb.Append("\\b"); break;
+                    case '\f': sb.Append("\\f"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 0x20) sb.Append($"\\u{(int)c:x4}");
+                        else sb.Append(c);
+                        break;
+                }
+            }
+            return sb.ToString();
         }
     }
 }

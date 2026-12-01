@@ -122,7 +122,7 @@ namespace DEFLATE_custom_chart.Hooks
             if (_summaryLaneCounts.Count == 0)
             {
                 MelonLogger.Warning("[커스텀 차트] BMS 노트 주입 훅(LoadKoreographyEvents)이 한 번도 호출되지 않았습니다 → 원곡 차트로 플레이 중일 수 있습니다. "
-                    + "게임 업데이트로 레인 로드 경로가 바뀌었는지 확인하세요(AGENTS.md §6, LogLevel=1 또는 SmokeTest=1).");
+                    + "게임 업데이트로 레인 로드 경로가 바뀌었는지 확인하세요(docs/handover/update-playbook.md, LogLevel=1 또는 SmokeTest=1).");
             }
             else if (injected != chart.Notes.Count)
             {
@@ -286,7 +286,7 @@ namespace DEFLATE_custom_chart.Hooks
                         isTargetTrack = HwaAssetManager.SetActiveTrack(nowTrackId, nowTrackTitle);
                         ModLog.Verbose($"  - 커스텀 에셋 사본 여부: {isTargetTrack}");
                     }
-                    if (DEFLATE_custom_chart.Core.ModConfig.Instance.AutoMode || SmokeTest.IsRunning)
+                    if (ModConfig.Instance.AutoMode || SmokeTest.IsRunning)
                     {
                         __instance.autoMode = true;
                         ModLog.Verbose("  [ModConfig] 오토 모드(AutoMode) 강제 활성화!");
