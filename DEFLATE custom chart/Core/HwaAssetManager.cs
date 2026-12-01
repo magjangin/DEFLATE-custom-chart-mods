@@ -51,7 +51,7 @@ namespace DEFLATE_custom_chart.Core
 
         /// <summary>곡 목록(프리뷰) 씬에 있는지 여부. 곡 선택 전용 훅(FavControl 프리뷰, 빠른 스크롤 취소 등)이
         /// 인게임 씬의 실제 로드 요청에 끼어들지 않게 합니다. <see cref="EnterSongSelect"/> / <see cref="EnterGameplay"/>로만 전환하세요.
-        /// (게임 1.2부터 곡 선택 → 인게임이 로딩 씬(LoadingGamePlay)을 거치지 않으므로, 로딩 씬 훅만으로 끄면 인게임에서도 true로 남습니다.)</summary>
+        /// (스모크 테스트/GotoSceneData 직접 호출 경로는 로딩 씬(LoadingGamePlay)을 거치지 않으므로, 로딩 씬 훅만으로 끄면 인게임에서도 true로 남습니다.)</summary>
         public static bool IsInSongSelectContext { get; private set; } = true;
 
         /// <summary>플레이 확정 이후 인게임(결과 화면 포함) 컨텍스트인지 여부.</summary>

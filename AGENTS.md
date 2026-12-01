@@ -15,7 +15,7 @@
 - **모드 로더:** MelonLoader **v0.7.3 Open-Beta** (`net6` 런타임, 호스트는 시스템 .NET hostfxr 사용). v0.6대에서 개발되었고 0.7.3에서도 API 호환 확인. 기준 버전은 `GameCompat.ReferenceMelonLoaderVersion`이며 다르면 시작 로그에 `[GameCompat] MelonLoader … 불일치!`가 뜹니다(v1.1.2~).
 - **버전 고정 & Steam 업데이트 관리 (사실관계 주의):**
   - 현재 `steamapps/appmanifest_3921360.acf`의 `AutoUpdateBehavior`는 `0`(항상 최신 유지)이며, 실제로 2026-11-06 자동 업데이트(1.2)로 모드가 깨졌습니다.
-  - `AutoUpdateBehavior`를 `1`로 바꾸면 "실행할 때만 업데이트"가 될 뿐 **Steam으로 실행하는 순간 업데이트는 적용됩니다.** 완전 고정 수단이 아니므로, 업데이트를 감지하는 `[GameCompat]` 경고와 §6 플레이북을 1차 방어선으로 삼습니다.
+  - `AutoUpdateBehavior`를 `1`로 바꾸면 "실행할 때만 업데이트"가 될 뿐 **Steam으로 실행하는 순간 업데이트는 적용됩니다.** 완전 고정 수단이 아니므로, 업데이트를 감지하는 `[GameCompat]` 경고와 [update-playbook.md](docs/handover/update-playbook.md)를 1차 방어선으로 삼습니다.
   - 이전 빌드로의 롤백은 DepotDownloader로 특정 매니페스트를 받아 별도 폴더에 두는 방식만 확실합니다(원본 설치 폴더 덮어쓰기는 Steam 검증 시 되돌려짐).
 
 ---
@@ -27,7 +27,7 @@
   - **출력 경로:** `Decompiled/Il2Cpp/` 및 `Decompiled/Il2Cppdizzylab/`
   - **스켈레톤 복원 범위:** 클래스 접근 제어자, 상속/인터페이스, 파라미터(`ref`/`out`/기본값), Getter/Setter 프로퍼티 스켈레톤 복원 (메서드 바디는 네이티브 컴파일되어 존재하지 않음).
   - **실행:** `dotnet run --project SignatureDumper -c Release --framework net8.0` (net472/net8.0 멀티 타깃이라 `--framework` 없이 실행하면 실패).
-  - **출력 형식 주의:** 현재 덤퍼는 중첩 타입을 `Outer+Inner.cs` 파일(상단 `// Nested in: Outer` 주석)로 분리하고 Il2Cpp 제네릭/델리게이트를 `Il2CppSystem.…`으로 완전 한정해 씁니다. 2026-11 이전 덤프는 중첩 타입을 최상위로 평탄화했으므로, 구 덤프와 처음 diff하면 파일 수백 개가 '변경'으로 보이는 노이즈가 생깁니다 → §6의 **훅 대상 시그니처 대조 스크립트**로 비교하세요.
+  - **출력 형식 주의:** 현재 덤퍼는 중첩 타입을 `Outer+Inner.cs` 파일(상단 `// Nested in: Outer` 주석)로 분리하고 Il2Cpp 제네릭/델리게이트를 `Il2CppSystem.…`으로 완전 한정해 씁니다. 2026-11 이전 덤프는 중첩 타입을 최상위로 평탄화했으므로, 구 덤프와 처음 diff하면 파일 수백 개가 '변경'으로 보이는 노이즈가 생깁니다 → [update-playbook.md](docs/handover/update-playbook.md)의 **훅 대상 시그니처 대조 스크립트**로 비교하세요.
 
 ---
 
@@ -101,4 +101,4 @@ Start-Process "steam://rungameid/3921360"
 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제 주입, `CustomTrackWrapper`, BMS 시간 공식, 업데이트 내성, 스모크 테스트 구조를 볼 때 |
 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 패치·BMS 파싱·BGM/BGA·타이밍 문제로 막혔을 때 |
 | [update-playbook.md](docs/handover/update-playbook.md) | 게임이 새 빌드로 업데이트되어 훅·오프셋 점검이 필요할 때 |
-| [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.14 감사 내역, 스모크/단위 테스트 변경 이력을 확인할 때 |
+| [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.15 감사 내역, 스모크/단위 테스트 변경 이력을 확인할 때 |

@@ -106,7 +106,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 게임 설치 경로는 `.csproj`의 `GameDir` 속성 하나로 지정합니다 (기본값 `H:\steam\steamapps\common\DEFLATE\`). 다른 경로면 `dotnet build -p:GameDir=<게임 폴더>\`로 덮어쓰세요.
 - 참조 DLL은 `MelonLoader/Il2CppAssemblies/`에서 가져옵니다. 이 폴더는 MelonLoader 설치(또는 버전 업그레이드) 후 게임을 **한 번 실행해야** 생성됩니다.
 - 빌드가 끝나면 `DeployToMods` 타깃이 `<GameDir>Mods\`로 DLL을 복사합니다.
-- 단위 테스트(게임 불필요): `dotnet test tests/DEFLATE.CustomChart.Tests`. GitHub Actions가 PR마다 같은 테스트를 돌립니다.
+- 단위 테스트(게임 불필요): `dotnet test tests/DEFLATE.CustomChart.Tests` (95개). GitHub Actions가 PR마다 같은 테스트를 돌리며, `tools/release.ps1`은 빌드 전에 단위 테스트와 `check_hook_targets.py` 대조(`Decompiled/` 존재 시)를 함께 실행합니다.
 - 게임 업데이트 후 훅이 깨질지 미리 보기: SignatureDumper로 `Decompiled/`를 다시 만든 뒤 `python tools/check_hook_targets.py`.
 
 ## 릴리즈

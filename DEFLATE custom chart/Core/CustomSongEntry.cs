@@ -152,7 +152,7 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>
         /// 폴더를 스캔해 커스텀 곡 엔트리를 만듭니다. 곡 폴더로 볼 근거가 없으면 null을 돌려줍니다.
         ///
-        /// 곡 폴더 판정 기준: info.txt / BMS 차트 / 커버 PNG / BGA MP4 중 하나라도 직접 들어있을 것.
+        /// 곡 폴더 판정 기준: info.txt / BMS 차트 / 커버 이미지(.png·키워드 포함 .jpg) / BGA 영상(.mp4/.webm/.mov/.m4v) 중 하나라도 직접 들어있을 것.
         /// 오디오 파일만 잔뜩 있는 폴더는 곡이 아니라 키음(keysound) 보관함으로 보고 제외합니다
         /// (예: hwa/홀드 모음/ 처럼 .wav만 모아둔 폴더).
         /// </summary>
