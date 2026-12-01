@@ -9,7 +9,7 @@
 
 ### ① 에셋 번들 변조 대신 런타임 GameObject 복제 & 메모리 주입 채택
 - **이유:** Addressables 에셋 번들(`.bundle`)을 직접 변조하면 Steam 파일 무결성 검사 시 깨지고 게임 패치 시 모드가 파괴됩니다.
-- **방식:** 원곡 트랙(1순위 `WindShifter`, 2순위 첫 번째 유효 원곡 블록 자동 폴백, 3순위 임의 원곡 블록 `anyOriginalBlock`)의 `MainTrackListBlock` GameObject를 런타임에 `UnityEngine.Object.Instantiate`로 복제하고 고유 ID를 부여한 뒤(`existing.gameObject != null` 가드 포함), `MainTrackList.tracks` (`Il2CppReferenceArray<MainTrackListBlock>`) 배열을 `N -> N + 커스텀곡수`로 확장 주입합니다. 원본 곡과 커스텀 곡이 완벽히 공존합니다.
+- **방식:** 원곡 트랙(1순위 `WindShifter`, 2순위 첫 번째 유효 원곡 블록 자동 폴백, 3순위 임의 원곡 블록 `anyOriginalBlock`)의 `MainTrackListBlock` GameObject를 런타임에 `UnityEngine.Object.Instantiate`로 복제하고 고유 ID를 부여한 뒤(`existing.gameObject != null` 가드 포함), `MainTrackList.tracks` (`Il2CppReferenceArray<MainTrackListBlock>`) 배열을 `N -> N + 커스텀곡수`로 확장 주입합니다. `ScanOriginalTracks` 단일 패스로 제목 충돌 검사와 템플릿 탐색을 동시에 수행하고, 기존 사본 재사용은 5개 멤버만 읽으며, 새 사본은 `CustomTrackWrapper.Clone()`(C# 메모리 복제)으로 `ApplyTo` 1회만 호출해 IL2CPP 마샬링 비용을 크게 줄였습니다. 원본 곡과 커스텀 곡이 완벽히 공존합니다.
 
 ### ② 곡 선택 / 인게임 컨텍스트 분리 (`HwaAssetManager.EnterSongSelect` / `EnterGameplay`)
 - **이유:** 곡 목록 프리뷰용 훅(`FavControl` 프리뷰, 빠른 스크롤 시 지연 콜백 취소 등)이 인게임의 실제 로드 요청에 끼어들면, 콜백이 취소돼 게임이 오디오를 영원히 기다리거나 원본 로직이 스킵됩니다(구버전에서 로딩 무한 대기/크래시 발생).
@@ -27,7 +27,7 @@
 ### ③ 내성 강화 리플렉션 래퍼 및 오타/인덱싱 최적화 (`CustomTrackWrapper` & `Il2CppReflectionHelper`)
 - **이유:** Unity Il2Cpp 게임은 버전 패치 시 필드/프로퍼티의 이름이나 대소문자, 접두사(`_`, `m_`), 메서드 시그니처가 변경되거나 상속 계층 구조가 바뀔 수 있습니다. 또한 게임 원본 코드(`GameData`, `LoadingGamePlay`)에 `NowTrackAurthor`, `NowTracLabel` 같은 오타 필드가 존재합니다.
 - **해결책:**
-  - `Il2CppReflectionHelper` & `MemberFallbacks`: `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`로 `BaseType` 상속 체인까지 캐시 기반 리플렉션 탐색을 수행하며(`DeclaredOnly` 계층 순회, 파라미터 없는 메서드 캐싱, `WarnOnce` 중복 경고 억제, `TryAdaptValueForTargetType` 타입 안전 변환, 백업 `TryConvertValue`의 유효 `null` 값 보존), 모든 백업 리플렉션 후보군을 `Core/Wrapper/MemberFallbacks.cs` 한 곳에 단일화(Single Source of Truth)하여 패치 시 수정 지점을 1곳으로 집약했습니다.
+  - `Il2CppReflectionHelper` & `MemberFallbacks`: `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`로 `BaseType` 상속 체인까지 캐시 기반 리플렉션 탐색을 수행하며(`DeclaredOnly` 계층 순회, 해결된 백업 멤버·메서드의 `(Type, string)` O(1) 캐싱, 파라미터 없는 메서드 캐싱, `WarnOnce` 중복 경고 억제, `ValueConversionHelper` 타입 안전 변환 및 유효 `null` 값 보존), 모든 백업 리플렉션 후보군을 `Core/Wrapper/MemberFallbacks.cs` 한 곳에 단일화(Single Source of Truth)하여 패치 시 수정 지점을 1곳으로 집약했습니다.
   - **Harmony 패치 등록 가드 (`Il2CppReflectionHelper.HasPatchTarget`)**: 문자열 기반 훅과 보조 UI/로깅/세이브/드롭 훅(`HUDHooks`, `KeyIndicatorHooks`, `NoteHooks`, `LoadDropEventTimesFromKore` 등)에 `Prepare()` 가드를 적용해 대상이 없으면 `[HarmonyGuard]` 경고 1회 후 '건너뜀'으로 처리합니다. 전체 훅의 실패 격리는 ⑤의 `SafePatcher`가 담당합니다.
   - `CustomTrackWrapper`: `SafeCast<MainTrackListBlock>` 실패(`null`) 시에도 `directGetter`/`directSetter`에 `null`을 전달하여 백업 리플렉션 경로가 실제로 동작하도록 보장합니다(`ReadBlockMember`/`WriteBlockMember`). `DiscID`(**`string`** — Il2Cpp 덤프 기준)를 포함한 전체 `MainTrackListBlock` 메타데이터를 래핑합니다.
   - `HwaAssetManager.ApplyMetaToGameData` & `CustomTrackWrapper.ApplySongMetadata`: 곡 메타데이터(제목/아티스트/매퍼 `NowTrackScore`/BGA 제작자/앨범)/커버/난이도 별 표기를 `MainTrackListBlock`과 `GameData`에 일관 주입합니다. `HwaAssetManager.IsInSongSelectContext`는 `private set;`으로 캡슐화되어 `EnterSongSelect`/`EnterGameplay`로만 전환됩니다.
@@ -47,7 +47,7 @@
 | :--- | :--- | :--- | :--- |
 | ① 빌드 지문 | `Core/GameCompat.cs` | 게임 버전·Unity·Steam Build ID가 기준과 다름을 시작 즉시 감지 | `[GameCompat]` |
 | ② 패치 클래스 단위 격리 | `Core/SafePatcher.cs` + `[assembly: HarmonyDontPatchAll]` | 훅 하나의 실패가 나머지 훅 적용을 전부 중단시키는 Harmony `PatchAll()` 동작 | `[SafePatcher]` |
-| ③ 훅 본문 사전 JIT | `SafePatcher.TryPrejitPatchMethods` / `WarnBrokenHelpers` | 훅 본문이 게임에서 사라진 필드·타입을 직접 참조하는 경우 | `[SafePatcher]` |
+| ③ 훅 본문 사전 JIT | `SafePatcher.TryPrejitPatchMethods` / `WarnBrokenHelpers` | 훅 본문과 Core 핵심 헬퍼(`HwaAssetManager`, `ChartDiagnostics`, `SmokeTest`, `CustomTrackWrapper`)가 사라진 필드·타입을 직접 참조하는 경우 | `[SafePatcher]` |
 | ④ 대상 존재 가드 | 각 패치의 `Prepare()` → `HasPatchTarget` | 문자열 기반 훅의 대상 메서드 삭제·개명 | `[HarmonyGuard]` |
 | ⑤ 내성 리플렉션 | `Il2CppReflectionHelper` + `MemberFallbacks` | 필드/프로퍼티 개명·접두사·대소문자 변경 | `[Get/Set/InvokeMethodResilient]` |
 | ⑥ 열거형 타입 비의존 | `BmsLaneMapper.ResolveLaneId(string, object)`, `InGameRhythmHooks.ReadLaneTypeValue` | 열거형 선언 위치 이동(1.2의 `LaneType` → `LaneController.LaneType`) | — |
@@ -79,10 +79,10 @@
 - **숙주 에셋 원복:** 커스텀 곡 플레이 중 바꾼 숙주 `Koreography.SourceClip`은 곡 목록 진입 시 `InGameRhythmHooks.RestoreHostKoreography()`로 되돌립니다(공유 Addressables 에셋이라 그대로 두면 같은 세션의 원곡 플레이에 영향).
 
 ### ⑨ 게임 없이 하는 검증: 단위 테스트 & 훅 대상 대조 (v1.1.3~)
-- **단위 테스트 (`tests/DEFLATE.CustomChart.Tests`, xUnit, net8.0, 83개):** 모드 소스 중 게임 타입을 참조하지 않는 파일(`Core/Bms/*.cs`, `Core/TextDecoder.cs`, `Core/SongInfoParser.cs`, `Core/Wrapper/MemberFallbacks.cs`)만 **링크**해서 테스트합니다. 게임 파일 안의 순수 로직은 이렇게 별도 파일로 떼어 내 테스트에 링크하는 것이 원칙입니다(v1.1.6 info.txt 파서·v1.1.12 파일명 난이도 경계 검사가 그 예). `ModLog`는 MelonLoader에 의존하므로 `TestStubs.cs`의 스텁으로 대체합니다. → 링크된 파일에 게임/Unity/MelonLoader 타입을 쓰면 테스트 프로젝트가 깨집니다(그런 코드는 다른 파일로 분리).
+- **단위 테스트 (`tests/DEFLATE.CustomChart.Tests`, xUnit, net8.0, 95개):** 모드 소스 중 게임 타입을 참조하지 않는 파일(`Core/Bms/*.cs`, `Core/TextDecoder.cs`, `Core/SongInfoParser.cs`, `Core/ModConfigParser.cs`, `Core/Wrapper/MemberFallbacks.cs`, `Core/Wrapper/ValueConversionHelper.cs`, `Core/Wrapper/HookArgs.cs`)만 **링크**해서 테스트합니다. 게임 파일 안의 순수 로직은 이렇게 별도 파일로 떼어 내 테스트에 링크하는 것이 원칙입니다(v1.1.6 info.txt 파서·v1.1.12 파일명 난이도 경계 검사·v1.1.14 config/래퍼 변환 파서가 그 예). `ModLog`는 MelonLoader에 의존하므로 `TestStubs.cs`의 스텁으로 대체합니다. → 링크된 파일에 게임/Unity/MelonLoader 타입을 쓰면 테스트 프로젝트가 깨집니다(그런 코드는 다른 파일로 분리).
   - 실행: `dotnet test tests/DEFLATE.CustomChart.Tests`. GitHub Actions(`.github/workflows/offline-tests.yml`)가 main 푸시·PR마다, `tools/release.ps1`이 빌드 전에 실행합니다(`AssemblyVersion`/`AssemblyFileVersion` 일치 포함).
   - 주의: BMS 채널 줄은 `#MMMCC` — `#00116`은 **1마디** 16채널입니다(테스트 작성 때 0마디로 착각해 8개가 실패했음).
-- **훅 대상 대조 (`tools/check_hook_targets.py`):** 새 `Decompiled/` 덤프와 `Hooks/*.cs`의 `[HarmonyPatch]`(총 60개)를 대조해 `MISSING`(대상 삭제·개명)·`OVERLOADED`(모호성)·`PARAM`(이름 바인딩 파라미터 개명)을 게임 실행 전에 보고합니다. `object[] __args` 훅은 이름 검사를 건너뜁니다. v1.1.12 기준 `58 OK`, `2 SKIP`(`VideoPlayer.Play`/`Prepare`), 문제 0건.
+- **훅 대상 대조 (`tools/check_hook_targets.py`):** 새 `Decompiled/` 덤프와 `Hooks/*.cs`의 `[HarmonyPatch]`(총 63개)를 대조해 `MISSING`(대상 삭제·개명)·`OVERLOADED`(모호성)·`PARAM`(이름 바인딩 파라미터 개명)을 게임 실행 전에 보고합니다. `object[] __args` 훅은 이름 검사를 건너뜁니다. v1.1.14 기준 `61 OK`, `2 SKIP`(`VideoPlayer.Play`/`Prepare`), 문제 0건.
 - **인게임 스모크 테스트(§3-⑥)를 대체하지 않습니다.** 훅·씬·에셋 주입은 여전히 게임에서만 확인됩니다.
 
 ### ⑧ 로그 상세도 (`Core/ModLog.cs`, config `LogLevel`)

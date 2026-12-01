@@ -390,6 +390,8 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Contains("m_nowTrackTitle", MemberFallbacks.GameData.Title);
             Assert.Contains("nowDifficulty", MemberFallbacks.GameData.Difficulty);
             Assert.Contains("targetKorePath", MemberFallbacks.GameData.TargetKorePath);
+            Assert.Contains("myDifficulty", MemberFallbacks.DiffCtrl.MyDifficulty);
+            Assert.Contains("starsCtrl", MemberFallbacks.DiffCtrl.StarsCtrl);
         }
 
         [Fact]

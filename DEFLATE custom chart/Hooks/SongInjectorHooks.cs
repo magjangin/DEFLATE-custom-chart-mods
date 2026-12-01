@@ -47,10 +47,7 @@ namespace DEFLATE_custom_chart.Hooks
                         return;
                     }
 
-                    // 0) 원곡과 제목이 같은 커스텀 곡을 찾아 제목 폴백 판정에서 뺀다(원곡에 커스텀 에셋이 붙는 것 방지).
-                    RefreshOriginalTitleCollisions(__instance.tracks);
-
-                    // 1) 이미 이번 tracks 배열에 사본이 있는 곡은 재생성하지 않고 상태만 재동기화한다.
+                    // 0) 원곡 제목 충돌 수집 + 복제 템플릿 탐색(단일 패스) 및 기존 사본 재사용(5개 멤버만 읽기)
                     var reused = new HashSet<CustomSongEntry>();
 
                     foreach (var existing in __instance.tracks)
@@ -60,14 +57,21 @@ namespace DEFLATE_custom_chart.Hooks
                         // 이 모드가 만든 사본만 재사용 대상이다. 원곡은 제목+앨범이 커스텀 곡과 같아도 건너뛴다.
                         if (!existing.gameObject.name.Contains(CloneNameMarker)) continue;
 
-                        var existingWrapper = new CustomTrackWrapper(existing);
-                        var matched = CustomSongLibrary.FindByTitleAndAlbum(existingWrapper.Title, existingWrapper.AlbumName);
+                        string existingTitle = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
+                        string existingAlbum = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackAlbum, "TrackAlbum", MemberFallbacks.TrackBlock.Album, string.Empty);
+                        var matched = CustomSongLibrary.FindByTitleAndAlbum(existingTitle, existingAlbum);
                         if (matched == null || !reused.Add(matched)) continue;
 
-                        CustomSongLibrary.RegisterInjectedTrack(matched, existingWrapper.UniqueID, existingWrapper.AudioKey, existingWrapper.VideoKey);
+                        string existingId = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
+                        string existingAudioKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.audioClip_Key, "audioClip_Key", MemberFallbacks.TrackBlock.AudioKey, string.Empty);
+                        string existingVideoKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.videoClip_Key, "videoClip_Key", MemberFallbacks.TrackBlock.VideoKey, string.Empty);
+                        CustomSongLibrary.RegisterInjectedTrack(matched, existingId, existingAudioKey, existingVideoKey);
 
-                        ModLog.Verbose($"[곡 목록 주입] 기존 사본 재사용: '{matched.Meta.Title}' (앨범: '{matched.Meta.Album}', ID: {existingWrapper.UniqueID})");
+                        ModLog.Verbose($"[곡 목록 주입] 기존 사본 재사용: '{matched.Meta.Title}' (앨범: '{matched.Meta.Album}', ID: {existingId})");
                     }
+
+                    // 1) 원곡 전체를 1회만 순회하여 ① 원곡 제목 충돌 목록 갱신과 ② 복제 템플릿 탐색을 동시에 수행한다.
+                    ScanOriginalTracks(__instance.tracks, out var sourceBlock, out var firstValidBlock, out var anyOriginalBlock);
 
                     var pending = new List<CustomSongEntry>(CustomSongLibrary.Entries.Count - reused.Count);
                     foreach (var entry in CustomSongLibrary.Entries)
@@ -81,38 +85,7 @@ namespace DEFLATE_custom_chart.Hooks
                         return;
                     }
 
-                    // 2) 복제 원본이 될 트랙 탐색 (1순위: WindShifter, 2순위: NM_TrackKore_Key가 있는 원곡 블록, 3순위: 첫 번째 유효 원곡 블록 폴백)
-                    //    탐색 중에는 판정에 필요한 멤버(제목·ID·차트 키)만 읽고, 고른 블록 하나만 전체 래핑한다.
-                    MainTrackListBlock sourceBlock = null;
-                    MainTrackListBlock firstValidBlock = null;
-                    MainTrackListBlock anyOriginalBlock = null;
-
-                    foreach (var track in __instance.tracks)
-                    {
-                        if (track == null || track.gameObject == null) continue;
-                        if (track.gameObject.name.Contains(CloneNameMarker)) continue;
-
-                        if (anyOriginalBlock == null) anyOriginalBlock = track;
-
-                        var block = track;
-                        if (firstValidBlock == null)
-                        {
-                            string nmKey = Il2CppReflectionHelper.GetValueResilient(block, () => block.NM_TrackKore_Key, "NM_TrackKore_Key", MemberFallbacks.TrackBlock.NmKoreKey, string.Empty);
-                            if (!string.IsNullOrEmpty(nmKey)) firstValidBlock = track;
-                        }
-
-                        string title = Il2CppReflectionHelper.GetValueResilient(block, () => block.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
-                        string uniqueId = Il2CppReflectionHelper.GetValueResilient(block, () => block.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
-                        bool titleMatch = !string.IsNullOrEmpty(title) && title.IndexOf(TargetKeyword, StringComparison.OrdinalIgnoreCase) >= 0;
-                        bool idMatch = !string.IsNullOrEmpty(uniqueId) && uniqueId.IndexOf(TargetKeyword, StringComparison.OrdinalIgnoreCase) >= 0;
-
-                        if (titleMatch || idMatch)
-                        {
-                            sourceBlock = track;
-                            break;
-                        }
-                    }
-
+                    // 2) 복제 원본 결정 (1순위: WindShifter, 2순위: NM_TrackKore_Key가 있는 원곡 블록, 3순위: 첫 번째 유효 원곡 블록 폴백)
                     bool usedFallback = false;
                     if (sourceBlock == null)
                     {
@@ -185,32 +158,60 @@ namespace DEFLATE_custom_chart.Hooks
         private static readonly HashSet<string> _warnedTitleCollisions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
-        /// 원곡 블록 제목 중 커스텀 곡 제목과 같은 것을 모아 <see cref="CustomSongLibrary.SetOriginalTitleCollisions"/>에 넘깁니다.
-        /// 곡 목록 생성 시 1회, 원곡 수(약 116)만큼 제목 문자열을 읽습니다.
+        /// 원곡 블록을 1회만 순회하며 ① 커스텀 곡과 제목이 같은 원곡 수집(<see cref="CustomSongLibrary.SetOriginalTitleCollisions"/>)과
+        /// ② 복제 템플릿(WindShifter > firstValidBlock > anyOriginalBlock) 탐색을 동시에 수행합니다.
+        /// 충돌 검사를 빠뜨리지 않도록 템플릿을 찾은 뒤에도 제목 확인은 끝까지 진행합니다.
         /// </summary>
-        private static void RefreshOriginalTitleCollisions(Il2CppReferenceArray<MainTrackListBlock> tracks)
+        private static void ScanOriginalTracks(
+            Il2CppReferenceArray<MainTrackListBlock> tracks,
+            out MainTrackListBlock sourceBlock,
+            out MainTrackListBlock firstValidBlock,
+            out MainTrackListBlock anyOriginalBlock)
         {
+            sourceBlock = null;
+            firstValidBlock = null;
+            anyOriginalBlock = null;
             var collisions = new List<string>();
             try
             {
                 foreach (var track in tracks)
                 {
-                    if (track == null || IsCustomBlock(track)) continue;
-                    var block = track;
-                    string title = Il2CppReflectionHelper.GetValueResilient(block, () => block.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
-                    if (!CustomSongLibrary.HasCustomTitle(title)) continue;
+                    if (track == null || track.gameObject == null) continue;
+                    if (track.gameObject.name.Contains(CloneNameMarker)) continue;
 
-                    collisions.Add(title);
-                    if (_warnedTitleCollisions.Add(title))
+                    string title = Il2CppReflectionHelper.GetValueResilient(track, () => track.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
+                    if (CustomSongLibrary.HasCustomTitle(title))
                     {
-                        MelonLogger.Warning($"[곡 목록 주입] 커스텀 곡 '{title}'이 원곡 제목과 같습니다. 이 곡은 제목이 아니라 ID로만 판정합니다"
-                            + "(원곡을 골랐을 때 커스텀 BGM·차트가 붙지 않게). 구분하기 쉽게 info.txt의 title을 바꾸는 것을 권장합니다.");
+                        collisions.Add(title);
+                        if (_warnedTitleCollisions.Add(title))
+                        {
+                            MelonLogger.Warning($"[곡 목록 주입] 커스텀 곡 '{title}'이 원곡 제목과 같습니다. 이 곡은 제목이 아니라 ID로만 판정합니다"
+                                + "(원곡을 골랐을 때 커스텀 BGM·차트가 붙지 않게). 구분하기 쉽게 info.txt의 title을 바꾸는 것을 권장합니다.");
+                        }
+                    }
+
+                    if (sourceBlock != null) continue;
+
+                    if (anyOriginalBlock == null) anyOriginalBlock = track;
+
+                    if (firstValidBlock == null)
+                    {
+                        string nmKey = Il2CppReflectionHelper.GetValueResilient(track, () => track.NM_TrackKore_Key, "NM_TrackKore_Key", MemberFallbacks.TrackBlock.NmKoreKey, string.Empty);
+                        if (!string.IsNullOrEmpty(nmKey)) firstValidBlock = track;
+                    }
+
+                    string uniqueId = Il2CppReflectionHelper.GetValueResilient(track, () => track.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
+                    bool titleMatch = !string.IsNullOrEmpty(title) && title.IndexOf(TargetKeyword, StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool idMatch = !string.IsNullOrEmpty(uniqueId) && uniqueId.IndexOf(TargetKeyword, StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (titleMatch || idMatch)
+                    {
+                        sourceBlock = track;
                     }
                 }
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning($"[곡 목록 주입] 원곡 제목 충돌 검사 중 예외(무시하고 계속): {ex.Message}");
+                MelonLogger.Warning($"[곡 목록 주입] 원곡 스캔 중 예외(무시하고 계속): {ex.Message}");
             }
             CustomSongLibrary.SetOriginalTitleCollisions(collisions);
         }
@@ -233,33 +234,27 @@ namespace DEFLATE_custom_chart.Hooks
                     return null;
                 }
 
-                // 2) 내성 래퍼를 통한 원본 데이터 재적용 (ApplyTo)
-                sourceWrapper.ApplyTo(cloneBlock);
-
-                // 3) RegenerateID 호출 시도 (메서드명 변경 시 안전 가드 + 상속 체인 백업 리플렉션)
+                // 2) RegenerateID 호출 시도 (메서드명 변경 시 안전 가드 + 상속 체인 백업 리플렉션)
                 Il2CppReflectionHelper.InvokeMethodResilient(
                     cloneBlock,
                     () => cloneBlock.RegenerateID(),
                     "RegenerateID",
                     MemberFallbacks.TrackBlock.RegenerateIdMethod);
 
-                // 4) 사본 래퍼 갱신 및 커스텀 info.txt 메타데이터 / PNG 커버 자켓 주입
-                var cloneWrapper = new CustomTrackWrapper(cloneBlock);
-
-                // ID 재생성에 실패해 원본과 같은 ID가 남으면, 고유 Fallback ID를 직접 생성하여 부여 (업데이트 내성 강화)
-                if (string.IsNullOrEmpty(cloneWrapper.UniqueID) ||
-                    string.Equals(cloneWrapper.UniqueID, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
+                // 3) 새로 생성된 ID만 1회 읽기 (실패 시 CUSTOM_<Guid> 폴백 ID 할당)
+                string newId = Il2CppReflectionHelper.GetValueResilient(cloneBlock, () => cloneBlock.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
+                if (string.IsNullOrEmpty(newId) ||
+                    string.Equals(newId, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
                 {
                     string fallbackId = "CUSTOM_" + Guid.NewGuid().ToString("N");
                     MelonLogger.Warning($"[곡 목록 주입] RegenerateID 미작동 감지. 폴백 고유 ID를 직접 할당합니다: '{fallbackId}'");
-                    cloneWrapper.UniqueID = fallbackId;
                     Il2CppReflectionHelper.SetValueResilient(
                         cloneBlock,
                         () => cloneBlock.uniqueID = fallbackId,
                         "uniqueID",
                         MemberFallbacks.TrackBlock.UniqueId,
                         fallbackId);
-                    cloneWrapper.UniqueID = Il2CppReflectionHelper.GetValueResilient(
+                    newId = Il2CppReflectionHelper.GetValueResilient(
                         cloneBlock,
                         () => cloneBlock.uniqueID,
                         "uniqueID",
@@ -267,17 +262,20 @@ namespace DEFLATE_custom_chart.Hooks
                         fallbackId);
                 }
 
-                if (string.IsNullOrEmpty(cloneWrapper.UniqueID) ||
-                    string.Equals(cloneWrapper.UniqueID, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrEmpty(newId) ||
+                    string.Equals(newId, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
                 {
                     MelonLogger.Error($"[곡 목록 주입] '{entry.Meta.Title}' 사본의 ID 확보 실패로 주입을 취소합니다.");
                     UnityEngine.Object.Destroy(cloneGO);
                     return null;
                 }
 
+                // 4) C# 메모리에서 원본 래퍼를 복제(IL2CPP 호출 0회)한 뒤 메타데이터·커버를 채워 ApplyTo 1회만 수행한다.
                 var meta = entry.Meta;
                 var customCover = entry.LoadCoverSprite();
 
+                var cloneWrapper = sourceWrapper.Clone();
+                cloneWrapper.UniqueID = newId;
                 cloneWrapper.ApplySongMetadata(meta, customCover);
                 // 숙주 곡의 온라인 코멘트 조회(DiscID) 차단
                 cloneWrapper.DiscID = string.Empty;

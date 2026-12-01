@@ -529,7 +529,7 @@ namespace DEFLATE_custom_chart.Hooks
             // BMS 경로는 Koreography가 없어도 된다(샘플레이트는 TimelineSampleRate가 커스텀 클립·차트로 대체).
             // 예전에는 playingKoreo가 아직 null인 레인 로드에서 빈 리스트를 돌려줘, BMS 노트 대신 레인이 통째로 비워졌다.
             var koreo = instance != null ? instance.playingKoreo : null;
-            int before = lane.laneEvents != null ? lane.laneEvents.Count : -1;
+            int before = ModLog.IsVerbose && lane.laneEvents != null ? lane.laneEvents.Count : -1;
             var bmsChart = GetActiveChartForGame(instance);
 
             if (bmsChart != null && bmsChart.Notes.Count > 0)
