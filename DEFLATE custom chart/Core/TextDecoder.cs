@@ -42,16 +42,16 @@ namespace DEFLATE_custom_chart.Core
         public static string[] ReadAllLines(string path, Preference preference)
         {
             string text = ReadAllText(path, preference);
-            var lines = text.Split('\n');
-            for (int i = 0; i < lines.Length; i++)
+            var lines = new System.Collections.Generic.List<string>();
+            using (var reader = new StringReader(text))
             {
-                if (lines[i].Length > 0 && lines[i][lines[i].Length - 1] == '\r')
-                    lines[i] = lines[i].Substring(0, lines[i].Length - 1);
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    lines.Add(line);
+                }
             }
-            // File.ReadAllLines와 같게: 파일 끝 줄바꿈 뒤의 빈 줄은 버린다.
-            if (lines.Length > 0 && lines[lines.Length - 1].Length == 0)
-                Array.Resize(ref lines, lines.Length - 1);
-            return lines;
+            return lines.ToArray();
         }
 
         public static string Decode(byte[] bytes, Preference preference)
@@ -62,7 +62,17 @@ namespace DEFLATE_custom_chart.Core
                 return string.Empty;
             }
 
-            // BOM
+            // BOM (UTF-32 LE는 FF FE 00 00으로 시작하므로 UTF-16 LE(FF FE)보다 먼저 확인해야 한다)
+            if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+            {
+                LastEncodingName = "utf-32le (BOM)";
+                return Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
+            }
+            if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+            {
+                LastEncodingName = "utf-32be (BOM)";
+                return new UTF32Encoding(true, false).GetString(bytes, 4, bytes.Length - 4);
+            }
             if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             {
                 LastEncodingName = "utf-8 (BOM)";

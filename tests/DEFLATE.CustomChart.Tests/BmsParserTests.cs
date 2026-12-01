@@ -339,5 +339,49 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(double.IsFinite(note.TimeSeconds));
             Assert.Equal(2.0, note.TimeSeconds, 6);
         }
+
+        [Fact]
+        public void Null_또는_빈_BMS_입력은_예외_없이_빈_차트를_반환한다()
+        {
+            var parser = new BmsParser();
+            Assert.Equal(2, parser.DetectNoteValueWidth(null));
+            Assert.Equal(2, parser.DetectNoteValueWidth(string.Empty));
+            Assert.Empty(parser.Parse(null).Notes);
+            Assert.Empty(parser.Parse(string.Empty).Notes);
+        }
+
+        [Fact]
+        public void 확장_지시어_접두사는_기존_헤더를_덮어쓰지_않는다()
+        {
+            var chart = Parse(
+                "#TITLE Real Title",
+                "#TITLEFONT Arial",
+                "#ARTIST Real Artist",
+                "#ARTISTURL https://example.com",
+                "#TOTAL 200",
+                "#TOTALNOTES 999",
+                "#BPM 120",
+                "#00016:01");
+
+            Assert.Equal("Real Title", chart.Header.Title);
+            Assert.Equal("Real Artist", chart.Header.Artist);
+            Assert.Equal(200f, chart.Header.Total);
+        }
+
+        [Fact]
+        public void 확장_3자리_ID_차트에서_2자리_LNOBJ가_패딩되고_5x_LN_채널과_충돌하지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV001 hihat.wav",
+                "#LNOBJ ZZ",
+                "#00016:0010ZZ", // 16채널: 001 ~ 0ZZ 롱노트
+                "#00151:0ZZ0ZZ"); // 51채널: LNOBJ와 같은 ID여도 5x LN 채널이므로 짝지어져야 함
+
+            Assert.Equal("0ZZ", chart.Header.LnObj);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.All(chart.Notes, n => Assert.True(n.IsLongNote));
+            Assert.Equal(2, chart.HoldPairedCount);
+        }
     }
 }

@@ -209,6 +209,76 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        [HarmonyPatch(typeof(GameData), nameof(GameData.FlushDeferredSaveIfNeeded))]
+        public static class GameData_FlushDeferredSaveIfNeeded_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.FlushDeferredSaveIfNeeded));
+
+            public static bool Prefix()
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] FlushDeferredSaveIfNeeded 차단 (커스텀/블록세이브)");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameData.FlushDeferredSaveIfNeeded] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.HandleGameDataSaved))]
+        public static class GameDataCloudSync_HandleGameDataSaved_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.HandleGameDataSaved));
+
+            public static bool Prefix()
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] HandleGameDataSaved 차단 (커스텀/블록세이브)");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameDataCloudSync.HandleGameDataSaved] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
+        [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.UploadLatestSave))]
+        public static class GameDataCloudSync_UploadLatestSave_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.UploadLatestSave));
+
+            public static bool Prefix(object[] __args)
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] UploadLatestSave 차단 (커스텀/블록세이브)");
+                        HookArgs.First<Il2CppSystem.Action<bool, string>>(__args)?.Invoke(false, "Blocked by BlockSave");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameDataCloudSync.UploadLatestSave] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
         // =========================================================================
         // [챌린지] 노트 카오스 배속 (NoteSpeedChaos) 훅
         // =========================================================================

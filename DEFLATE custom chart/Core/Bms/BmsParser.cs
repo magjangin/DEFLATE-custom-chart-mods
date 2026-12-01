@@ -69,6 +69,31 @@ namespace DEFLATE_custom_chart.Core.Bms
             return true;
         }
 
+        private static bool MatchesHeaderDirective(string line, string directive)
+        {
+            return line.StartsWith(directive, StringComparison.OrdinalIgnoreCase)
+                && (line.Length == directive.Length || char.IsWhiteSpace(line[directive.Length]));
+        }
+
+        private static string ToUpperInvariantIfNeeded(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c >= 'a' && c <= 'z') return s.ToUpperInvariant();
+            }
+            return s;
+        }
+
+        private static int SecondsToSample(double timeSeconds, int sampleRate)
+        {
+            if (!double.IsFinite(timeSeconds) || timeSeconds <= 0.0 || sampleRate <= 0) return 0;
+            double scaled = Math.Round(timeSeconds * sampleRate);
+            if (scaled >= int.MaxValue) return int.MaxValue;
+            return (int)scaled;
+        }
+
         private static bool IsAllZeros(string data, int start, int length)
         {
             for (int i = 0; i < length; i++)
@@ -114,6 +139,8 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// </summary>
         public int DetectNoteValueWidth(string bmsContent)
         {
+            if (string.IsNullOrEmpty(bmsContent)) return 2;
+
             using (var reader = new StringReader(bmsContent))
             {
                 string line;
@@ -146,6 +173,8 @@ namespace DEFLATE_custom_chart.Core.Bms
         public BmsChart Parse(string bmsContent, int targetSampleRate = 44100)
         {
             var chart = new BmsChart { SampleRate = targetSampleRate };
+            if (string.IsNullOrEmpty(bmsContent)) return chart;
+
             int noteWidth = DetectNoteValueWidth(bmsContent);
             chart.Header.NoteValueWidth = noteWidth;
 
@@ -257,23 +286,23 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
 
             // 헤더 처리
-            if (line.StartsWith("#TITLE", StringComparison.OrdinalIgnoreCase))
+            if (MatchesHeaderDirective(line, "#TITLE"))
             {
                 chart.Header.Title = ExtractHeaderValue(line, "#TITLE");
             }
-            else if (line.StartsWith("#SUBTITLE", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#SUBTITLE"))
             {
                 chart.Header.SubTitle = ExtractHeaderValue(line, "#SUBTITLE");
             }
-            else if (line.StartsWith("#ARTIST", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#ARTIST"))
             {
                 chart.Header.Artist = ExtractHeaderValue(line, "#ARTIST");
             }
-            else if (line.StartsWith("#GENRE", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#GENRE"))
             {
                 chart.Header.Genre = ExtractHeaderValue(line, "#GENRE");
             }
-            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && char.IsWhiteSpace(line[4]))
+            else if (MatchesHeaderDirective(line, "#BPM") && line.Length > 4 && char.IsWhiteSpace(line[4]))
             {
                 // "#BPM 150" / "#BPM\t150" (공백·탭 모두) ➔ 초기 BPM
                 if (float.TryParse(ExtractHeaderValue(line, "#BPM"), NumberStyles.Any, CultureInfo.InvariantCulture, out float bpm) && float.IsFinite(bpm) && bpm > 0f)
@@ -281,37 +310,42 @@ namespace DEFLATE_custom_chart.Core.Bms
                     chart.Header.InitialBpm = bpm;
                 }
             }
-            else if (line.StartsWith("#PLAYLEVEL", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#PLAYLEVEL"))
             {
                 if (int.TryParse(ExtractHeaderValue(line, "#PLAYLEVEL"), out int level))
                 {
                     chart.Header.PlayLevel = level;
                 }
             }
-            else if (line.StartsWith("#TOTAL", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#TOTAL"))
             {
                 if (float.TryParse(ExtractHeaderValue(line, "#TOTAL"), NumberStyles.Any, CultureInfo.InvariantCulture, out float total))
                 {
                     chart.Header.Total = total;
                 }
             }
-            else if (line.StartsWith("#PLAYER", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#PLAYER"))
             {
                 if (int.TryParse(ExtractHeaderValue(line, "#PLAYER"), out int player))
                 {
                     chart.Header.Player = player;
                 }
             }
-            else if (line.StartsWith("#LNTYPE", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#LNTYPE"))
             {
                 if (int.TryParse(ExtractHeaderValue(line, "#LNTYPE"), out int lntype))
                 {
                     chart.Header.LnType = lntype;
                 }
             }
-            else if (line.StartsWith("#LNOBJ", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesHeaderDirective(line, "#LNOBJ"))
             {
-                chart.Header.LnObj = ExtractHeaderValue(line, "#LNOBJ").Trim('\"', '\'').Trim().ToUpperInvariant();
+                string rawLnObj = ExtractHeaderValue(line, "#LNOBJ").Trim('\"', '\'').Trim().ToUpperInvariant();
+                if (rawLnObj.Length == 2 && noteWidth == 3 && IsAllAsciiAlphaNum(rawLnObj, 0, 2))
+                {
+                    rawLnObj = rawLnObj.PadLeft(noteWidth, '0');
+                }
+                chart.Header.LnObj = rawLnObj;
             }
             else if (line.StartsWith("#STOP", StringComparison.OrdinalIgnoreCase))
             {
@@ -462,7 +496,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     else if (raw.Channel == "08")
                     {
                         // 08 채널: #BPMxx 확장 테이블의 지정 BPM
-                        string key = val.ToUpperInvariant();
+                        string key = ToUpperInvariantIfNeeded(val);
                         if (chart.Header.BpmTable.TryGetValue(key, out float tableBpm) && tableBpm > 0f)
                         {
                             anchors.Add(new TimelineAnchor { Tick = eventTick, OrderIndex = order++, NewBpm = tableBpm, StopValue = null });
@@ -471,7 +505,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     else if (raw.Channel == "09")
                     {
                         // 09 채널: STOP 이벤트 (#STOPxx 테이블 또는 16진수)
-                        string key = val.ToUpperInvariant();
+                        string key = ToUpperInvariantIfNeeded(val);
                         double stopVal = 0.0;
                         if (chart.Header.StopTable.TryGetValue(key, out double tblVal))
                         {
@@ -624,6 +658,9 @@ namespace DEFLATE_custom_chart.Core.Bms
             chart.BarLines.Clear();
             if (measureStartTicks.Length == 0) return;
 
+            int estimated = measureStartTicks.Length * 4;
+            if (chart.BarLines.Capacity < estimated) chart.BarLines.Capacity = estimated;
+
             int lastMeasure = measureStartTicks.Length - 1;
             for (int m = 0; m <= lastMeasure; m++)
             {
@@ -649,7 +686,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             {
                 Tick = tick,
                 TimeSeconds = timeSec,
-                SamplePosition = (int)(timeSec * sampleRate),
+                SamplePosition = SecondsToSample(timeSec, sampleRate),
                 IsMeasureStart = isMeasureStart
             });
         }
@@ -687,7 +724,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     int startIdx = i * noteWidth;
                     if (IsAllZeros(raw.Data, startIdx, noteWidth)) continue;
 
-                    string val = raw.Data.Substring(startIdx, noteWidth).ToUpperInvariant();
+                    string val = ToUpperInvariantIfNeeded(raw.Data.Substring(startIdx, noteWidth));
                     // 열은 채널, 하이햇/킥·스네어는 키음 파일명으로 정해 노트 하나를 정확히 한 게임 레인에 배치한다.
                     chart.Header.WavTable.TryGetValue(val, out string keysoundFile);
                     string resolvedLane = BmsLaneMapper.ResolveGameLane(raw.Channel, keysoundFile);
@@ -697,7 +734,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                     double noteTick = mStartTick + ((double)i / objectCount) * mLengthTicks;
                     double timeSec = CalculateTimeAtTick(noteTick, chart.BpmEvents);
-                    int samplePos = (int)(timeSec * sampleRate);
+                    int samplePos = SecondsToSample(timeSec, sampleRate);
 
                     chart.Notes.Add(new BmsNote
                     {
@@ -819,8 +856,12 @@ namespace DEFLATE_custom_chart.Core.Bms
             var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
             int paired = 0, orphanTails = 0;
 
-            foreach (var orderedNotes in notesByChannel.Values)
+            foreach (var kvp in notesByChannel)
             {
+                // 5x/6x LN 채널에서 이미 페어링된 Head가 우연히 #LNOBJ와 같은 NoteValue를 써도 고아 Tail로 삭제하지 않는다.
+                if (BmsLaneMapper.IsLnChannel(kvp.Key)) continue;
+
+                var orderedNotes = kvp.Value;
                 for (int i = 0; i < orderedNotes.Count; i++)
                 {
                     var tail = orderedNotes[i];

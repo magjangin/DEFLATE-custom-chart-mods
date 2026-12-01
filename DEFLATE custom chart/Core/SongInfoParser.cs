@@ -84,9 +84,9 @@ namespace DEFLATE_custom_chart.Core
                  (Has(key, "제작") || Has(key, "author") || Has(key, "maker") || Has(key, "artist") || Has(key, "아티스트")));
 
             bool isChartKeyword = Has(key, "chart") || Has(key, "bms") || Has(key, "차트") || Has(key, "채보");
-            bool isEasyChart = isChartKeyword && (Has(key, "easy") || Has(key, "ez") || Has(key, "이지") || Has(key, "쉬움"));
-            bool isNormalChart = isChartKeyword && (Has(key, "normal") || Has(key, "nm") || Has(key, "노멀") || Has(key, "노말") || Has(key, "보통"));
-            bool isHardChart = isChartKeyword && (Has(key, "hard") || Has(key, "hd") || Has(key, "하드") || Has(key, "어려움"));
+            bool isEasyChart = isChartKeyword && HasDifficultyKeyword(key, EasyDifficultyKeywords);
+            bool isNormalChart = isChartKeyword && HasDifficultyKeyword(key, NormalDifficultyKeywords);
+            bool isHardChart = isChartKeyword && HasDifficultyKeyword(key, HardDifficultyKeywords);
 
             if (isEasyChart) info.EasyChart = val;
             else if (isNormalChart) info.NormalChart = val;

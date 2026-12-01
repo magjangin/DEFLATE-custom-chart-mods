@@ -1,9 +1,7 @@
 # DEFLATE Custom Chart & Song Injector Mod — Handover Hub (AGENTS.md)
 
 > **DEFLATE (`dizzylab.castor`)** 커스텀 차트 & 곡 주입기 모드 핵심 허브 문서입니다.  
-> 상세 설계·Dead Ends·업데이트 복구·1~11차 전체 감사 기록은 `docs/handover/`로 분리되어 있습니다.
-
----
+> 상세 설계·Dead Ends·업데이트 복구·전체 감사 기록은 `docs/handover/`로 분리되어 있습니다.
 
 ---
 
@@ -22,8 +20,6 @@
 
 ---
 
----
-
 ## 2. 게임 런타임 백엔드 & 디컴파일/정적 분석 경로
 - **런타임 백엔드:** Il2Cpp (C# 코드가 C++ 네이티브 바이너리 `GameAssembly.dll`로 AOT 컴파일됨).
 - **시그니처 분석 도구:** 프로젝트 내 독립 콘솔 툴 **`SignatureDumper`** (`SignatureDumper/`)
@@ -32,8 +28,6 @@
   - **스켈레톤 복원 범위:** 클래스 접근 제어자, 상속/인터페이스, 파라미터(`ref`/`out`/기본값), Getter/Setter 프로퍼티 스켈레톤 복원 (메서드 바디는 네이티브 컴파일되어 존재하지 않음).
   - **실행:** `dotnet run --project SignatureDumper -c Release --framework net8.0` (net472/net8.0 멀티 타깃이라 `--framework` 없이 실행하면 실패).
   - **출력 형식 주의:** 현재 덤퍼는 중첩 타입을 `Outer+Inner.cs` 파일(상단 `// Nested in: Outer` 주석)로 분리하고 Il2Cpp 제네릭/델리게이트를 `Il2CppSystem.…`으로 완전 한정해 씁니다. 2026-11 이전 덤프는 중첩 타입을 최상위로 평탄화했으므로, 구 덤프와 처음 diff하면 파일 수백 개가 '변경'으로 보이는 노이즈가 생깁니다 → §6의 **훅 대상 시그니처 대조 스크립트**로 비교하세요.
-
----
 
 ---
 
@@ -54,10 +48,8 @@
 | `RhythmGameController.LoadKoreographyEvents` | Postfix (`__args`) | **[핵심]** 게임 레인(`hihat_1~4`, `snare_left`/`kick_left`/`kick_right`/`snare_right`, `drop`)별로 BMS 노트를 O(1) 인덱스로 주입. 노트는 파싱 시 **채널=열, 키음=하이햇/킥·스네어**로 정확히 한 레인에 배정(`docs/bms_mapping_spec.md`) |
 | `RhythmGameController.ReplaceLaneEventsFromTrack` / `AtSample` | Postfix | 재시작·모드 전환 시 레인 이벤트가 원본 차트로 복원되지 않도록 커스텀 BMS 노트 재주입 |
 | `RhythmGameController.LoadLineBarEvents` / `ReplaceLineBarEventsFromTrack` / `AtSample` | Postfix | BMS 마디/박자 기반 커스텀 라인바 이벤트 주입 및 재시작 복원 방지 |
-| `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `GameDataCloudSync.ScheduleAutoUpload` | Prefix | `BlockSave=1` 또는 커스텀 곡 활성(`ShouldBlockSave`) 시 상시 차단 — `BlockSave=0`의 순정 곡 저장·클라우드 동기화는 정상 유지 |
+| `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `FlushDeferredSaveIfNeeded` & `GameDataCloudSync.ScheduleAutoUpload` / `HandleGameDataSaved` / `UploadLatestSave` | Prefix | `BlockSave=1` 또는 커스텀 곡 활성(`ShouldBlockSave`) 시 상시 차단 — `BlockSave=0`의 순정 곡 저장·클라우드 동기화는 정상 유지 (`UploadLatestSave`는 실패 콜백을 즉시 호출해 UI 무한 대기 방지) |
 | `Key_indicator.Start` | Prefix | 곡 시작 시 거슬리는 키 가이드 UI 강제 숨김 |
-
----
 
 ---
 
@@ -102,8 +94,6 @@ Start-Process "steam://rungameid/3921360"
 
 ---
 
----
-
 ## 주제별 상세 문서 (`docs/handover/`)
 
 | 문서 | 언제 읽는가 |
@@ -111,4 +101,4 @@ Start-Process "steam://rungameid/3921360"
 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제 주입, `CustomTrackWrapper`, BMS 시간 공식, 업데이트 내성, 스모크 테스트 구조를 볼 때 |
 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 패치·BMS 파싱·BGM/BGA·타이밍 문제로 막혔을 때 |
 | [update-playbook.md](docs/handover/update-playbook.md) | 게임이 새 빌드로 업데이트되어 훅·오프셋 점검이 필요할 때 |
-| [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.12 감사 내역, 스모크/단위 테스트 변경 이력을 확인할 때 |
+| [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.13 감사 내역, 스모크/단위 테스트 변경 이력을 확인할 때 |
