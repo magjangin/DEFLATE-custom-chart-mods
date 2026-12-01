@@ -26,6 +26,7 @@
 > **v1.1.10 (2026-11-28, 9차 심층 감사):** 라인바(LineBar) 난이도별 차트 완벽 동기화 · `BlockSave` 조건부 Prepare 결함 수정(커스텀 곡 플레이 시 상시 100% 세이브 차단) · STOP 이벤트 동일 틱 노트 타이밍 정밀 보정(`PreStopTimeSeconds`) · 스모크 테스트 난이도 연동 · 단위 테스트 66개(전체 통과). §18 참고.
 > **v1.1.11 (2026-11-29, 10차 심층 감사):** BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열 전환 · `info.txt` 주석 줄 무시 · `nowDifficulty`/`targetKorePath` 내성 리플렉션 전면 단일화 · `LogLevel=0` 씬 진입/스크롤 IL2CPP 병목 및 라인바 `IPayload` 포인터 캐싱 최적화 · `docs/`·`README.md` 현행화 · 단위 테스트 70개(전체 통과). §19 참고.
 > **v1.1.12 (2026-11-30, 11차 심층 감사):** `Unmei_Hard`/`Freeze_Hard` 짧은 난이도 토큰 경계 검사·커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 스트림/콜백 안전성 · `LoadDropEventTimesFromKore` 드롭 복원 차단 · `BmsParser` `#WAVCMD` 무시/동일 틱 BPM→STOP/다중 STOP/`#XXX02` 64x 상한/3자리 패딩/`ResolvedLane` 홀드 격리 · `GameData`/`GameDataCloudSync` 세이브 격리 훅 확장(총 60개 Harmony 패치: `58 OK + 2 SKIP`, 문제 0건) · `NoteSway` `timeScale`/`transform` 캐싱 · `Il2CppReflectionHelper` null 읽기 보존 · 단위 테스트 83개(전체 통과). §20 참고.
+> **v1.1.13 (2026-12-01, 12차 심층 감사):** `BmsParser` null 가드·헤더 토큰 경계 검사(`MatchesHeaderDirective`)·3자리 `#LNOBJ` 패딩·5x LN 격리·`SecondsToSample` 반올림 통일·`ToUpperInvariantIfNeeded`/`BarLines.Capacity` · `TextDecoder` UTF-32 BOM 우선 판별·`StringReader` CR-only 지원 · `SongInfoParser` `chart_*` 경계 검사 · `CustomSongEntry` 기본 차트 선택/경로 중복 파싱 제거/커버 예외 텍스처 해제/BGM 세대 가드 · `NoteHooks` `FlushDeferredSaveIfNeeded`/`HandleGameDataSaved`/`UploadLatestSave` 차단 추가(총 63개 Harmony 패치: `61 OK + 2 SKIP`, 문제 0건) · 단위 테스트 89개(전체 통과). §21 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -48,6 +49,7 @@
 | `b1483d1` | 전수 감사·정리 | §9 참조: 무동작 `LoadVideoClip` 훅·미사용 코드(`CustomAlbumWrapper` 등) 삭제, 활성 곡 판정 중복 통합, 죽은 디버그 분기 제거, NoteSway 감쇠를 클립 주파수 기준으로 통일, 스모크 PASS |
 | v1.1.0 | 첫 릴리즈·인코딩·업데이트 감지 | `TextDecoder`(Shift-JIS/CP949 BMS·info.txt·config.txt), `GameCompat` Steam 업데이트 대기 경고(`TargetBuildID`/`StateFlags`)·자동 업데이트 안내(LogLevel 1), 지문 기록을 설정 로드 뒤로 이동, 버전 단일 출처 `DeflateMod.Version`, `CHANGELOG.md`, `tools/release.ps1` |
 | v1.1.12 | 11차 심층 감사·안정화 | `ez`/`nm`/`hd` 경계 검사(`Unmei_Hard`/`Freeze_Hard`), 커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 안전성, `LoadDropEventTimesFromKore` 드롭 복원 차단, `BmsParser` `#WAVCMD` 무시·동일 틱 BPM→STOP·다중 STOP·`#XXX02` 64x 상한·3자리 패딩·`ResolvedLane` 홀드 격리, `GameData`/`GameDataCloudSync` 세이브 격리(60훅 `58 OK + 2 SKIP`), `NoteSway` 캐싱, `Il2CppReflectionHelper` null 보존, 테스트 83개. §20 참고 |
+| v1.1.13 | 12차 심층 감사·정밀화 | `BmsParser` null 가드·헤더 토큰 경계·3자리 `#LNOBJ`·5x LN 격리·`SecondsToSample`·문자열/용량 최적화, `TextDecoder` UTF-32 BOM·CR-only, `SongInfoParser`/`CustomSongEntry` 차트 분류·중복 파싱·수명 가드, 세이브/클라우드 3훅 추가(63훅 `61 OK + 2 SKIP`), 테스트 89개. §21 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -367,3 +369,33 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 83/83, 훅 대상 대조 0건(총 60개 Harmony 패치: `58 OK + 2 SKIP`).
+
+---
+
+## 21. 12차 심층 감사 기록 (2026-12-01, v1.1.13)
+
+범위: BMS 파서 정밀도·경계 케이스, 텍스트 디코더 BOM/줄바꿈, 곡 스캔·에셋 수명, 세이브/클라우드 동기화 잔여 경로, 문서 정합성 점검.
+
+**적용한 변경**
+- `BmsParser`:
+  - `DetectNoteValueWidth`/`Parse` null·빈 입력 가드 추가.
+  - `MatchesHeaderDirective` 토큰 경계 검사를 `ParseLine`의 `#TITLE`~`#LNOBJ` 지시어에 적용해 `#TITLEFONT`, `#TOTALNOTES` 등 확장 지시어의 메타데이터 덮어쓰기 차단.
+  - 3자리 확장 ID 차트(`noteWidth == 3`)에서 2자리 `#LNOBJ` 0-패딩 정규화 및 `PairLongNotes`에서 5x/6x LN 채널 제외.
+  - `SecondsToSample`(`Math.Round` + 오버플로우 클램프)로 `AddBarLine`/`GenerateNotes` 샘플 변환 반올림 정책 통일.
+  - `ToUpperInvariantIfNeeded`로 불필요한 대문자 할당 제거 및 `GenerateBarLines` 초기 용량 예약.
+- `TextDecoder`:
+  - `Decode`에서 UTF-32 LE/BE BOM을 UTF-16보다 먼저 판별해 UTF-32 LE 오판 수정.
+  - `ReadAllLines`를 `StringReader` 기반으로 교체해 CR-only 포함 모든 줄바꿈 지원.
+- `SongInfoParser` & `CustomSongEntry`:
+  - `SongInfoParser.Apply`의 `chart_*` 난이도 판정에 `HasDifficultyKeyword` 경계 검사 적용(`chart_unmei`/`chart_freeze` 오분류 차단).
+  - `CustomSongEntry.ScanFiles`에서 `DetectChartDifficultyFromFileName` 재사용 및 `genericBms` 우선 기본 차트 선택(`generic ?? Normal ?? Hard ?? Easy`).
+  - `ParseBmsChart` 동일 경로 1회 파싱 캐시(`parsedByPath`).
+  - `LoadCoverSprite` 예외 시 `Texture2D` 즉시 파괴, `LoadBgmCoroutine` 세대 교체 시 `onFailed` 통지 및 `_isBgmLoading` 세대 가드.
+- `NoteHooks`:
+  - `GameData.FlushDeferredSaveIfNeeded`, `GameDataCloudSync.HandleGameDataSaved`, `GameDataCloudSync.UploadLatestSave` 3개 패치 추가(총 63개 패치: `61 OK + 2 SKIP`).
+- `DEFLATE.CustomChart.Tests` & 문서:
+  - 단위 테스트 6개 추가 → 총 **89개** 전체 통과.
+  - `AGENTS.md`, `README.md`, `docs/bms_mapping_spec.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 89/89, 훅 대상 대조 0건(총 63개 Harmony 패치: `61 OK + 2 SKIP`).

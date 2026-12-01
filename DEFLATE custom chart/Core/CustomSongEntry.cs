@@ -195,6 +195,7 @@ namespace DEFLATE_custom_chart.Core
             int coverRank = 0;
             int bgaRank = 0;
             string bestBgm = null;
+            string genericBms = null;
             bool bestIsOgg = false, bestHasKeyword = false;
             long bestSize = -1;
 
@@ -264,14 +265,14 @@ namespace DEFLATE_custom_chart.Core
                          string.Equals(ext, ".bme", StringComparison.OrdinalIgnoreCase) ||
                          string.Equals(ext, ".bml", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (BmsFilePath == null) BmsFilePath = f;
-
-                    string stem = Path.GetFileNameWithoutExtension(f);
-                    if (EasyBmsFilePath == null && SongInfoParser.HasDifficultyKeyword(stem, "easy", "ez", "이지", "쉬움")) EasyBmsFilePath = f;
-                    else if (NormalBmsFilePath == null && SongInfoParser.HasDifficultyKeyword(stem, "normal", "nm", "노멀", "노말", "보통")) NormalBmsFilePath = f;
-                    else if (HardBmsFilePath == null && SongInfoParser.HasDifficultyKeyword(stem, "hard", "hd", "하드", "어려움")) HardBmsFilePath = f;
+                    int detectedDiff = SongInfoParser.DetectChartDifficultyFromFileName(f);
+                    if (detectedDiff == 0 && EasyBmsFilePath == null) EasyBmsFilePath = f;
+                    else if (detectedDiff == 1 && NormalBmsFilePath == null) NormalBmsFilePath = f;
+                    else if (detectedDiff == 2 && HardBmsFilePath == null) HardBmsFilePath = f;
+                    else if (detectedDiff < 0 && genericBms == null) genericBms = f;
                 }
             }
+            BmsFilePath = genericBms ?? NormalBmsFilePath ?? HardBmsFilePath ?? EasyBmsFilePath;
             BgmFilePath = bestBgm;
         }
 
@@ -379,26 +380,29 @@ namespace DEFLATE_custom_chart.Core
             NormalChart = null;
             HardChart = null;
 
-            Chart = ParseSingleBmsChart(BmsFilePath, "기본", targetSampleRate, isPrimary: true);
+            var parsedByPath = new System.Collections.Generic.Dictionary<string, Bms.BmsChart>(StringComparer.OrdinalIgnoreCase);
 
-            if (!string.IsNullOrEmpty(EasyBmsFilePath))
+            Bms.BmsChart GetOrParse(string path, string label, bool isPrimary)
             {
-                EasyChart = string.Equals(EasyBmsFilePath, BmsFilePath, StringComparison.OrdinalIgnoreCase)
-                    ? Chart
-                    : ParseSingleBmsChart(EasyBmsFilePath, "Easy", targetSampleRate);
+                if (string.IsNullOrEmpty(path)) return null;
+                if (parsedByPath.TryGetValue(path, out var existing))
+                {
+                    if (isPrimary && !_artistFromInfo && !string.IsNullOrWhiteSpace(existing.Header?.Artist))
+                    {
+                        Meta.Artist = existing.Header.Artist.Trim();
+                    }
+                    return existing;
+                }
+
+                var parsed = ParseSingleBmsChart(path, label, targetSampleRate, isPrimary);
+                if (parsed != null) parsedByPath[path] = parsed;
+                return parsed;
             }
-            if (!string.IsNullOrEmpty(NormalBmsFilePath))
-            {
-                NormalChart = string.Equals(NormalBmsFilePath, BmsFilePath, StringComparison.OrdinalIgnoreCase)
-                    ? Chart
-                    : ParseSingleBmsChart(NormalBmsFilePath, "Normal", targetSampleRate);
-            }
-            if (!string.IsNullOrEmpty(HardBmsFilePath))
-            {
-                HardChart = string.Equals(HardBmsFilePath, BmsFilePath, StringComparison.OrdinalIgnoreCase)
-                    ? Chart
-                    : ParseSingleBmsChart(HardBmsFilePath, "Hard", targetSampleRate);
-            }
+
+            Chart = GetOrParse(BmsFilePath, "기본", isPrimary: true);
+            EasyChart = GetOrParse(EasyBmsFilePath, "Easy", isPrimary: false);
+            NormalChart = GetOrParse(NormalBmsFilePath, "Normal", isPrimary: false);
+            HardChart = GetOrParse(HardBmsFilePath, "Hard", isPrimary: false);
 
             // info.txt에 하위 폴더 차트만 지정된 경우(폴더 루트에 BMS 없음)에도 기본 Chart 폴백과 아티스트를 보완한다.
             if (Chart == null)
@@ -420,11 +424,12 @@ namespace DEFLATE_custom_chart.Core
             if (CoverSprite != null) return CoverSprite;
             if (string.IsNullOrEmpty(CoverFilePath) || !File.Exists(CoverFilePath)) return null;
 
+            Texture2D tex = null;
             try
             {
                 byte[] fileData = File.ReadAllBytes(CoverFilePath);
                 // UI 전용 스프라이트라 밉맵이 필요 없다(밉맵을 만들면 메모리 +33%, 디코딩 시간도 늘어남).
-                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 if (ImageConversion.LoadImage(tex, fileData))
                 {
                     tex.hideFlags |= HideFlags.DontUnloadUnusedAsset;
@@ -445,6 +450,10 @@ namespace DEFLATE_custom_chart.Core
             }
             catch (Exception ex)
             {
+                if (tex != null && CoverSprite == null)
+                {
+                    UnityEngine.Object.Destroy(tex);
+                }
                 MelonLogger.Error($"[커스텀 곡] PNG 커버 로드 오류 ('{FolderName}'): {ex.Message}");
             }
 
@@ -542,10 +551,11 @@ namespace DEFLATE_custom_chart.Core
 
             yield return www.SendWebRequest();
 
-            // 대기 중 ResetLoadedAssets()가 불렸으면 이전 세대 응답은 파기
+            // 대기 중 ResetLoadedAssets()가 불렸으면 이전 세대 응답은 파기 (대기 중이던 콜백이 영구 대기하지 않도록 실패 통지)
             if (currentGen != _loadGeneration)
             {
                 www?.Dispose();
+                onFailed?.Invoke();
                 yield break;
             }
 
@@ -618,7 +628,10 @@ namespace DEFLATE_custom_chart.Core
                     }
                     loaded = false;
                 }
-                _isBgmLoading = false;
+                if (currentGen == _loadGeneration)
+                {
+                    _isBgmLoading = false;
+                }
             }
 
             if (!loaded && !onLoadedInvoked) onFailed?.Invoke();
