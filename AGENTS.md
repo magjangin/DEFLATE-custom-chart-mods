@@ -77,11 +77,11 @@ Start-Process "steam://rungameid/3921360"
 
 ### 릴리즈 (`tools/release.ps1`, 게임이 설치된 PC에서 실행)
 ```powershell
-.\tools\release.ps1            # 버전 일치 확인 + 단위 테스트 + Release 빌드(-warnaserror) → dist\DEFLATE-custom-chart-v<버전>.zip + 노트 초안
-.\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create
+.\tools\release.ps1            # 버전 일치 확인 + 단위 테스트 + 훅 대조 + Release 빌드(-warnaserror) → dist\DEFLATE custom chart.dll + 노트 초안
+.\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 ```
 - 버전은 세 곳을 같이 올립니다: `Core/DeflateMod.cs`의 `DeflateMod.Version`(MelonInfo·시작 배너가 사용), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 최상단 `## [버전]`. 하나라도 다르거나 태그가 이미 있으면 스크립트가 멈춥니다.
-- zip에는 DLL 하나만 넣습니다(게임 파일·디컴파일 산출물 금지). `dist/`는 gitignore 대상.
+- 릴리즈 에셋은 `DEFLATE custom chart.dll` 하나만 직접 올립니다(게임 파일·디컴파일 산출물 금지). `dist/`는 gitignore 대상.
 - 빌드는 게임 interop DLL이 필요해 클라우드/CI에서는 불가합니다.
 
 ### 배포 경로
