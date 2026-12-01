@@ -46,6 +46,33 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             Wrap(block);
         }
 
+        /// <summary>IL2CPP 호출 없이 C# 래퍼 속성만 복제합니다(새 사본 생성 시 원본 템플릿 재사용).</summary>
+        public CustomTrackWrapper Clone()
+        {
+            return new CustomTrackWrapper
+            {
+                UniqueID = UniqueID,
+                Title = Title,
+                Artist = Artist,
+                AlbumName = AlbumName,
+                DiscID = DiscID,
+                TrackLabel = TrackLabel,
+                PVAuthor = PVAuthor,
+                ChartMaker = ChartMaker,
+                Description = Description,
+                AudioKey = AudioKey,
+                VideoKey = VideoKey,
+                EZ_KoreKey = EZ_KoreKey,
+                NM_KoreKey = NM_KoreKey,
+                HD_KoreKey = HD_KoreKey,
+                EZ_Star = EZ_Star,
+                NM_Star = NM_Star,
+                HD_Star = HD_Star,
+                CoverSprite = CoverSprite,
+                NativeBlock = null
+            };
+        }
+
         private static T ReadBlockMember<T>(MainTrackListBlock nativeBlock, object targetObj, Func<MainTrackListBlock, T> directAccessor, string propertyName, string[] fallbacks, T defaultValue)
         {
             Func<T> directGetter = nativeBlock != null ? (Func<T>)(() => directAccessor(nativeBlock)) : null;

@@ -72,5 +72,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         {
             public static readonly string[] SourceClip = { "mSourceClip", "sourceClip", "audioClip", "_sourceClip" };
         }
+
+        public static class DiffCtrl
+        {
+            public static readonly string[] MyDifficulty = { "myDifficulty", "MyDifficulty", "difficulty", "Difficulty", "m_myDifficulty" };
+            public static readonly string[] StarsCtrl = { "starsCtrl", "StarsCtrl", "diffStarsCtrl", "m_starsCtrl" };
+            public static readonly string[] DiffText = { "Diff_Text", "diffText", "DiffText", "m_diffText" };
+            public static readonly string[] GameData = { "gameData", "GameData", "m_gameData" };
+        }
     }
 }

@@ -101,4 +101,4 @@ Start-Process "steam://rungameid/3921360"
 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제 주입, `CustomTrackWrapper`, BMS 시간 공식, 업데이트 내성, 스모크 테스트 구조를 볼 때 |
 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP 패치·BMS 파싱·BGM/BGA·타이밍 문제로 막혔을 때 |
 | [update-playbook.md](docs/handover/update-playbook.md) | 게임이 새 빌드로 업데이트되어 훅·오프셋 점검이 필요할 때 |
-| [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.13 감사 내역, 스모크/단위 테스트 변경 이력을 확인할 때 |
+| [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.14 감사 내역, 스모크/단위 테스트 변경 이력을 확인할 때 |
