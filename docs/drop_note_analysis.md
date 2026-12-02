@@ -76,6 +76,7 @@ private static void PopulateCustomDropEvents(RhythmGameController instance, Kore
             var n = dropNotes[i];
             instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
         }
+        SmokeTest.RecordDropInjection(instance.dropEventSamples.Count);
     }
 }
 

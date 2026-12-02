@@ -49,6 +49,8 @@ namespace DEFLATE_custom_chart.Tests
             var note = Assert.Single(chart.Notes);
             Assert.Equal(1.5, note.TimeSeconds, 6);
             Assert.Equal(72000, note.SamplePosition);
+            Assert.Equal(72000, BmsParser.SecondsToSample(note.TimeSeconds, 48000));
+            Assert.Equal(66150, BmsParser.SecondsToSample(note.TimeSeconds, 44100));
         }
 
         [Fact]
