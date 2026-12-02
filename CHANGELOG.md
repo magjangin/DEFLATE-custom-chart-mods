@@ -2,6 +2,25 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.17] - 2026-12-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### BMS 파서 정합성·경계 보강 & 키음 분류 캐싱 병목 해소
+- **키음 분류 O(1) 사전 캐싱 (`BmsLaneMapper` / `BmsParser`):**
+  - `BmsLaneMapper.ResolveGameLane(string, bool)` 및 `FindKickSnareLaneHint(string)` 헬퍼를 추가해 중복 판별 로직을 통합.
+  - `BmsParser.GenerateNotes` 진입 시 `#WAV` 테이블 단위로 킥·스네어 여부와 레인 힌트를 1회 사전 계산해, 수천 개 노트 루프마다 반복되던 `Path.GetFileNameWithoutExtension` 할당과 키워드 스캔을 제거.
+- **파서 엣지 케이스 정밀화 (`BmsParser`):**
+  - `DetectNoteValueWidth`에서 `#WAV`뿐만 아니라 무키음 차트의 3자리 `#BPMxxx` / `#STOPxxx` 정의도 3자리 확장 ID 폭으로 인식하도록 개선.
+  - `CalculateTimeAtTick` 이진 탐색 직후 부동소수점 오차(`1e-6`) 범위의 다음 동일 틱 이벤트 보정으로 `PreStopTimeSeconds` 역추적 누락 방지.
+  - `PairLongNotesFromLnChannels` 동일 틱(`tail.Tick <= head.Tick`) 겹침 시 잘못된 `HoldPairedCount` 증가 방지 및 단타 강등 처리.
+  - `PairLongNotes`(`#LNOBJ`)와 `PairHoldNotesByKeysound`에서 이미 확정된 롱노트(`IsLongNote`)를 덮어쓰거나 Tail로 소비하지 않도록 가드.
+  - `SecondsToSample`를 `internal static`으로 승격해 경계값 단위 테스트 및 런타임 샘플 변환 공용화 기반 마련.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 4개 추가 및 `BmsLaneMapper` 사전 판정 헬퍼 검증 보강 → 총 **100개** 전체 통과.
+- Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **64개** 훅: `62 OK / 2 SKIP`).
+
 ## [1.1.16] - 2026-12-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
