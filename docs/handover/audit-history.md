@@ -24,6 +24,7 @@
 > **v1.1.13 (2026-12-01, 12차 심층 감사):** `BmsParser` null 가드·헤더 토큰 경계 검사(`MatchesHeaderDirective`)·3자리 `#LNOBJ` 패딩·5x LN 격리·`SecondsToSample` 반올림 통일·`ToUpperInvariantIfNeeded`/`BarLines.Capacity` · `TextDecoder` UTF-32 BOM 우선 판별·`StringReader` CR-only 지원 · `SongInfoParser` `chart_*` 경계 검사 · `CustomSongEntry` 기본 차트 선택/경로 중복 파싱 제거/커버 예외 텍스처 해제/BGM 세대 가드 · `NoteHooks` `FlushDeferredSaveIfNeeded`/`HandleGameDataSaved`/`UploadLatestSave` 차단 추가(총 63개 Harmony 패치: `61 OK + 2 SKIP`, 문제 0건) · 단위 테스트 89개(전체 통과). §21 참고.
 > **v1.1.14 (2026-12-01, 13차 심층 감사):** `ModConfigParser`·`ValueConversionHelper` 순수 .NET 분리 및 잘못된 config 값 경고 · `Il2CppReflectionHelper` 해결 멤버/메서드 O(1) 캐시 · `MemberFallbacks.DiffCtrl` 내성 통일 · `SafePatcher` Core 헬퍼 사전 JIT 확대 · `CustomTrackWrapper.Clone()` & `SongInjectorHooks` 단일 패스(`ScanOriginalTracks`)·사본 재사용/생성 IL2CPP 호출 절감 · `BuildBmsLaneEvents` `LogLevel=0` 카운트 읽기 제거 · `tests/` 링크 확대(`ModConfigParser`·`ValueConversionHelper`·`HookArgs`) & 단위 테스트 95개(전체 통과). §22 참고.
 > **v1.1.15 (2026-12-01, 14차 심층 감사):** `check_hook_targets.py` 오버로드 패치/가드 불일치(`GUARD_MISMATCH`) 검사·`release.ps1` 빌드 전 훅 대조 자동 게이트·`SignatureDumper` 종료코드/JSON 이스케이프 보강 · `AssetManagerHooks` `LogLevel=0` `TrackTitle` 읽기 제거 및 로그/주석 현행화 · `docs/`(`CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `docs/README.md`, `update-playbook.md`, `audit-history.md`) 전수 정비 · 단위 테스트 95개(전체 통과), 총 63훅(`61 OK + 2 SKIP`, 문제 0건). §23 참고.
+> **v1.1.16 (2026-12-02, 15차 심층 감사):** `Il2CppReflectionHelper` 반환 타입별 캐시/네거티브 캐싱·`HasPatchTarget` 시그니처 오버로드 · `ValueConversionHelper.TryConvertValue` 예외 안전화 · `ChartDiagnostics.DumpLane`·`SongListHooks.ApplyCustomDiffDisplay` 내성 리플렉션 통일 · `NoteHooks` `GameDataCloudSync.KeepLocalSave` 차단 및 `Prepare()` 가드 보강(총 64훅: `62 OK + 2 SKIP`, 문제 0건) · 단위 테스트 96개(전체 통과). §24 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -49,6 +50,7 @@
 | v1.1.13 | 12차 심층 감사·정밀화 | `BmsParser` null 가드·헤더 토큰 경계·3자리 `#LNOBJ`·5x LN 격리·`SecondsToSample`·문자열/용량 최적화, `TextDecoder` UTF-32 BOM·CR-only, `SongInfoParser`/`CustomSongEntry` 차트 분류·중복 파싱·수명 가드, 세이브/클라우드 3훅 추가(63훅 `61 OK + 2 SKIP`), 테스트 89개. §21 참고 |
 | v1.1.14 | 13차 심층 감사·내성/병목 | `ModConfigParser`/`ValueConversionHelper` 분리, `Il2CppReflectionHelper` O(1) 폴백 캐시, `MemberFallbacks.DiffCtrl`, `SafePatcher` Core 헬퍼 점검, `SongInjectorHooks` 단일 패스·`Clone()` 최적화, `LogLevel=0` 카운트 읽기 제거, 테스트 95개. §22 참고 |
 | v1.1.15 | 14차 심층 감사·툴링/문서 | `check_hook_targets.py` 오버로드/`GUARD_MISMATCH` 검사·`release.ps1` 자동 대조 게이트·`SignatureDumper` 종료코드/JSON 보강, `AssetManagerHooks` `LogLevel=0` 최적화, `docs/` 전수 현행화, 테스트 95개, 63훅(`61 OK + 2 SKIP`). §23 참고 |
+| v1.1.16 | 15차 심층 감사·내성/리플렉션 | `Il2CppReflectionHelper` 타입별 캐시/네거티브 캐시·`HasPatchTarget` 오버로드, `ValueConversionHelper` 예외 가드, `ChartDiagnostics`/`DiffCtrl` 내성 통일, `KeepLocalSave` 차단 추가(64훅 `62 OK + 2 SKIP`), 테스트 96개. §24 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -445,3 +447,28 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, 단위 테스트 95/95, 훅 대상 대조 문제 0건(총 63개 훅: `61 OK + 2 SKIP`).
+
+---
+
+## 24. 15차 심층 감사 기록 (2026-12-02, v1.1.16)
+
+범위: 업데이트 내성 강화, 리플렉션 캐시·변환 안전성, 열거형 노출 제거 및 세이브/클라우드 차단 훅 완성.
+
+**적용한 변경**
+- `Il2CppReflectionHelper`:
+  - `ResolvedReadMemberCache` 키를 `(Type, string, Type)`로 확장해 동일 멤버의 다중 타입 조회 캐시 충돌 방지.
+  - `MissingMemberSentinel` / `MissingMethodSentinel` 네거티브 캐싱 도입으로 실패한 멤버/메서드의 반복 폴백 탐색 제거.
+  - `HasPatchTarget(Type targetType, string methodName, params Type[] parameterTypes)` 오버로드 신설.
+- `ValueConversionHelper`:
+  - `TryConvertValue<T>`의 `Enum.Parse`/`Enum.ToObject`/`Convert.ChangeType` 호출을 `try/catch`로 감싸 실패 시 예외 대신 `false` 반환(`TryAdaptValueForTargetType`과 일관화).
+- `ChartDiagnostics` & `SongListHooks`:
+  - `ChartDiagnostics.DumpLane`의 `lane.laneType` 직접 접근을 `Il2CppReflectionHelper.GetValueResilient<object>` + `MemberFallbacks.Lane.LaneType`로 교체.
+  - `SongListHooks.ApplyCustomDiffDisplay`의 `diffCtrl.starsCtrl`/`Diff_Text`/`gameData` 접근을 `MemberFallbacks.DiffCtrl` 내성 리플렉션으로 통일.
+- `NoteHooks`:
+  - `GameDataCloudSync.KeepLocalSave` Harmony Prefix 훅 신설(차단 시 실패 콜백 즉시 호출) 및 `GameData_SaveGameData_Patch`/`NoteObject_Initialize_Patch` `Prepare()`에 `HasPatchTarget` 가드 추가.
+- `DEFLATE.CustomChart.Tests` & 문서:
+  - `ConfigAndWrapperTests`에 `TryConvertValue` 잘못된 입력 안전성 테스트 추가 → 총 **96개** 전체 통과.
+  - `docs/handover/hook-targets.md`, `docs/handover/rationale-and-design.md`, `README.md`, `CHANGELOG.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 96/96, 훅 대상 대조 문제 0건(총 64개 훅: `62 OK + 2 SKIP`).

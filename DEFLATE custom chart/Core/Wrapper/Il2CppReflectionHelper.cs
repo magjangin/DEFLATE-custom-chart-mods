@@ -20,13 +20,18 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         private static readonly ConcurrentDictionary<(Type, string), MethodInfo> MethodCache = new ConcurrentDictionary<(Type, string), MethodInfo>();
         private static readonly ConcurrentDictionary<string, byte> LoggedWarnings = new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
-        // 백업 리플렉션에서 실제로 찾은 멤버/메서드를 (대상 타입, 기본 이름)별로 O(1) 캐싱해 매 호출마다 후보 배열을 재탐색하지 않는다.
+        // 백업 리플렉션에서 실제로 찾은 멤버/메서드를 (대상 타입, 기본 이름[, 반환 타입])별로 O(1) 캐싱해 매 호출마다 후보 배열을 재탐색하지 않는다.
         private sealed class ResolvedMember
         {
             public PropertyInfo Property;
             public FieldInfo Field;
         }
-        private static readonly ConcurrentDictionary<(Type, string), ResolvedMember> ResolvedReadMemberCache = new ConcurrentDictionary<(Type, string), ResolvedMember>();
+        private static readonly ResolvedMember MissingMemberSentinel = new ResolvedMember();
+        private static void MissingMethodMarker() { }
+        private static readonly MethodInfo MissingMethodSentinel =
+            typeof(Il2CppReflectionHelper).GetMethod(nameof(MissingMethodMarker), BindingFlags.NonPublic | BindingFlags.Static);
+
+        private static readonly ConcurrentDictionary<(Type, string, Type), ResolvedMember> ResolvedReadMemberCache = new ConcurrentDictionary<(Type, string, Type), ResolvedMember>();
         private static readonly ConcurrentDictionary<(Type, string), ResolvedMember> ResolvedWriteMemberCache = new ConcurrentDictionary<(Type, string), ResolvedMember>();
         private static readonly ConcurrentDictionary<(Type, string), MethodInfo> ResolvedMethodCache = new ConcurrentDictionary<(Type, string), MethodInfo>();
 
@@ -75,10 +80,20 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         /// </summary>
         public static bool HasPatchTarget(Type targetType, string methodName)
         {
+            return HasPatchTarget(targetType, methodName, null);
+        }
+
+        /// <summary>
+        /// 지정한 파라미터 타입 시그니처를 포함한 대상 메서드 존재 여부를 사전 확인합니다.
+        /// <paramref name="parameterTypes"/>가 비어 있거나 null이면 이름만 일치하는 메서드를 찾습니다.
+        /// </summary>
+        public static bool HasPatchTarget(Type targetType, string methodName, params Type[] parameterTypes)
+        {
             if (targetType == null || string.IsNullOrEmpty(methodName)) return false;
 
             const BindingFlags anyMethodFlags =
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            bool checkParams = parameterTypes != null && parameterTypes.Length > 0;
 
             try
             {
@@ -87,7 +102,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                     var methods = t.GetMethods(anyMethodFlags);
                     for (int i = 0; i < methods.Length; i++)
                     {
-                        if (string.Equals(methods[i].Name, methodName, StringComparison.Ordinal))
+                        var candidate = methods[i];
+                        if (!string.Equals(candidate.Name, methodName, StringComparison.Ordinal))
+                        {
+                            continue;
+                        }
+
+                        if (!checkParams || MatchesParameterTypes(candidate.GetParameters(), parameterTypes))
                         {
                             return true;
                         }
@@ -104,6 +125,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             WarnOnce($"harmony_miss:{targetType.FullName}:{methodName}",
                 $"[HarmonyGuard] 패치 대상 메서드를 찾지 못해 훅을 건너뜁니다: '{targetType.Name}.{methodName}' (게임 업데이트로 시그니처가 변경되었을 수 있습니다)");
             return false;
+        }
+
+        private static bool MatchesParameterTypes(ParameterInfo[] parameters, Type[] expectedTypes)
+        {
+            if (parameters == null || parameters.Length != expectedTypes.Length) return false;
+            for (int i = 0; i < expectedTypes.Length; i++)
+            {
+                if (parameters[i].ParameterType != expectedTypes[i]) return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -153,16 +184,23 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
 
             Type targetType = target.GetType();
+            var readCacheKey = (targetType, directPropertyName, typeof(T));
             if (!string.IsNullOrEmpty(directPropertyName) &&
-                ResolvedReadMemberCache.TryGetValue((targetType, directPropertyName), out var cachedMember) &&
-                TryReadResolvedMember(target, cachedMember, out T cachedVal))
+                ResolvedReadMemberCache.TryGetValue(readCacheKey, out var cachedMember))
             {
-                return cachedVal != null ? cachedVal : defaultValue;
+                if (ReferenceEquals(cachedMember, MissingMemberSentinel))
+                {
+                    return defaultValue;
+                }
+                if (TryReadResolvedMember(target, cachedMember, out T cachedVal))
+                {
+                    return cachedVal != null ? cachedVal : defaultValue;
+                }
             }
 
             if (!string.IsNullOrEmpty(directPropertyName) && TryReadMember(target, targetType, directPropertyName, out T directVal, out var directResolved))
             {
-                ResolvedReadMemberCache.TryAdd((targetType, directPropertyName), directResolved);
+                ResolvedReadMemberCache.TryAdd(readCacheKey, directResolved);
                 return directVal != null ? directVal : defaultValue;
             }
 
@@ -175,11 +213,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
                         {
-                            ResolvedReadMemberCache.TryAdd((targetType, directPropertyName), fallbackResolved);
+                            ResolvedReadMemberCache.TryAdd(readCacheKey, fallbackResolved);
                         }
                         return fallbackVal != null ? fallbackVal : defaultValue;
                     }
                 }
+            }
+
+            if (!string.IsNullOrEmpty(directPropertyName))
+            {
+                ResolvedReadMemberCache.TryAdd(readCacheKey, MissingMemberSentinel);
             }
 
             return defaultValue;
@@ -210,10 +253,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             Type targetType = target.GetType();
             if (!string.IsNullOrEmpty(directPropertyName) &&
-                ResolvedWriteMemberCache.TryGetValue((targetType, directPropertyName), out var cachedMember) &&
-                TryWriteResolvedMember(target, cachedMember, value))
+                ResolvedWriteMemberCache.TryGetValue((targetType, directPropertyName), out var cachedMember))
             {
-                return true;
+                if (ReferenceEquals(cachedMember, MissingMemberSentinel))
+                {
+                    return false;
+                }
+                if (TryWriteResolvedMember(target, cachedMember, value))
+                {
+                    return true;
+                }
             }
 
             if (!string.IsNullOrEmpty(directPropertyName) && TryWriteMember(target, targetType, directPropertyName, value, out var directResolved))
@@ -236,6 +285,11 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
+            }
+
+            if (!string.IsNullOrEmpty(directPropertyName))
+            {
+                ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), MissingMemberSentinel);
             }
 
             WarnOnce($"setfail:{targetType.FullName}:{directPropertyName}",
@@ -267,10 +321,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             Type targetType = target.GetType();
             if (!string.IsNullOrEmpty(methodName) &&
-                ResolvedMethodCache.TryGetValue((targetType, methodName), out var cachedMethod) &&
-                TryInvokeMethod(target, targetType, cachedMethod))
+                ResolvedMethodCache.TryGetValue((targetType, methodName), out var cachedMethod))
             {
-                return true;
+                if (ReferenceEquals(cachedMethod, MissingMethodSentinel))
+                {
+                    return false;
+                }
+                if (TryInvokeMethod(target, targetType, cachedMethod))
+                {
+                    return true;
+                }
             }
 
             if (!string.IsNullOrEmpty(methodName) && TryInvokeParameterlessMethod(target, targetType, methodName, out var directResolved))
@@ -293,6 +353,11 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
+            }
+
+            if (!string.IsNullOrEmpty(methodName) && MissingMethodSentinel != null)
+            {
+                ResolvedMethodCache.TryAdd((targetType, methodName), MissingMethodSentinel);
             }
 
             WarnOnce($"invokefail:{targetType.FullName}:{methodName}",
