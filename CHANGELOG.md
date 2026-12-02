@@ -2,6 +2,25 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.19] - 2026-12-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 툴링·CI·릴리즈 게이트 고도화 & `SignatureDumper` 견고화
+- **`tools/check_hook_targets.py` 정밀화:**
+  - `[HarmonyPatch(typeof(T), ..., new Type[] { ... })]` 오버로드 지정 시 실제로 지정된 파라미터 타입 목록과 일치하는 덤프 선언만 필터링하도록 수정(중첩 타입 `typeof(A.B)`, `Int32`/`String`/`Single` 별칭 정규화 지원).
+  - `[HarmonyPrefix]`/`[HarmonyPostfix]`/`[HarmonyFinalizer]` 속성 기반 훅 메서드 및 멀티라인/3인자 `HasPatchTarget` 가드 인식 보강, 상단 docstring 경로 현행화.
+- **`SignatureDumper` 정리 및 안전화 (`SignatureDumper/SignatureDumper.cs`):**
+  - `WriteIndividualFiles`와 `WriteCSharpSignatures`에 중복되어 있던 타입 선언/멤버 출력 로직을 `WriteTypeDeclaration` 공통 헬퍼로 통합.
+  - 분석된 타입이 0개이면 기존 `Decompiled/` 폴더를 삭제하지 않도록 보호.
+- **CI · 릴리즈 게이트 확장 & 로컬 정리:**
+  - `.github/workflows/offline-tests.yml`에 `SignatureDumper` (`net8.0 -warnaserror`) 빌드 및 `python3 -m py_compile tools/check_hook_targets.py` 단계 추가.
+  - `tools/release.ps1`에 `SignatureDumper` 멀티타깃(`net472` + `net8.0`) `-warnaserror` 빌드 게이트 추가, 로컬 `dist/` 과거 `.zip` 잔재 정리.
+
+### 테스트 & 품질
+- `ConfigAndWrapperTests`에 `ModConfigParser` 경계 테스트 추가(중복 키 마지막 값 우선, 주석 내 `=`, 음수 `LogLevel` 0 클램프, `NoteSpeedChaosMin` 하한 클램프, `SuggestKey` 먼 오타 null) → 총 **101개** 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **64개** 훅: `62 OK / 2 SKIP`).
+
 ## [1.1.18] - 2026-12-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
