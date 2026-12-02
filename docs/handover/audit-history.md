@@ -28,6 +28,7 @@
 > **v1.1.17 (2026-12-02, 16차 심층 감사):** `BmsParser` `#WAV` 테이블 단위 키음 분류 사전 캐싱·무키음 3자리 `#BPMxxx`/`#STOPxxx` 폭 감지·`CalculateTimeAtTick` 1e-6 경계 보정·5x LN 동일 틱 및 `#LNOBJ`/키음 홀드 기존 롱노트 보호·`SecondsToSample` 공용화(`internal`) · `BmsLaneMapper` 헬퍼 분리 · 단위 테스트 100개(전체 통과). §25 참고.
 > **v1.1.18 (2026-12-02, 17차 심층 감사):** `InGameRhythmHooks` `EnsureInGameCustomBgm` 엔트리 캡처/컨텍스트 가드·`audioCom`/`clip` 캐싱·`LogLevel=0` 조회 제거·`ResolveSamplePosition` 공용화·라인바 활성 곡 보정 · `CustomSongEntry.SafeFileLength`/`BgmClip` 가드 · `HwaAssetManager` `name` 재사용 · `SmokeTest` 드롭 주입 진단 추가 · 단위 테스트 100개(전체 통과). §26 참고.
 > **v1.1.19 (2026-12-02, 18차 심층 감사):** `check_hook_targets.py` 오버로드 타입 필터링·속성 기반 훅 인식 · `SignatureDumper` `WriteTypeDeclaration` 중복 제거/빈 출력 보호 · CI(`SignatureDumper`+`py_compile`)·`release.ps1` 덤퍼 빌드 게이트 확장 및 `dist/*.zip` 청소 · 단위 테스트 101개(전체 통과). §27 참고.
+> **v1.1.20 (2026-12-02, 19차 심층 감사):** `TextDecoder` 엄격 인코딩 캐시·스레드 안전 `Decode(..., out string)` 오버로드 · `SongInfoParser` 차트 경로 따옴표 정제·`CustomSongEntry` 누락 차트 경고 · `CustomSongLibrary.Scan` 충돌 목록 초기화/null-safe · 전역 주석/문서 교차 참조(`docs/README.md`·`README.md`·`handover/`) 전수 일관화 · 단위 테스트 104개(전체 통과), 64훅(`62 OK + 2 SKIP`). §28 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -57,6 +58,7 @@
 | v1.1.17 | 16차 심층 감사·BMS/병목 | `#WAV` 키음 분류 사전 캐싱, 무키음 3자리 `#BPMxxx`/`#STOPxxx` 폭 감지, `CalculateTimeAtTick` 1e-6 경계 보정, 5x LN 동일 틱·`#LNOBJ`/키음 홀드 기존 롱노트 보호, 테스트 100개. §25 참고 |
 | v1.1.18 | 17차 심층 감사·인게임/수명 | `InGameRhythmHooks` BGM 엔트리 캡처/가드·`LogLevel=0` 정리·`SecondsToSample` 공용화·라인바 활성 곡 보정, `SafeFileLength`, `SmokeTest` 드롭 진단, 테스트 100개. §26 참고 |
 | v1.1.19 | 18차 심층 감사·툴링/CI/덤퍼 | `check_hook_targets.py` 오버로드 필터링, `SignatureDumper` 중복 제거·빈 출력 가드, CI/릴리즈 덤퍼 빌드 게이트 확장, `dist/*.zip` 청소, 테스트 101개. §27 참고 |
+| v1.1.20 | 19차 심층 감사·전수 정리/문서 | `TextDecoder` 캐시/`out string` 오버로드, 차트 경로 따옴표/누락 경고, `CustomSongLibrary` 재스캔 초기화, 전역 주석·문서 교차 참조 일관화, 테스트 104개. §28 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -545,3 +547,23 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 64개 훅: `62 OK + 2 SKIP`), 단위 테스트 101/101.
+
+---
+
+## 28. 19차 심층 감사 기록 (2026-12-02, v1.1.20)
+
+범위: 디코더 스레드 안전성·캐싱, `info.txt` 차트 경로 진단, 곡 라이브러리 재스캔 초기화, 코드·문서 교차 참조 전수 일관화.
+
+**적용한 변경**
+- `TextDecoder`:
+  - `StrictEncodingCache`(`ConcurrentDictionary<int, Encoding>`) 추가로 코드페이지별 엄격 `Encoding` 인스턴스 재사용.
+  - `Decode(byte[], Preference, out string encodingName)` 스레드 안전 오버로드 신설(기존 시그니처 하위 호환 유지).
+- `SongInfoParser` & `CustomSongEntry` & `CustomSongLibrary`:
+  - `SongInfoParser.Apply`에서 `chart_*` 경로 양끝 따옴표 정제(`TrimQuotes`) 적용, `CustomSongEntry.ParseInfoTxt`에서 미존재 차트 파일 경고 출력.
+  - `CustomSongLibrary.Scan()` 재스캔 시 `_originalTitleCollisions.Clear()` 추가 및 `FindByTitleAndAlbum` null-safe 보강.
+- 전역 주석·문서·테스트:
+  - 소스·테스트·릴리즈 스크립트의 옛 `AGENTS.md §...` 참조 10건과 `docs/README.md`, `README.md`, `docs/CUSTOM_CHART_FOUNDATION.md`, `docs/handover/rationale-and-design.md`, `AGENTS.md` 전수 현행화.
+  - `LaneAndEncodingTests`·`SongInfoAndEdgeCaseTests`에 단위 테스트 3개 추가(`TextDecoder` 오버로드, 따옴표 정제, `MemberFallbacks` 리플렉션 무결성 검증) → 총 **104개** 전체 통과.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 64개 훅: `62 OK + 2 SKIP`), 단위 테스트 104/104.

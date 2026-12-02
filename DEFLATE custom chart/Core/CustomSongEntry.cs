@@ -91,7 +91,7 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>
         /// 스트리밍(<c>streamAudio=true</c>) 클립의 데이터를 들고 있는 요청. 클립이 살아 있는 동안 Dispose하지 않습니다.
         /// 예전에는 클립을 받자마자 요청을 Dispose해, 스트리밍 클립이 참조하는 다운로드 버퍼가 곡 도중 해제될 위험이 있었습니다
-        /// (AGENTS.md §9 알려진 한계). 해제는 <see cref="ResetLoadedAssets"/>에서 클립과 함께 합니다.
+        /// (docs/handover/audit-history.md §9). 해제는 <see cref="ResetLoadedAssets"/>에서 클립과 함께 합니다.
         /// </summary>
         private UnityWebRequest _bgmRequest;
         public bool IsBgmLoading => _isBgmLoading;
@@ -331,16 +331,19 @@ namespace DEFLATE_custom_chart.Core
                     {
                         string p = ResolveSongFilePath(info.EasyChart);
                         if (p != null) EasyBmsFilePath = p;
+                        else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 Easy 차트 파일을 찾지 못했습니다: '{info.EasyChart}'");
                     }
                     if (!string.IsNullOrEmpty(info.NormalChart))
                     {
                         string p = ResolveSongFilePath(info.NormalChart);
                         if (p != null) NormalBmsFilePath = p;
+                        else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 Normal 차트 파일을 찾지 못했습니다: '{info.NormalChart}'");
                     }
                     if (!string.IsNullOrEmpty(info.HardChart))
                     {
                         string p = ResolveSongFilePath(info.HardChart);
                         if (p != null) HardBmsFilePath = p;
+                        else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 Hard 차트 파일을 찾지 못했습니다: '{info.HardChart}'");
                     }
                 }
                 catch (Exception ex)

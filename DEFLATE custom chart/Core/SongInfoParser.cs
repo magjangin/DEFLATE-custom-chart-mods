@@ -64,6 +64,17 @@ namespace DEFLATE_custom_chart.Core
             return info;
         }
 
+        private static string TrimQuotes(string val)
+        {
+            if (string.IsNullOrEmpty(val) || val.Length < 2) return val;
+            if ((val[0] == '"' && val[val.Length - 1] == '"') ||
+                (val[0] == '\'' && val[val.Length - 1] == '\''))
+            {
+                return val.Substring(1, val.Length - 2).Trim();
+            }
+            return val;
+        }
+
         private static bool Has(string key, string word) => key.IndexOf(word, StringComparison.Ordinal) >= 0;
 
         private static void Apply(SongInfo info, string key, string val)
@@ -88,9 +99,9 @@ namespace DEFLATE_custom_chart.Core
             bool isNormalChart = isChartKeyword && HasDifficultyKeyword(key, NormalDifficultyKeywords);
             bool isHardChart = isChartKeyword && HasDifficultyKeyword(key, HardDifficultyKeywords);
 
-            if (isEasyChart) info.EasyChart = val;
-            else if (isNormalChart) info.NormalChart = val;
-            else if (isHardChart) info.HardChart = val;
+            if (isEasyChart) info.EasyChart = TrimQuotes(val);
+            else if (isNormalChart) info.NormalChart = TrimQuotes(val);
+            else if (isHardChart) info.HardChart = TrimQuotes(val);
             else if (Has(key, "제목") || Has(key, "title")) info.Title = val;
             else if (isBgaKey) info.BgaAuthor = val;
             else if (Has(key, "아티스트") || Has(key, "artist") || Has(key, "작곡") || Has(key, "composer")) info.Artist = val;
