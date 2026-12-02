@@ -45,7 +45,7 @@ namespace DEFLATE_custom_chart.Hooks
             private static bool _loggedOnce;
 
             // BlockSave=1 설정뿐만 아니라 커스텀 곡 플레이 시에도 세이브를 원천 차단해야 하므로 항시 활성화
-            public static bool Prepare() => true;
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.SaveGameData));
 
             public static bool Prefix()
             {
@@ -279,13 +279,37 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.KeepLocalSave))]
+        public static class GameDataCloudSync_KeepLocalSave_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.KeepLocalSave));
+
+            public static bool Prefix(object[] __args)
+            {
+                try
+                {
+                    if (ShouldBlockSave())
+                    {
+                        ModLog.Verbose("[BlockSave] KeepLocalSave 차단 (커스텀/블록세이브)");
+                        HookArgs.First<Il2CppSystem.Action<bool, string>>(__args)?.Invoke(false, "Blocked by BlockSave");
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameDataCloudSync.KeepLocalSave] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
         // =========================================================================
         // [챌린지] 노트 카오스 배속 (NoteSpeedChaos) 훅
         // =========================================================================
         [HarmonyPatch(typeof(NoteObject), nameof(NoteObject.Initialize))]
         public static class NoteObject_Initialize_Patch
         {
-            public static bool Prepare() => ModConfig.Instance.NoteSpeedChaos;
+            public static bool Prepare() => ModConfig.Instance.NoteSpeedChaos && Il2CppReflectionHelper.HasPatchTarget(typeof(NoteObject), nameof(NoteObject.Initialize));
             private static float DeterministicFloat01(int seed)
             {
                 unchecked

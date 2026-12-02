@@ -2,6 +2,26 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.16] - 2026-12-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 업데이트 내성 강화 & 리플렉션/열거형 안전성 완성
+- **리플렉션 폴백 캐시 정밀화 및 네거티브 캐싱 (`Il2CppReflectionHelper` / `ValueConversionHelper`):**
+  - `ResolvedReadMemberCache` 키에 반환 타입(`typeof(T)`)을 포함해 동일 멤버의 다른 타입 조회 충돌을 방지하고, `MissingMemberSentinel` / `MissingMethodSentinel` 네거티브 캐싱을 도입해 모든 후보가 실패한 멤버의 반복 탐색을 제거.
+  - `HasPatchTarget(Type, string, params Type[])` 파라미터 시그니처 검증 오버로드 추가.
+  - `ValueConversionHelper.TryConvertValue<T>`의 `Enum.Parse`/`Convert.ChangeType` 실패를 `try/catch`로 감싸 예외 대신 `false`를 반환하도록 안전화(`TryAdaptValueForTargetType`과 동작 통일).
+- **열거형 비의존·리플렉션 내성 통일 (`ChartDiagnostics` / `SongListHooks`):**
+  - `ChartDiagnostics.DumpLane`의 `lane.laneType` 직접 참조를 `Il2CppReflectionHelper.GetValueResilient<object>` + `MemberFallbacks.Lane.LaneType`로 교체해 게임 열거형 노출 금지 규칙 준수.
+  - `SongListHooks.ApplyCustomDiffDisplay`의 `diffCtrl.starsCtrl`, `diffCtrl.Diff_Text`, `diffCtrl.gameData` 접근을 `MemberFallbacks.DiffCtrl` 내성 리플렉션으로 통일.
+- **세이브·클라우드 격리 및 패치 가드 완성 (`NoteHooks`):**
+  - `GameDataCloudSync.KeepLocalSave` Harmony Prefix 훅 추가(차단 시 실패 콜백 즉시 호출로 UI 대기 방지).
+  - `GameData_SaveGameData_Patch.Prepare()` 및 `NoteObject_Initialize_Patch.Prepare()`에 `HasPatchTarget` 존재 가드 적용.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 1개 추가(잘못된 문자열/Enum/객체 변환 안전성) → 총 **96개** 전체 통과.
+- Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **64개** 훅: `62 OK / 2 SKIP`).
+
 ## [1.1.15] - 2026-12-01
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
