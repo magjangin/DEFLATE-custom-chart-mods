@@ -25,6 +25,7 @@
 > **v1.1.14 (2026-12-01, 13차 심층 감사):** `ModConfigParser`·`ValueConversionHelper` 순수 .NET 분리 및 잘못된 config 값 경고 · `Il2CppReflectionHelper` 해결 멤버/메서드 O(1) 캐시 · `MemberFallbacks.DiffCtrl` 내성 통일 · `SafePatcher` Core 헬퍼 사전 JIT 확대 · `CustomTrackWrapper.Clone()` & `SongInjectorHooks` 단일 패스(`ScanOriginalTracks`)·사본 재사용/생성 IL2CPP 호출 절감 · `BuildBmsLaneEvents` `LogLevel=0` 카운트 읽기 제거 · `tests/` 링크 확대(`ModConfigParser`·`ValueConversionHelper`·`HookArgs`) & 단위 테스트 95개(전체 통과). §22 참고.
 > **v1.1.15 (2026-12-01, 14차 심층 감사):** `check_hook_targets.py` 오버로드 패치/가드 불일치(`GUARD_MISMATCH`) 검사·`release.ps1` 빌드 전 훅 대조 자동 게이트·`SignatureDumper` 종료코드/JSON 이스케이프 보강 · `AssetManagerHooks` `LogLevel=0` `TrackTitle` 읽기 제거 및 로그/주석 현행화 · `docs/`(`CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `docs/README.md`, `update-playbook.md`, `audit-history.md`) 전수 정비 · 단위 테스트 95개(전체 통과), 총 63훅(`61 OK + 2 SKIP`, 문제 0건). §23 참고.
 > **v1.1.16 (2026-12-02, 15차 심층 감사):** `Il2CppReflectionHelper` 반환 타입별 캐시/네거티브 캐싱·`HasPatchTarget` 시그니처 오버로드 · `ValueConversionHelper.TryConvertValue` 예외 안전화 · `ChartDiagnostics.DumpLane`·`SongListHooks.ApplyCustomDiffDisplay` 내성 리플렉션 통일 · `NoteHooks` `GameDataCloudSync.KeepLocalSave` 차단 및 `Prepare()` 가드 보강(총 64훅: `62 OK + 2 SKIP`, 문제 0건) · 단위 테스트 96개(전체 통과). §24 참고.
+> **v1.1.17 (2026-12-02, 16차 심층 감사):** `BmsParser` `#WAV` 테이블 단위 키음 분류 사전 캐싱·무키음 3자리 `#BPMxxx`/`#STOPxxx` 폭 감지·`CalculateTimeAtTick` 1e-6 경계 보정·5x LN 동일 틱 및 `#LNOBJ`/키음 홀드 기존 롱노트 보호·`SecondsToSample` 공용화(`internal`) · `BmsLaneMapper` 헬퍼 분리 · 단위 테스트 100개(전체 통과). §25 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -51,6 +52,7 @@
 | v1.1.14 | 13차 심층 감사·내성/병목 | `ModConfigParser`/`ValueConversionHelper` 분리, `Il2CppReflectionHelper` O(1) 폴백 캐시, `MemberFallbacks.DiffCtrl`, `SafePatcher` Core 헬퍼 점검, `SongInjectorHooks` 단일 패스·`Clone()` 최적화, `LogLevel=0` 카운트 읽기 제거, 테스트 95개. §22 참고 |
 | v1.1.15 | 14차 심층 감사·툴링/문서 | `check_hook_targets.py` 오버로드/`GUARD_MISMATCH` 검사·`release.ps1` 자동 대조 게이트·`SignatureDumper` 종료코드/JSON 보강, `AssetManagerHooks` `LogLevel=0` 최적화, `docs/` 전수 현행화, 테스트 95개, 63훅(`61 OK + 2 SKIP`). §23 참고 |
 | v1.1.16 | 15차 심층 감사·내성/리플렉션 | `Il2CppReflectionHelper` 타입별 캐시/네거티브 캐시·`HasPatchTarget` 오버로드, `ValueConversionHelper` 예외 가드, `ChartDiagnostics`/`DiffCtrl` 내성 통일, `KeepLocalSave` 차단 추가(64훅 `62 OK + 2 SKIP`), 테스트 96개. §24 참고 |
+| v1.1.17 | 16차 심층 감사·BMS/병목 | `#WAV` 키음 분류 사전 캐싱, 무키음 3자리 `#BPMxxx`/`#STOPxxx` 폭 감지, `CalculateTimeAtTick` 1e-6 경계 보정, 5x LN 동일 틱·`#LNOBJ`/키음 홀드 기존 롱노트 보호, 테스트 100개. §25 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -472,3 +474,23 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 96/96, 훅 대상 대조 문제 0건(총 64개 훅: `62 OK + 2 SKIP`).
+
+---
+
+## 25. 16차 심층 감사 기록 (2026-12-02, v1.1.17)
+
+범위: BMS 파서 정합성·경계 케이스 보강, 레인 매퍼/키음 분류 캐싱 병목 해소, 매핑 규격 현행화.
+
+**적용한 변경**
+- `BmsLaneMapper` & `BmsParser`:
+  - `BmsLaneMapper.ResolveGameLane(string, bool)`과 `FindKickSnareLaneHint(string)`를 추가해 파서가 `#WAV` 테이블 단위로 1회 사전 계산(`wavTraits`) 후 노트 루프에서 O(1) 조회하도록 병목 제거.
+  - `BmsParser.DetectNoteValueWidth`: `#WAV` 외에 무키음 차트의 3자리 `#BPMxxx`·`#STOPxxx` 정의도 3자리 확장 폭으로 인식.
+  - `BmsParser.CalculateTimeAtTick`: 이진 탐색 후 `1e-6` 허용 오차 내 인접 동일 틱 이벤트 보정 추가.
+  - `PairLongNotesFromLnChannels` 동일 틱(`tail.Tick <= head.Tick`) 겹침 방어, `PairLongNotes`(`#LNOBJ`)·`PairHoldNotesByKeysound`의 기존 `IsLongNote` 보호 가드 추가.
+  - `SecondsToSample`를 `internal static`으로 승격해 공용화 및 직접 테스트 가능화.
+- `DEFLATE.CustomChart.Tests` & 문서:
+  - 단위 테스트 4개 추가 및 `BmsLaneMapper` 사전 판정 헬퍼 검증 보강 → 총 **100개** 전체 통과.
+  - `docs/bms_mapping_spec.md`, `CHANGELOG.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), 단위 테스트 100/100, 훅 대상 대조 문제 0건(총 64개 훅: `62 OK + 2 SKIP`).
