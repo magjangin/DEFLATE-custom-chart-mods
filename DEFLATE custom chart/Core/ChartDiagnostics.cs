@@ -5,6 +5,7 @@ using System.Text;
 using Il2Cppdizzylab.castor;
 using MelonLoader;
 using UnityEngine;
+using DEFLATE_custom_chart.Core.Wrapper;
 
 namespace DEFLATE_custom_chart.Core
 {
@@ -102,7 +103,8 @@ namespace DEFLATE_custom_chart.Core
         {
             if (lane == null) { MelonLogger.Msg($"[진단]   {name,-12} (null)"); return; }
             var sb = new StringBuilder();
-            sb.Append($"[진단]   {name,-12} type={lane.laneType} active={lane.gameObject.activeInHierarchy}");
+            object laneType = Il2CppReflectionHelper.GetValueResilient<object>(lane, null, "laneType", MemberFallbacks.Lane.LaneType, null);
+            sb.Append($"[진단]   {name,-12} type={laneType ?? "null"} active={lane.gameObject.activeInHierarchy}");
             var p = lane.transform.position;
             sb.Append($" pos=({p.x:F2},{p.y:F2})");
             sb.Append($" pad={PadName(lane.thisPad)}/{PadName(lane.thisPad1)}/{PadName(lane.thisPad2)}");

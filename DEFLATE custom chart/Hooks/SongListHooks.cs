@@ -230,19 +230,22 @@ namespace DEFLATE_custom_chart.Hooks
                 int targetStar = GetTargetStarCount(diffCtrl, out int diffIdx);
                 string levelStr = targetStar.ToString();
 
-                if (diffCtrl.starsCtrl != null)
+                var starsCtrl = Il2CppReflectionHelper.GetValueResilient<DiffStarsCtrl>(diffCtrl, () => diffCtrl.starsCtrl, "starsCtrl", MemberFallbacks.DiffCtrl.StarsCtrl, null);
+                if (starsCtrl != null)
                 {
-                    HwaAssetManager.SafeGenerateStarImages(diffCtrl.starsCtrl, targetStar);
+                    HwaAssetManager.SafeGenerateStarImages(starsCtrl, targetStar);
                 }
 
-                if (diffCtrl.Diff_Text != null && !string.Equals(diffCtrl.Diff_Text.text, levelStr, StringComparison.Ordinal))
+                var diffText = Il2CppReflectionHelper.GetValueResilient<UnityEngine.UI.Text>(diffCtrl, () => diffCtrl.Diff_Text, "Diff_Text", MemberFallbacks.DiffCtrl.DiffText, null);
+                if (diffText != null && !string.Equals(diffText.text, levelStr, StringComparison.Ordinal))
                 {
-                    diffCtrl.Diff_Text.text = levelStr;
+                    diffText.text = levelStr;
                 }
 
-                if (diffCtrl.gameData != null)
+                var gameData = Il2CppReflectionHelper.GetValueResilient<GameData>(diffCtrl, () => diffCtrl.gameData, "gameData", MemberFallbacks.DiffCtrl.GameData, null);
+                if (gameData != null)
                 {
-                    Il2CppReflectionHelper.SetValueResilient(diffCtrl.gameData, () => diffCtrl.gameData.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
+                    Il2CppReflectionHelper.SetValueResilient(gameData, () => gameData.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
                 }
 
                 if (logUpdate)

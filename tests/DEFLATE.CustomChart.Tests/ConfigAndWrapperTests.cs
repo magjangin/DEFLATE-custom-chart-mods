@@ -95,6 +95,15 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void TryConvertValue는_잘못된_문자열_Enum_변환불가_객체에서_예외_없이_false를_반환한다()
+        {
+            Assert.False(ValueConversionHelper.TryConvertValue("not_a_number", out int _));
+            Assert.False(ValueConversionHelper.TryConvertValue("UnknownDifficulty", out SampleMode _));
+            Assert.False(ValueConversionHelper.TryConvertValue(new object(), out int _));
+            Assert.False(ValueConversionHelper.TryConvertValue(new object(), out SampleMode _));
+        }
+
+        [Fact]
         public void TryAdaptValueForTargetType은_대상_타입에_맞게_안전하게_변환한다()
         {
             Assert.True(ValueConversionHelper.TryAdaptValueForTargetType(null, typeof(string), out object nullStr));
