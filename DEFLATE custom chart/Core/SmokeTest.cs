@@ -39,6 +39,7 @@ namespace DEFLATE_custom_chart.Core
         private static int _injectedLaneEvents;
         private static int _injectedLanes;
         private static int _injectedLineBars;
+        private static int _injectedDropEvents;
 
         public static bool Enabled => ModConfig.Instance.SmokeTest;
 
@@ -62,6 +63,7 @@ namespace DEFLATE_custom_chart.Core
             _injectedLaneEvents = 0;
             _injectedLanes = 0;
             _injectedLineBars = 0;
+            _injectedDropEvents = 0;
         }
 
         public static void RecordLaneInjection(int eventCount)
@@ -75,6 +77,12 @@ namespace DEFLATE_custom_chart.Core
         {
             if (!Enabled) return;
             _injectedLineBars += eventCount;
+        }
+
+        public static void RecordDropInjection(int eventCount)
+        {
+            if (!Enabled) return;
+            _injectedDropEvents = eventCount;
         }
 
         /// <summary>인게임 진입 시 호출. 일정 시간 뒤 BGM/BGA/노트 주입 상태를 점검해 PASS/FAIL을 기록합니다.</summary>
@@ -262,7 +270,7 @@ namespace DEFLATE_custom_chart.Core
                 bool pass = customActive && bgmIsCustom && bgmPlaying && bgmAdvancing && notesOk && bgaOk && contextOk;
 
                 string detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{audio?.clip?.name}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
-                    + $" | BMS 노트 주입 {_injectedLaneEvents}개/{_injectedLanes}레인 (차트 {chartNotes}개{(notesOk ? "" : " ≠ 중복/누락!")}) · 라인바 {_injectedLineBars}개 | 게임 AllNoteCount {allNoteCount} | 활성 노트 {activeNotes}"
+                    + $" | BMS 노트 주입 {_injectedLaneEvents}개/{_injectedLanes}레인 (차트 {chartNotes}개{(notesOk ? "" : " ≠ 중복/누락!")}) · 라인바 {_injectedLineBars}개 · 드롭 {_injectedDropEvents}개 | 게임 AllNoteCount {allNoteCount} | 활성 노트 {activeNotes}"
                     + $" | BGA={(bgaOk ? "OK" : $"불일치('{videoUrl}')")} 영상오디오={videoAudio}"
                     + $" | 컨텍스트={(contextOk ? "인게임" : "곡선택 잔류!")}";
 

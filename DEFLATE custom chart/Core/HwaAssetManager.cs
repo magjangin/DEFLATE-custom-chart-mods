@@ -229,7 +229,7 @@ namespace DEFLATE_custom_chart.Core
                     if (img.sprite != sprite)
                     {
                         img.sprite = sprite;
-                        ModLog.Verbose($"[HwaAssetManager] UI 자켓 PNG 적용: 오브젝트 '{img.name}'");
+                        ModLog.Verbose($"[HwaAssetManager] UI 자켓 PNG 적용: 오브젝트 '{name}'");
                     }
                 }
             }
