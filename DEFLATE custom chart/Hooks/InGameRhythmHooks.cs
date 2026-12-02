@@ -18,7 +18,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             if (targetSampleRate > 0 && chartSampleRate > 0 && targetSampleRate != chartSampleRate)
             {
-                return (int)Math.Round(timeSeconds * targetSampleRate);
+                return BmsParser.SecondsToSample(timeSeconds, targetSampleRate);
             }
             return precomputedSample;
         }
@@ -189,48 +189,58 @@ namespace DEFLATE_custom_chart.Hooks
 
         private static void EnsureInGameCustomBgm(RhythmGameController instance, string contextTag)
         {
-            if (instance == null || instance.audioCom == null) return;
+            if (instance == null) return;
+            var audioCom = instance.audioCom;
+            if (audioCom == null) return;
             if (!HwaAssetManager.IsTargetTrackActive || string.IsNullOrEmpty(HwaAssetManager.BgmFilePath)) return;
 
             var customClip = HwaAssetManager.CustomBgmClip;
+            var currentClip = audioCom.clip;
             if (customClip != null)
             {
-                if (instance.audioCom.clip == customClip && !instance.audioCom.mute)
+                if (currentClip == customClip && !audioCom.mute)
                 {
                     return;
                 }
 
                 // 숙주 곡 오디오가 재생 중이면 즉시 정지시킨 뒤 커스텀 클립으로 교체한다.
-                if (instance.audioCom.isPlaying && instance.audioCom.clip != customClip)
+                if (audioCom.isPlaying && currentClip != customClip)
                 {
-                    instance.audioCom.Stop();
+                    audioCom.Stop();
                 }
 
-                instance.audioCom.clip = customClip;
-                instance.audioCom.mute = false;
+                audioCom.clip = customClip;
+                audioCom.mute = false;
                 ModLog.Verbose($"  - [{contextTag}] Custom BGM 사전 클립 0ms 즉시 할당 완료: '{customClip.name}'");
                 return;
             }
 
             // 커스텀 BGM이 아직 로딩 중이면 숙주 곡 클립이 재생되지 않도록 정지·비움·음소거한다.
-            if (instance.audioCom.isPlaying)
+            if (audioCom.isPlaying)
             {
-                instance.audioCom.Stop();
+                audioCom.Stop();
             }
-            instance.audioCom.clip = null;
-            instance.audioCom.mute = true;
+            audioCom.clip = null;
+            audioCom.mute = true;
             if (_inGameBgmLoadPending) return;
             _inGameBgmLoadPending = true;
-            MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmCoroutine(
-                instance.audioCom,
-                true,
+
+            var requestedEntry = HwaAssetManager.Active;
+            MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmForEntryCoroutine(
+                requestedEntry,
+                audioCom,
+                forcePlay: true,
+                requireStillActive: false,
                 _ =>
                 {
                     _inGameBgmLoadPending = false;
                     if (instance != null && instance.audioCom != null)
                     {
                         instance.audioCom.mute = false;
-                        ApplyCustomClipToKoreography(instance.playingKoreo);
+                        if (HwaAssetManager.IsInGameplayContext && ReferenceEquals(HwaAssetManager.Active, requestedEntry))
+                        {
+                            ApplyCustomClipToKoreography(instance.playingKoreo);
+                        }
                     }
                 },
                 () =>
@@ -401,6 +411,7 @@ namespace DEFLATE_custom_chart.Hooks
                     instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
                 }
                 _summaryLaneCounts[BmsLaneMapper.Drop] = instance.dropEventSamples.Count;
+                SmokeTest.RecordDropInjection(instance.dropEventSamples.Count);
                 ModLog.Verbose($"  - [BMS 14번 채널] ({source}) 커스텀 드롭(Drop) 노트 샘플 {instance.dropEventSamples.Count}개 dropEventSamples 주입 완료!");
             }
         }
@@ -710,9 +721,12 @@ namespace DEFLATE_custom_chart.Hooks
         {
             try
             {
-                if (lane == null || !HwaAssetManager.IsTargetTrackActive) return null;
+                if (lane == null) return null;
 
                 var controller = instance ?? lane.gameController;
+                EnsureActiveTrackFromGameData(controller);
+                if (!HwaAssetManager.IsTargetTrackActive) return null;
+
                 var bmsChart = GetActiveChartForGame(controller);
                 if (bmsChart == null || bmsChart.Notes.Count == 0 || bmsChart.BarLines.Count == 0) return null;
 
@@ -1035,7 +1049,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     EnsureInGameCustomBgm(__instance, "TriggerAudioStartIfReady");
 
-                    if (__instance.audioCom != null && __instance.audioCom.clip != null)
+                    if (ModLog.IsVerbose && __instance.audioCom != null && __instance.audioCom.clip != null)
                     {
                         var clip = __instance.audioCom.clip;
                         ModLog.Verbose($"  - 현재 오디오 클립명: '{clip.name}' | 주파수: {clip.frequency}Hz | 길이: {clip.length:F2}초");

@@ -66,7 +66,7 @@
 ### ⑥ 무인 스모크 테스트 (`Core/SmokeTest.cs`, config `SmokeTest=1`)
 - **목적:** 게임 업데이트 직후 "곡 목록 주입 → 커스텀 곡 선택 → 인게임 노트/BGM/BGA 주입"을 사람 손 없이 1회 돌리고 `[SmokeTest] PASS/FAIL — …` 한 줄로 판정합니다. 오토플레이 강제, `BlockSave` 설정은 그대로 따릅니다.
 - **동작:** 곡 목록이 준비되면(`MainTrackList.Start` Last 훅) 첫 커스텀 블록을 찾아 **`Next()`/`Last()`로 사용자처럼 이동** → `hasKoreHandle` 대기 → `GotoSceneData()` → 인게임 12초 후 점검.
-- **판정 기준:** 커스텀 곡 활성, `audioCom.clip`이 커스텀 클립이고 재생 중(음소거 아님), BMS가 있으면 **레인 주입 노트 수 = BMS 노트 수**(중복·누락 없음), BGA가 있으면 VideoPlayer URL 일치, 컨텍스트가 인게임으로 전환됨. 상세 줄에 라인바 수·활성 노트 수·VideoPlayer 오디오 모드도 기록.
+- **판정 기준:** 커스텀 곡 활성, `audioCom.clip`이 커스텀 클립이고 재생 중(음소거 아님), BMS가 있으면 **레인 주입 노트 수 = BMS 노트 수**(중복·누락 없음), BGA가 있으면 VideoPlayer URL 일치, 컨텍스트가 인게임으로 전환됨. 상세 줄에 라인바 수·드롭 주입 수·활성 노트 수·VideoPlayer 오디오 모드도 기록.
 - **타이틀 로그인 메뉴 (2026-11-24 확인):** 1.2는 실행 시 타이틀에 `Login with dizzylab / Offline mode / Credits / Exit game` 메뉴를 띄우고 **선택을 기다릴 수 있습니다.** 이때 첫 곡 목록(#1, 타이틀 배경용)은 커서가 움직이지 않고 두 번째 목록(#2)도 오지 않습니다. 스모크 테스트는 이를 감지하면 `Offline mode를 골라 주세요(180초 대기)`를 남기고 기다리며, 사람이 고르면 #2에서 이어서 진행합니다. `Intro_ctrl.GoToOfflineMode()`를 자동 호출하지 않는 이유는 로그인/프로필 내부 동작을 모른 채 계정 상태를 바꿀 수 있어서입니다.
 - **집계는 곡 단위:** 레인·라인바 주입 수는 `RhythmGameController.Start` Prefix(`SmokeTest.OnGameplayStarting`)에서 초기화합니다(누적되면 다른 플레이가 끼었을 때 1104/18레인으로 거짓 FAIL).
 - **설계 포인트:** 게임은 시작 직후 `MainTrackList`를 **두 번** 만듭니다(인트로 → 곡 목록 재로드). 새 목록이 오면 세대(`_generation`)를 올려 이전 실행을 조용히 폐기하고 새 목록에서 다시 시작합니다. 플레이 확정 후에는 재실행하지 않습니다(결과 화면 후 복귀 시 반복 방지).
