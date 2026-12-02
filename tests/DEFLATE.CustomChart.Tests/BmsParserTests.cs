@@ -5,7 +5,7 @@ using Xunit;
 namespace DEFLATE_custom_chart.Tests
 {
     /// <summary>
-    /// BMS 파서 회귀 테스트. 시간 계산은 AGENTS.md §3-④ 공식(time = prevTime + Δtick × 240 / (bpm × 3840))을 따른다.
+    /// BMS 파서 회귀 테스트. 시간 계산은 docs/handover/rationale-and-design.md §3-④ 공식(time = prevTime + Δtick × 240 / (bpm × 3840))을 따른다.
     /// 120 BPM이면 한 마디(3840틱) = 2초, 60 BPM이면 4초.
     /// </summary>
     public class BmsParserTests

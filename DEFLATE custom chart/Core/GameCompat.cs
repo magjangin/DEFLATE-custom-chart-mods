@@ -12,7 +12,7 @@ namespace DEFLATE_custom_chart.Core
     ///
     /// 목적은 차단이 아니라 <b>진단</b>입니다. Steam 자동 업데이트로 게임이 바뀌면 훅/필드 이름 변경이
     /// 조용히 기능을 무력화할 수 있으므로(예: 1.2의 LaneType 중첩 이동), 로그 첫머리에서 바로 알아차리게 합니다.
-    /// 기준값을 갱신할 때는 AGENTS.md §1의 버전 표도 함께 갱신합니다.
+    /// 기준값을 갱신할 때는 docs/handover/environment-and-build.md §1의 버전 표도 함께 갱신합니다.
     /// </summary>
     public static class GameCompat
     {
@@ -109,7 +109,7 @@ namespace DEFLATE_custom_chart.Core
         }
 
         /// <summary>
-        /// Steam 업데이트 대기·자동 업데이트 설정을 경고합니다 (1.2 자동 업데이트로 모드가 깨진 사고 대비, AGENTS.md §1).
+        /// Steam 업데이트 대기·자동 업데이트 설정을 경고합니다 (1.2 자동 업데이트로 모드가 깨진 사고 대비, docs/handover/environment-and-build.md §1).
         /// <c>TargetBuildID</c>가 0/빈 값이면 "대기 없음"으로 봅니다(거짓 경고 방지). <c>StateFlags</c>의 UpdateRequired(2) 비트도 봅니다.
         /// </summary>
         private static void WarnSteamUpdateState(string acfText)

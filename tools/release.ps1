@@ -62,7 +62,7 @@ if (Test-Path $dumperProj) {
 }
 
 # ── 2. 빌드 ──
-# -warnaserror: AGENTS.md §5-7 원칙(경고 0 / 오류 0)을 릴리즈 관문으로 강제
+# -warnaserror: docs/handover/dead-ends.md §5-7 원칙(경고 0 / 오류 0)을 릴리즈 관문으로 강제
 $buildArgs = @("build", $proj, "-c", "Release", "-nologo", "-warnaserror")
 if ($GameDir) { $buildArgs += "-p:GameDir=$GameDir" }
 $buildOut = & dotnet @buildArgs 2>&1
