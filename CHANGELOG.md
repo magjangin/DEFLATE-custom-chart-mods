@@ -2,6 +2,25 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.18] - 2026-12-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 인게임·에셋 파이프라인 병목 해결 & 수명/컨텍스트 가드 강화
+- **인게임 BGM 세대·컨텍스트 가드 & IL2CPP 중복 마샬링 제거 (`InGameRhythmHooks`):**
+  - `EnsureInGameCustomBgm`에서 `audioCom`·`audioCom.clip`을 지역 변수에 캐싱해 반복 IL2CPP 프로퍼티 조회를 제거하고, 대기 시 `HwaAssetManager.Active`를 캡처(`requestedEntry`)해 완료 시 현재 컨텍스트/곡이 일치할 때만 `koreo.SourceClip`을 갱신하도록 안전화.
+  - `TriggerAudioStartIfReady`의 `audioCom`/`clip` 로깅 조회를 `ModLog.IsVerbose` 안으로 이동해 `LogLevel=0` 불필요 마샬링 제거.
+  - `ResolveSamplePosition`을 `BmsParser.SecondsToSample` 공용 헬퍼로 통합해 비유한/`int.MaxValue` 방어 정책을 일치.
+  - `BuildBmsLineBarEvents`에도 `EnsureActiveTrackFromGameData(controller)`를 추가해 레인/드롭 주입과 활성 곡 판정 일관성 확보.
+- **에셋 스캔·UI 커버·스모크 진단 보강 (`CustomSongEntry` / `HwaAssetManager` / `SmokeTest`):**
+  - `CustomSongEntry.ScanFiles`의 `FileInfo.Length` 조회를 `SafeFileLength`로 감싸 접근 불가/손상 파일이 있어도 곡 전체 스캔이 중단되지 않도록 방어, `ApplyLoadedBgm`에 `BgmClip == null` 가드 및 지역 변수 캐싱 적용.
+  - `HwaAssetManager.ApplyCustomCoverToHierarchy`에서 이미 읽은 `name` 지역 변수를 재사용해 `img.name` 2차 마샬링 제거.
+  - `SmokeTest`에 `RecordDropInjection`을 추가해 스모크 상세 로그에 드롭 주입 개수 진단 표기.
+
+### 테스트 & 품질
+- `BmsParserTests`에 48kHz/44.1kHz `SecondsToSample` 재샘플링 정합성 회귀 검증 보강 → 총 **100개** 전체 통과.
+- Release 빌드 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **64개** 훅: `62 OK / 2 SKIP`).
+
 ## [1.1.17] - 2026-12-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

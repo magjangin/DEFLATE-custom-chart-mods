@@ -139,6 +139,18 @@ namespace DEFLATE_custom_chart.Core
             return 1;
         }
 
+        private static long SafeFileLength(string path)
+        {
+            try
+            {
+                return !string.IsNullOrEmpty(path) && File.Exists(path) ? new FileInfo(path).Length : 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
         private static bool HasBgmKeyword(string fileNameWithoutExt)
         {
             if (string.IsNullOrEmpty(fileNameWithoutExt)) return false;
@@ -221,8 +233,8 @@ namespace DEFLATE_custom_chart.Core
                     }
                     else
                     {
-                        if (bestSize < 0) bestSize = new FileInfo(bestBgm).Length;
-                        size = new FileInfo(f).Length;
+                        if (bestSize < 0) bestSize = SafeFileLength(bestBgm);
+                        size = SafeFileLength(f);
                         better = size > bestSize;
                     }
 
@@ -639,9 +651,12 @@ namespace DEFLATE_custom_chart.Core
 
         private void ApplyLoadedBgm(AudioSource targetAudioSource, bool forcePlay, Action<AudioClip> onLoaded, bool fromCache)
         {
+            if (BgmClip == null) return;
+
             if (targetAudioSource != null)
             {
-                if (targetAudioSource.clip != BgmClip || !targetAudioSource.isPlaying)
+                var currentClip = targetAudioSource.clip;
+                if (currentClip != BgmClip || !targetAudioSource.isPlaying)
                 {
                     targetAudioSource.Stop();
                     targetAudioSource.clip = BgmClip;

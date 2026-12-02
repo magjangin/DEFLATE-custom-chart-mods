@@ -76,7 +76,7 @@ player.Play();
 
 ### 🎵 BGM AudioSource Streaming Playback
 - `UnityWebRequestMultimedia.GetAudioClip`을 사용하여 OGG/WAV/MP3를 비동기로 받아옵니다. 로드된 `BgmClip`에는 `HideFlags.DontUnloadUnusedAsset`을 적용하고 `_bgmRequest` 수명을 클립과 함께 관리해(`ResetLoadedAssets` 또는 새 요청 덮어쓰기 시 해제) 스트리밍 버퍼 조기 해제를 방지합니다.
-- 주입 직후 기존 `audioCom.Stop()` → `audioCom.clip = customClip` → `audioCom.Play()`를 호출하여 원본 오디오를 오버라이드합니다.
+- 주입 직후 기존 `audioCom.Stop()` → `audioCom.clip = customClip` → `audioCom.Play()`를 호출하여 원본 오디오를 오버라이드합니다. 인게임 대기 중에는 요청 시점의 곡 엔트리(`requestedEntry`)를 캡처해 완료 시에도 현재 인게임 컨텍스트와 활성 곡이 일치할 때만 `koreo.SourceClip`을 갱신합니다.
 - 음원 길이에 맞춰 `RhythmGameController.UpdateSongDurationScrollbar` 진행률 바가 자동 연동됩니다.
 
 ---
