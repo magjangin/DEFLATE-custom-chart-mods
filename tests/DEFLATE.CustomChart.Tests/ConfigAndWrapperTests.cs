@@ -67,6 +67,26 @@ namespace DEFLATE_custom_chart.Tests
             Assert.False(result.Values.AutoPlay);
             Assert.Equal(0, result.Values.LogLevel);
         }
+
+        [Fact]
+        public void 중복키_마지막값_주석등호_범위하한클램프_먼오타제안없음을_처리한다()
+        {
+            var result = ModConfigParser.ParseLines(new[]
+            {
+                "# NoteSway=1 (주석 안의 등호는 무시)",
+                "LogLevel=2",
+                "LogLevel=-5",
+                "NoteSpeedChaosMin=0.01",
+                "AutoPlay=false",
+                "AutoPlay=on"
+            });
+
+            Assert.True(result.Values.AutoPlay);
+            Assert.False(result.Values.NoteSway);
+            Assert.Equal(0, result.Values.LogLevel);
+            Assert.Equal(0.1f, result.Values.NoteSpeedChaosMin);
+            Assert.Null(ModConfigParser.SuggestKey("CompletelyDifferentKeyName"));
+        }
     }
 
     public class ValueConversionHelperTests

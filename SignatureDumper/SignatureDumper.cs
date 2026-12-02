@@ -436,6 +436,12 @@ namespace SignatureDumper
 
         private void WriteIndividualFiles(string decompileDir, List<TypeSignatureInfo> infos)
         {
+            if (infos == null || infos.Count == 0)
+            {
+                Console.WriteLine("[SignatureDumper] Warning: No types analyzed; preserving existing Decompiled/ folder.");
+                return;
+            }
+
             if (Directory.Exists(decompileDir))
             {
                 Directory.Delete(decompileDir, true);
@@ -465,68 +471,77 @@ namespace SignatureDumper
                     writer.WriteLine($"namespace {nsHeader}");
                     writer.WriteLine("{");
 
-                    if (!string.IsNullOrEmpty(info.DeclaringTypeName))
-                    {
-                        writer.WriteLine($"    // Nested in: {info.DeclaringTypeName}");
-                    }
+                    string nestedComment = !string.IsNullOrEmpty(info.DeclaringTypeName)
+                        ? $"// Nested in: {info.DeclaringTypeName}"
+                        : null;
+                    WriteTypeDeclaration(writer, info, nestedComment, trailingBlankLine: false);
 
-                    string baseClause = "";
-                    var bases = new List<string>();
-                    if (!string.IsNullOrEmpty(info.BaseType)) bases.Add(info.BaseType);
-                    if (info.Interfaces != null && info.Interfaces.Count > 0) bases.AddRange(info.Interfaces);
-                    if (bases.Count > 0) baseClause = $" : {string.Join(", ", bases)}";
-
-                    writer.WriteLine($"    {info.AccessModifiers} {info.Kind} {info.Name}{baseClause}");
-                    writer.WriteLine("    {");
-
-                    if (info.Kind == "enum")
-                    {
-                        foreach (var member in info.EnumMembers)
-                        {
-                            writer.WriteLine($"        {member},");
-                        }
-                    }
-                    else
-                    {
-                        if (info.Fields.Count > 0)
-                        {
-                            writer.WriteLine("        // Fields");
-                            foreach (var field in info.Fields) writer.WriteLine($"        {field}");
-                            writer.WriteLine();
-                        }
-
-                        if (info.Properties.Count > 0)
-                        {
-                            writer.WriteLine("        // Properties");
-                            foreach (var prop in info.Properties) writer.WriteLine($"        {prop}");
-                            writer.WriteLine();
-                        }
-
-                        if (info.Events.Count > 0)
-                        {
-                            writer.WriteLine("        // Events");
-                            foreach (var ev in info.Events) writer.WriteLine($"        {ev}");
-                            writer.WriteLine();
-                        }
-
-                        if (info.Constructors.Count > 0)
-                        {
-                            writer.WriteLine("        // Constructors");
-                            foreach (var ctor in info.Constructors) writer.WriteLine($"        {ctor}");
-                            writer.WriteLine();
-                        }
-
-                        if (info.Methods.Count > 0)
-                        {
-                            writer.WriteLine("        // Methods");
-                            foreach (var method in info.Methods) writer.WriteLine($"        {method}");
-                        }
-                    }
-
-                    writer.WriteLine("    }");
                     writer.WriteLine("}");
                 }
             }
+        }
+
+        private void WriteTypeDeclaration(StreamWriter writer, TypeSignatureInfo info, string declaringTypeComment, bool trailingBlankLine)
+        {
+            if (!string.IsNullOrEmpty(declaringTypeComment))
+            {
+                writer.WriteLine($"    {declaringTypeComment}");
+            }
+
+            string baseClause = "";
+            var bases = new List<string>();
+            if (!string.IsNullOrEmpty(info.BaseType)) bases.Add(info.BaseType);
+            if (info.Interfaces != null && info.Interfaces.Count > 0) bases.AddRange(info.Interfaces);
+            if (bases.Count > 0) baseClause = $" : {string.Join(", ", bases)}";
+
+            writer.WriteLine($"    {info.AccessModifiers} {info.Kind} {info.Name}{baseClause}");
+            writer.WriteLine("    {");
+
+            if (info.Kind == "enum")
+            {
+                foreach (var member in info.EnumMembers)
+                {
+                    writer.WriteLine($"        {member},");
+                }
+            }
+            else
+            {
+                if (info.Fields.Count > 0)
+                {
+                    writer.WriteLine("        // Fields");
+                    foreach (var field in info.Fields) writer.WriteLine($"        {field}");
+                    writer.WriteLine();
+                }
+
+                if (info.Properties.Count > 0)
+                {
+                    writer.WriteLine("        // Properties");
+                    foreach (var prop in info.Properties) writer.WriteLine($"        {prop}");
+                    writer.WriteLine();
+                }
+
+                if (info.Events.Count > 0)
+                {
+                    writer.WriteLine("        // Events");
+                    foreach (var ev in info.Events) writer.WriteLine($"        {ev}");
+                    writer.WriteLine();
+                }
+
+                if (info.Constructors.Count > 0)
+                {
+                    writer.WriteLine("        // Constructors");
+                    foreach (var ctor in info.Constructors) writer.WriteLine($"        {ctor}");
+                    writer.WriteLine();
+                }
+
+                if (info.Methods.Count > 0)
+                {
+                    writer.WriteLine("        // Methods");
+                    foreach (var method in info.Methods) writer.WriteLine($"        {method}");
+                }
+            }
+
+            writer.WriteLine(trailingBlankLine ? "    }\n" : "    }");
         }
 
         private string SanitizeFileName(string fileName)
@@ -565,60 +580,7 @@ namespace SignatureDumper
 
                     foreach (var info in group)
                     {
-                        string baseClause = "";
-                        var bases = new List<string>();
-                        if (!string.IsNullOrEmpty(info.BaseType)) bases.Add(info.BaseType);
-                        if (info.Interfaces != null && info.Interfaces.Count > 0) bases.AddRange(info.Interfaces);
-                        if (bases.Count > 0) baseClause = $" : {string.Join(", ", bases)}";
-
-                        writer.WriteLine($"    {info.AccessModifiers} {info.Kind} {info.Name}{baseClause}");
-                        writer.WriteLine("    {");
-
-                        if (info.Kind == "enum")
-                        {
-                            foreach (var member in info.EnumMembers)
-                            {
-                                writer.WriteLine($"        {member},");
-                            }
-                        }
-                        else
-                        {
-                            if (info.Fields.Count > 0)
-                            {
-                                writer.WriteLine("        // Fields");
-                                foreach (var field in info.Fields) writer.WriteLine($"        {field}");
-                                writer.WriteLine();
-                            }
-
-                            if (info.Properties.Count > 0)
-                            {
-                                writer.WriteLine("        // Properties");
-                                foreach (var prop in info.Properties) writer.WriteLine($"        {prop}");
-                                writer.WriteLine();
-                            }
-
-                            if (info.Events.Count > 0)
-                            {
-                                writer.WriteLine("        // Events");
-                                foreach (var ev in info.Events) writer.WriteLine($"        {ev}");
-                                writer.WriteLine();
-                            }
-
-                            if (info.Constructors.Count > 0)
-                            {
-                                writer.WriteLine("        // Constructors");
-                                foreach (var ctor in info.Constructors) writer.WriteLine($"        {ctor}");
-                                writer.WriteLine();
-                            }
-
-                            if (info.Methods.Count > 0)
-                            {
-                                writer.WriteLine("        // Methods");
-                                foreach (var method in info.Methods) writer.WriteLine($"        {method}");
-                            }
-                        }
-
-                        writer.WriteLine("    }\n");
+                        WriteTypeDeclaration(writer, info, declaringTypeComment: null, trailingBlankLine: true);
                     }
 
                     writer.WriteLine("}\n");

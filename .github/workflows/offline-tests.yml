@@ -1,5 +1,5 @@
-# 게임 DLL 없이 돌아가는 오프라인 단위 테스트(BMS 파서·레인 매퍼·인코딩 판별).
-# 모드 본체(DEFLATE custom chart.csproj)는 게임 interop DLL이 필요해 CI에서 빌드하지 않는다(AGENTS.md §8).
+# 게임 DLL 없이 돌아가는 오프라인 단위 테스트(BMS 파서·레인 매퍼·인코딩 판별) 및 독립 툴링 검증.
+# 모드 본체(DEFLATE custom chart.csproj)는 게임 interop DLL이 필요해 CI에서 빌드하지 않는다(docs/handover/environment-and-build.md).
 name: offline-tests
 
 on:
@@ -12,8 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
       - name: dotnet test
         run: dotnet test tests/DEFLATE.CustomChart.Tests/DEFLATE.CustomChart.Tests.csproj -c Release --logger "console;verbosity=normal"
+      - name: build SignatureDumper (net8.0)
+        run: dotnet build SignatureDumper/SignatureDumper.csproj -c Release --framework net8.0 -nologo -warnaserror
+      - name: check python tooling syntax
+        run: python3 -m py_compile tools/check_hook_targets.py
