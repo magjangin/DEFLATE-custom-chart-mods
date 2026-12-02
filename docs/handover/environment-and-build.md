@@ -1,0 +1,77 @@
+# DEFLATE — 게임 환경, 정적 분석, 빌드 및 릴리즈
+
+> 상위 허브 문서: [AGENTS.md](../../AGENTS.md)  
+> 이 문서는 `AGENTS.md` 경량화를 위해 §1·§2·§8·릴리즈 규칙을 손실 없이 분리한 상세 문서입니다.
+
+---
+
+## 1. 대상 게임 버전 & 환경 고정 여부
+
+- **게임명:** DEFLATE (`dizzylab.castor`) — Steam App ID **`3921360`**
+- **배포 플랫폼:** Steam (PC)
+- **기준 게임 빌드:** 게임 버전 **`1.2`** / Steam Build ID **`26402105`** (`GameAssembly.dll` 2026-11-06 갱신분)
+  - 이 값은 `Core/GameCompat.cs`의 `Reference*` 상수와 **항상 같이** 갱신합니다. 불일치 시 시작 로그에 `[GameCompat] … → 불일치!` 경고가 뜹니다.
+- **Unity 버전:** `2022.3.62f2 (7670c08855a9)` (64-bit)
+- **런타임 백엔드:** **Unity Il2Cpp (x64)**
+- **모드 로더:** MelonLoader **v0.7.3 Open-Beta** (`net6` 런타임, 호스트는 시스템 .NET `hostfxr` 사용). v0.6대에서 개발되었고 0.7.3에서도 API 호환 확인. 기준 버전은 `GameCompat.ReferenceMelonLoaderVersion`이며 다르면 시작 로그에 `[GameCompat] MelonLoader … 불일치!`가 뜹니다(v1.1.2~).
+- **버전 고정 & Steam 업데이트 관리 (사실관계 주의):**
+  - 현재 `steamapps/appmanifest_3921360.acf`의 `AutoUpdateBehavior`는 `0`(항상 최신 유지)이며, 실제로 2026-11-06 자동 업데이트(1.2)로 모드가 깨졌습니다.
+  - `AutoUpdateBehavior`를 `1`로 바꾸면 "실행할 때만 업데이트"가 될 뿐 **Steam으로 실행하는 순간 업데이트는 적용됩니다.** 완전 고정 수단이 아니므로, 업데이트를 감지하는 `[GameCompat]` 경고와 [update-playbook.md](update-playbook.md)를 1차 방어선으로 삼습니다.
+  - 이전 빌드로의 롤백은 DepotDownloader로 특정 매니페스트를 받아 별도 폴더에 두는 방식만 확실합니다(원본 설치 폴더 덮어쓰기는 Steam 검증 시 되돌려짐).
+
+---
+
+## 2. 게임 런타임 백엔드 & 디컴파일/정적 분석 경로
+
+- **런타임 백엔드:** Il2Cpp (C# 코드가 C++ 네이티브 바이너리 `GameAssembly.dll`로 AOT 컴파일됨).
+- **시그니처 분석 도구:** 프로젝트 내 독립 콘솔 툴 **`SignatureDumper`** (`SignatureDumper/`)
+  - **원칙:** 게임 런타임(CECIL, 키 트리거)에 의존하지 않고, MelonLoader가 생성한 `MelonLoader/Il2CppAssemblies/` 내 어셈블리(`Assembly-CSharp.dll`, `Il2CppSonicBloom.Koreo.dll` 등)를 `System.Reflection`으로 순수 오프라인 정적 분석.
+  - **출력 경로:** `Decompiled/Il2Cpp/` 및 `Decompiled/Il2Cppdizzylab/`
+  - **스켈레톤 복원 범위:** 클래스 접근 제어자, 상속/인터페이스, 파라미터(`ref`/`out`/기본값), Getter/Setter 프로퍼티 스켈레톤 복원 (메서드 바디는 네이티브 컴파일되어 존재하지 않음).
+  - **실행:** `dotnet run --project SignatureDumper -c Release --framework net8.0` (`net472`/`net8.0` 멀티 타깃이라 `--framework` 없이 실행하면 실패).
+  - **출력 형식 주의:** 현재 덤퍼는 중첩 타입을 `Outer+Inner.cs` 파일(상단 `// Nested in: Outer` 주석)로 분리하고 Il2Cpp 제네릭/델리게이트를 `Il2CppSystem.…`으로 완전 한정해 씁니다. 2026-11 이전 덤프는 중첩 타입을 최상위로 평탄화했으므로, 구 덤프와 처음 diff하면 파일 수백 개가 '변경'으로 보이는 노이즈가 생깁니다 → [update-playbook.md](update-playbook.md)의 **훅 대상 시그니처 대조 스크립트(`tools/check_hook_targets.py`)**로 비교하세요.
+
+---
+
+## 8. 빌드 명령, 사전 조건 및 배포 경로
+
+### 빌드 사전 조건
+- `<GameDir>MelonLoader\Il2CppAssemblies\` 폴더가 존재해야 모드 DLL이 컴파일됩니다.
+- MelonLoader를 새로 설치하거나 게임을 재설치한 직후에는 **게임을 최소 1회 실행**해야 해당 폴더가 자동 생성됩니다.
+
+### 빌드·실행 명령
+```powershell
+# 기본 게임 경로(H:\steam\steamapps\common\DEFLATE\)로 빌드 및 자동 배포
+dotnet build -c Release
+
+# 다른 게임 설치 경로 지정 빌드
+dotnet build -c Release -p:GameDir="D:\SteamLibrary\steamapps\common\DEFLATE\"
+
+# 독립 시그니처 덤퍼 빌드/실행 (멀티 타깃이라 실행 시 --framework 필수)
+dotnet build SignatureDumper/SignatureDumper.csproj -c Release
+dotnet run --project SignatureDumper -c Release --framework net8.0
+
+# 게임 실행은 반드시 Steam 경유 (exe 직접 실행 시 중복 인스턴스 Fatal error)
+Start-Process "steam://rungameid/3921360"
+```
+
+### 릴리즈 (`tools/release.ps1`, 게임이 설치된 PC에서 실행)
+```powershell
+.\tools\release.ps1            # 버전 일치 확인 + 단위 테스트 + 훅 대조 + Release 빌드(-warnaserror) → dist\DEFLATE custom chart.dll + 노트 초안
+.\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
+```
+- **버전 동기화 3곳:** `Core/DeflateMod.cs`의 `DeflateMod.Version`(MelonInfo·시작 배너가 사용), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 최상단 `## [버전]`. 하나라도 다르거나 태그가 이미 있으면 스크립트가 멈춥니다.
+- **릴리즈 에셋:** `DEFLATE custom chart.dll` 하나만 직접 올립니다(게임 파일·디컴파일 산출물 금지). `dist/`는 gitignore 대상입니다.
+- **CI 제약:** 빌드는 게임 interop DLL이 필요해 클라우드/CI에서는 불가합니다(오프라인 단위 테스트만 GitHub Actions 실행).
+
+### 배포 경로
+- 빌드 완료 시 `.csproj`의 `DeployToMods` 타깃에 의해 자동 복사: `$(GameDir)Mods\DEFLATE custom chart.dll`
+- 커스텀 곡 및 에셋 배치 경로: `$(GameDir)hwa\` (하위 앨범 폴더 또는 단독 곡 폴더)
+- 사용자 설정 파일: `$(GameDir)savecustomkey\config.txt`
+
+---
+
+## GitHub 릴리스 배포 규칙
+
+- **GitHub 릴리스에 배포할 때는 빌드된 `.dll` 파일 자체를 릴리스 에셋으로 올린다.** zip으로 묶어 올리지 않는다.
+- 여러 DLL이 필요하면 각 `.dll`을 개별 에셋으로 첨부한다. (2026-12-01 사용자 지시)
