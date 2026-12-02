@@ -46,7 +46,7 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData("beat", "Shake", null)]
         public void trackID나_열거형_이름으로_레인을_판정한다(string trackId, string laneTypeName, string expected)
         {
-            // 게임 열거형 타입에 의존하지 않고 이름만 본다(AGENTS.md §3-⑤ ⑥). object 오버로드는 ToString()을 쓴다.
+            // 게임 열거형 타입에 의존하지 않고 이름만 본다(docs/handover/rationale-and-design.md §3-⑤ ⑥). object 오버로드는 ToString()을 쓴다.
             Assert.Equal(expected, BmsLaneMapper.ResolveLaneId(trackId, (object)laneTypeName));
         }
     }
@@ -111,6 +111,28 @@ namespace DEFLATE_custom_chart.Tests
             const string text = "#TITLE ﾃｽﾄ 曲名テストです\n#ARTIST 作曲者さん\n#GENRE ジャンル";
             byte[] sjis = Encoding.GetEncoding(932).GetBytes(text);
             Assert.Equal(text, TextDecoder.Decode(sjis, TextDecoder.Preference.Chart));
+        }
+
+        [Fact]
+        public void 스레드_안전_Decode_오버로드가_인코딩_이름을_정확히_반환한다()
+        {
+            byte[] utf8 = Encoding.UTF8.GetBytes("#TITLE 테스트");
+            Assert.Equal("#TITLE 테스트", TextDecoder.Decode(utf8, TextDecoder.Preference.Chart, out string encUtf8));
+            Assert.Equal("utf-8", encUtf8);
+
+            byte[] sjis = Encoding.GetEncoding(932).GetBytes("#TITLE 曲名");
+            Assert.Equal("#TITLE 曲名", TextDecoder.Decode(sjis, TextDecoder.Preference.Chart, out string encSjis));
+            Assert.Equal("shift_jis", encSjis);
+
+            byte[] cp949 = Encoding.GetEncoding(949).GetBytes("제목=테스트");
+            Assert.Equal("제목=테스트", TextDecoder.Decode(cp949, TextDecoder.Preference.Korean, out string encCp949));
+            Assert.Equal("ks_c_5601-1987", encCp949);
+
+            string prevLast = TextDecoder.LastEncodingName;
+            byte[] invalidBytes = new byte[] { 0x81 };
+            TextDecoder.Decode(invalidBytes, TextDecoder.Preference.Chart, out string encFallback);
+            Assert.Equal("iso-8859-1 (fallback)", encFallback);
+            Assert.Equal(prevLast, TextDecoder.LastEncodingName);
         }
     }
 }

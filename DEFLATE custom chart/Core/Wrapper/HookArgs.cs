@@ -14,7 +14,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
     ///
     /// <b>적용 원칙 (v1.1.5 정리):</b> 훅이 원본 파라미터를 <b>쓰지 않으면 선언하지 않습니다</b>(선언만 해도 이름이 바뀌면 패치 실패).
     /// 읽기만 하고 곡·화면당 몇 번 불리는 훅은 <c>__args</c>, 매 프레임 훅·<c>ref</c>를 바꾸는 훅·같은 타입 인자가 둘 이상인 훅만 이름 바인딩을 남깁니다.
-    /// 남은 이름 바인딩은 <c>tools/check_hook_targets.py</c>가 새 덤프와 대조합니다(AGENTS.md §3-⑤ ⑧).
+    /// 남은 이름 바인딩은 <c>tools/check_hook_targets.py</c>가 새 덤프와 대조합니다(docs/handover/rationale-and-design.md §3-⑤ ⑧).
     /// </summary>
     public static class HookArgs
     {

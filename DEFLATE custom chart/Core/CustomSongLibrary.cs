@@ -29,7 +29,7 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>
         /// 원곡과 제목이 같은 커스텀 곡 제목. 이 제목으로는 <see cref="FindByTitle"/> 폴백을 하지 않는다.
         /// 공식 곡을 커스텀 채보로 만들면 제목이 같아지는데, 원곡을 골랐을 때(ID 불일치) 제목 폴백이 커스텀 곡을 잡아
-        /// 원곡에 커스텀 BGM·차트·커버가 붙는 문제가 있었다(AGENTS.md §10 보류 항목, v1.1.3에서 해결).
+        /// 원곡에 커스텀 BGM·차트·커버가 붙는 문제가 있었다(docs/handover/audit-history.md §10, v1.1.3에서 해결).
         /// 곡 목록이 만들어질 때마다 <see cref="SetOriginalTitleCollisions"/>로 갱신한다.
         /// </summary>
         private static readonly HashSet<string> _originalTitleCollisions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -83,6 +83,7 @@ namespace DEFLATE_custom_chart.Core
             Entries.Clear();
             _byTrackId.Clear();
             _byTitle.Clear();
+            _originalTitleCollisions.Clear();
             Active = null;
 
             if (!Directory.Exists(HwaDirectoryPath)) return;
@@ -269,8 +270,8 @@ namespace DEFLATE_custom_chart.Core
             if (string.IsNullOrEmpty(title)) return null;
             foreach (var entry in Entries)
             {
-                if (!string.Equals(entry.Meta.Title, title, StringComparison.OrdinalIgnoreCase)) continue;
-                if (string.IsNullOrEmpty(album) || string.Equals(entry.Meta.Album, album, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(entry.Meta?.Title, title, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.IsNullOrEmpty(album) || string.Equals(entry.Meta?.Album, album, StringComparison.OrdinalIgnoreCase))
                 {
                     return entry;
                 }

@@ -2,6 +2,25 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.20] - 2026-12-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 최종 전수 정리·스레드 안전 디코딩·문서 교차 참조 일관화
+- **`TextDecoder` 캐싱 및 스레드 안전 오버로드 (`Core/TextDecoder.cs`):**
+  - `StrictEncodingCache`(`ConcurrentDictionary<int, Encoding>`)를 도입해 코드페이지별 엄격 `Encoding` 인스턴스를 1회 생성 후 재사용.
+  - 정적 `LastEncodingName`을 건드리지 않고 결과와 인코딩 이름을 함께 반환하는 `Decode(byte[], Preference, out string encodingName)` 오버로드 추가(기존 시그니처와 100% 하위 호환).
+- **차트 경로 따옴표 정제·누락 경고 & 재스캔 초기화 (`SongInfoParser` / `CustomSongEntry` / `CustomSongLibrary`):**
+  - `SongInfoParser`에서 `chart_easy`/`chart_normal`/`chart_hard` 값의 양끝 따옴표(`"`, `'`)를 자동 정제하고, `CustomSongEntry.ParseInfoTxt`에서 지정 차트 파일이 실제로 없으면 경고 로그를 출력해 오타를 즉시 진단.
+  - `CustomSongLibrary.Scan()` 재스캔 시 `_originalTitleCollisions.Clear()`를 함께 초기화하고 `FindByTitleAndAlbum`에 `entry.Meta` null-safe 방어 추가.
+- **코드 주석·문서 교차 참조 전수 현행화:**
+  - 소스·테스트·릴리즈 스크립트 내 옛 `AGENTS.md §...` 주석 10건을 분리된 `docs/handover/*.md` 경로로 전수 교정.
+  - `docs/README.md`(누락된 `environment-and-build.md`·`hook-targets.md` 추가), `README.md`, `docs/CUSTOM_CHART_FOUNDATION.md`, `docs/handover/rationale-and-design.md`, `AGENTS.md`를 최신 64개 훅·104개 테스트·`v1.1.20` 기준으로 일치화.
+
+### 테스트 & 품질
+- 오프라인 단위 테스트 3개 추가(`TextDecoder.Decode(..., out string)`, `SongInfoParser` 차트 경로 따옴표 정제, `MemberFallbacks` 리플렉션 전수 무결성 검증) → 총 **104개** 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **64개** 훅: `62 OK / 2 SKIP`).
+
 ## [1.1.19] - 2026-12-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

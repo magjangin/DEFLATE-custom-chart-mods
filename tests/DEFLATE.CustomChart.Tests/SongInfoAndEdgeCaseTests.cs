@@ -130,6 +130,19 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Null(info.NormalChart);
             Assert.Null(info.HardChart);
         }
+
+        [Fact]
+        public void 차트_파일명_경로의_양끝_따옴표가_자동으로_정제된다()
+        {
+            var info = Parse(
+                "chart_easy = \"charts/ez.bms\"",
+                "chart_normal : 'nm.bme'",
+                "chart_hard = \"  hd.bml  \"");
+
+            Assert.Equal("charts/ez.bms", info.EasyChart);
+            Assert.Equal("nm.bme", info.NormalChart);
+            Assert.Equal("hd.bml", info.HardChart);
+        }
     }
 
     /// <summary>기존 테스트가 다루지 않던 BMS 파서 경로.</summary>
@@ -392,6 +405,34 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Contains("targetKorePath", MemberFallbacks.GameData.TargetKorePath);
             Assert.Contains("myDifficulty", MemberFallbacks.DiffCtrl.MyDifficulty);
             Assert.Contains("starsCtrl", MemberFallbacks.DiffCtrl.StarsCtrl);
+        }
+
+        [Fact]
+        public void MemberFallbacks_전체_후보_배열에_빈배열_공백_완전중복이_없다()
+        {
+            var nestedTypes = typeof(MemberFallbacks).GetNestedTypes(BindingFlags.Public);
+            Assert.NotEmpty(nestedTypes);
+
+            foreach (var nested in nestedTypes)
+            {
+                var fields = nested.GetFields(BindingFlags.Public | BindingFlags.Static);
+                Assert.NotEmpty(fields);
+
+                foreach (var field in fields)
+                {
+                    if (field.FieldType != typeof(string[])) continue;
+                    var candidates = (string[])field.GetValue(null);
+                    Assert.NotNull(candidates);
+                    Assert.NotEmpty(candidates);
+
+                    var seen = new HashSet<string>(System.StringComparer.Ordinal);
+                    foreach (var item in candidates)
+                    {
+                        Assert.False(string.IsNullOrWhiteSpace(item), $"{nested.Name}.{field.Name} contains null/whitespace");
+                        Assert.True(seen.Add(item), $"{nested.Name}.{field.Name} contains duplicate '{item}'");
+                    }
+                }
+            }
         }
 
         [Fact]

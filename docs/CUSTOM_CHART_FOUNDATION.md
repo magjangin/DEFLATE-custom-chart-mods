@@ -1,6 +1,6 @@
 # DEFLATE Custom Chart Foundation Guide
 > **DEFLATE 게임 (dizzylab) MelonLoader Il2Cpp 기반 커스텀 차트 개발 & 내부 아키텍처 기초 문서**  
-> **작성자:** 화영왕 (Hwa-young-wang) | **기준 빌드:** DEFLATE 1.2 (Steam Build `26402105`, v1.1.15 현행)
+> **작성자:** 화영왕 (Hwa-young-wang) | **기준 빌드:** DEFLATE 1.2 (Steam Build `26402105`, v1.1.20 현행)
 
 ---
 
@@ -247,7 +247,7 @@ if (isTargetLane && globalFirstStart != int.MaxValue)
 
 ### 4.6 `NoteHooks.cs`
 - `RhythmGameController.RecalculateAllNoteCount` (Postfix): 총 노트 수 재계산 시점 추적.
-- `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `FlushDeferredSaveIfNeeded` & `GameDataCloudSync.ScheduleAutoUpload` / `HandleGameDataSaved` / `UploadLatestSave` (Prefix): `BlockSave=1`이거나 커스텀 곡이 활성 상태(`ShouldBlockSave`)면 세이브·클라우드 업로드를 차단 (`BlockSave=0`의 순정 곡 저장·동기화는 정상 동작).
+- `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `FlushDeferredSaveIfNeeded` & `GameDataCloudSync.ScheduleAutoUpload` / `HandleGameDataSaved` / `UploadLatestSave` / `KeepLocalSave` (Prefix): `BlockSave=1`이거나 커스텀 곡이 활성 상태(`ShouldBlockSave`)면 세이브·클라우드 업로드를 차단 (`BlockSave=0`의 순정 곡 저장·동기화는 정상 동작).
 - `NoteObject.Initialize` (Postfix): `NoteSpeedChaos=1`이면 `moveStartSample`을 당기거나 미뤄 노트별/레인별 낙하 속도를 바꿈 (판정 시점 `moveEndSample`은 그대로).
 - `NoteObject.UpdateNotePosition` (Postfix): `NoteSway=1`이면 노트 x 위치에 사인파 흔들림을 더함 (`_cachedFrame` 내 `Time.timeScale <= 0f` 일시정지 가드, `transform` 로컬 캐시).
 

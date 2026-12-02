@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 
@@ -10,7 +11,7 @@ namespace DEFLATE_custom_chart.Core
     /// 순서: BOM(UTF-8/UTF-16) → 엄격 UTF-8 → 우선 코드페이지 → 나머지 코드페이지 → Latin-1.
     /// BMS는 일본어권 배포가 많아 Shift-JIS(932)를, info.txt/config.txt는 메모장 ANSI 저장이 많아 CP949를 먼저 봅니다.
     /// 예전에는 <see cref="File.ReadAllText(string)"/>(UTF-8 고정)만 써서 Shift-JIS BMS의 제목·<c>#WAV</c> 키음 파일명이 깨졌고,
-    /// 키음 이름으로 정하는 홀드/킥·스네어 판정까지 틀어질 수 있었습니다(AGENTS.md §9 알려진 한계).
+    /// 키음 이름으로 정하는 홀드/킥·스네어 판정까지 틀어질 수 있었습니다(docs/handover/audit-history.md §9).
     /// </para>
     /// 순수 .NET 코드라 게임 타입을 참조하지 않습니다(업데이트 영향 없음).
     /// </summary>
@@ -28,6 +29,7 @@ namespace DEFLATE_custom_chart.Core
         private static readonly int[] KoreanCodePages = { 949, 932, 54936 };
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
+        private static readonly ConcurrentDictionary<int, Encoding> StrictEncodingCache = new ConcurrentDictionary<int, Encoding>();
         private static bool _providerRegistered;
 
         /// <summary>마지막 호출에서 고른 인코딩 이름 (로그용).</summary>
@@ -56,36 +58,44 @@ namespace DEFLATE_custom_chart.Core
 
         public static string Decode(byte[] bytes, Preference preference)
         {
+            string text = Decode(bytes, preference, out string encodingName);
+            LastEncodingName = encodingName;
+            return text;
+        }
+
+        /// <summary>공유 정적 상태를 변경하지 않고 디코딩 결과와 선택된 인코딩 이름을 함께 반환하는 스레드 안전 오버로드.</summary>
+        public static string Decode(byte[] bytes, Preference preference, out string encodingName)
+        {
             if (bytes == null || bytes.Length == 0)
             {
-                LastEncodingName = "utf-8";
+                encodingName = "utf-8";
                 return string.Empty;
             }
 
             // BOM (UTF-32 LE는 FF FE 00 00으로 시작하므로 UTF-16 LE(FF FE)보다 먼저 확인해야 한다)
             if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
             {
-                LastEncodingName = "utf-32le (BOM)";
+                encodingName = "utf-32le (BOM)";
                 return Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
             }
             if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
             {
-                LastEncodingName = "utf-32be (BOM)";
+                encodingName = "utf-32be (BOM)";
                 return new UTF32Encoding(true, false).GetString(bytes, 4, bytes.Length - 4);
             }
             if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             {
-                LastEncodingName = "utf-8 (BOM)";
+                encodingName = "utf-8 (BOM)";
                 return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
             }
             if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
             {
-                LastEncodingName = "utf-16le (BOM)";
+                encodingName = "utf-16le (BOM)";
                 return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
             }
             if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
             {
-                LastEncodingName = "utf-16be (BOM)";
+                encodingName = "utf-16be (BOM)";
                 return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
             }
 
@@ -93,7 +103,7 @@ namespace DEFLATE_custom_chart.Core
             try
             {
                 string utf8 = StrictUtf8.GetString(bytes);
-                LastEncodingName = "utf-8";
+                encodingName = "utf-8";
                 return utf8;
             }
             catch (DecoderFallbackException)
@@ -107,19 +117,19 @@ namespace DEFLATE_custom_chart.Core
             {
                 try
                 {
-                    var enc = Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+                    var enc = GetStrictEncoding(codePage);
                     string text = enc.GetString(bytes);
 
                     // CP949 한글 완성형(0xB0~0xC8 / 0xA1~0xDF)은 Shift-JIS에서 반각 가타카나 두 글자로 '오류 없이' 읽힌다
                     // (완성형 2350자 중 약 2/3). 그대로 받으면 한국어 BMS의 제목·키음 이름("홀드 시작.wav" 등)이 깨져
                     // 홀드·킥/스네어 판정이 조용히 빠진다. 비ASCII 글자 대부분이 반각 가타카나면 CP949로 다시 읽어 본다.
-                    if (codePage == 932 && LooksLikeMisdecodedKorean(text) && TryDecode(949, bytes, out string korean))
+                    if (codePage == 932 && LooksLikeMisdecodedKorean(text) && TryDecode(949, bytes, out string korean, out string koreanWebName))
                     {
-                        LastEncodingName = Encoding.GetEncoding(949).WebName;
+                        encodingName = koreanWebName;
                         return korean;
                     }
 
-                    LastEncodingName = enc.WebName;
+                    encodingName = enc.WebName;
                     return text;
                 }
                 catch (DecoderFallbackException)
@@ -133,8 +143,14 @@ namespace DEFLATE_custom_chart.Core
             }
 
             // 최후: Latin-1은 모든 바이트를 문자로 대응시키므로 실패하지 않는다(ASCII 부분은 그대로 보존).
-            LastEncodingName = "iso-8859-1 (fallback)";
+            encodingName = "iso-8859-1 (fallback)";
             return Encoding.Latin1.GetString(bytes);
+        }
+
+        private static Encoding GetStrictEncoding(int codePage)
+        {
+            return StrictEncodingCache.GetOrAdd(codePage,
+                cp => Encoding.GetEncoding(cp, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback));
         }
 
         /// <summary>
@@ -156,17 +172,19 @@ namespace DEFLATE_custom_chart.Core
             return nonAscii >= 4 && halfWidthKana * 2 > nonAscii;
         }
 
-        private static bool TryDecode(int codePage, byte[] bytes, out string text)
+        private static bool TryDecode(int codePage, byte[] bytes, out string text, out string webName)
         {
             try
             {
-                var enc = Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+                var enc = GetStrictEncoding(codePage);
                 text = enc.GetString(bytes);
+                webName = enc.WebName;
                 return true;
             }
             catch (Exception)
             {
                 text = null;
+                webName = null;
                 return false;
             }
         }
