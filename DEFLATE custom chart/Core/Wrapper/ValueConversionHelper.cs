@@ -28,18 +28,26 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 return true;
             }
 
-            Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-            if (underlying.IsEnum)
+            try
             {
-                object parsed = val is string s
-                    ? Enum.Parse(underlying, s, true)
-                    : Enum.ToObject(underlying, val);
-                result = (T)parsed;
+                Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+                if (underlying.IsEnum)
+                {
+                    object parsed = val is string s
+                        ? Enum.Parse(underlying, s, true)
+                        : Enum.ToObject(underlying, val);
+                    result = (T)parsed;
+                    return true;
+                }
+
+                result = (T)Convert.ChangeType(val, underlying, CultureInfo.InvariantCulture);
                 return true;
             }
-
-            result = (T)Convert.ChangeType(val, underlying, CultureInfo.InvariantCulture);
-            return true;
+            catch
+            {
+                result = default;
+                return false;
+            }
         }
 
         internal static bool TryAdaptValueForTargetType(object value, Type memberType, out object adapted)
