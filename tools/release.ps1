@@ -53,6 +53,14 @@ if ((Test-Path $decompiledDir) -and $pythonCmd) {
     if ($LASTEXITCODE -ne 0) { throw "훅 대상 시그니처 대조 실패 (check_hook_targets.py)" }
 }
 
+# ── 2c. SignatureDumper 빌드 검증 (멀티타깃 경고 0 / 오류 0) ──
+$dumperProj = Join-Path $root "SignatureDumper\SignatureDumper.csproj"
+if (Test-Path $dumperProj) {
+    $dumperOut = & dotnet build $dumperProj -c Release -nologo -warnaserror 2>&1
+    $dumperOut | Write-Host
+    if ($LASTEXITCODE -ne 0) { throw "SignatureDumper 빌드 실패" }
+}
+
 # ── 2. 빌드 ──
 # -warnaserror: AGENTS.md §5-7 원칙(경고 0 / 오류 0)을 릴리즈 관문으로 강제
 $buildArgs = @("build", $proj, "-c", "Release", "-nologo", "-warnaserror")
