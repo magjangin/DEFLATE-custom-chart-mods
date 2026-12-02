@@ -32,6 +32,10 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(BmsLaneMapper.SnareLeft, BmsLaneMapper.ResolveGameLane("16", "kick_left.wav"));
             Assert.Equal("kick_left", BmsLaneMapper.KeysoundLaneHintMismatch("kick_left.wav", BmsLaneMapper.SnareLeft));
             Assert.Null(BmsLaneMapper.KeysoundLaneHintMismatch("kick_left.wav", BmsLaneMapper.KickLeft));
+            Assert.Equal(BmsLaneMapper.KickLeft, BmsLaneMapper.ResolveGameLane("11", true));
+            Assert.Equal(BmsLaneMapper.HiHat2, BmsLaneMapper.ResolveGameLane("11", false));
+            Assert.Equal("kick_left", BmsLaneMapper.FindKickSnareLaneHint("samples/kick_left_01.wav"));
+            Assert.Null(BmsLaneMapper.FindKickSnareLaneHint("samples/hihat_1.wav"));
         }
 
         [Theory]
