@@ -86,7 +86,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             return s;
         }
 
-        private static int SecondsToSample(double timeSeconds, int sampleRate)
+        internal static int SecondsToSample(double timeSeconds, int sampleRate)
         {
             if (!double.IsFinite(timeSeconds) || timeSeconds <= 0.0 || sampleRate <= 0) return 0;
             double scaled = Math.Round(timeSeconds * sampleRate);
@@ -136,6 +136,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         /// <summary>
         /// BMS 파일 전체 내용을 사전 스캔하여 노트 Value 폭(2글자 vs 3글자 확장)을 자동 감지합니다.
+        /// #WAV 외에도 무키음 차트의 3자리 #BPMxxx / #STOPxxx 정의가 있으면 3자리 확장 폭으로 인식합니다.
         /// </summary>
         public int DetectNoteValueWidth(string bmsContent)
         {
@@ -149,12 +150,28 @@ namespace DEFLATE_custom_chart.Core.Bms
                     int start = 0;
                     while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
                     if (line.Length - start < 5 || line[start] != '#') continue;
-                    if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) != 0) continue;
-                    if (IsNonSlotWavDirective(line, start)) continue;
 
-                    // 예: #WAV01 sample.wav -> key: 01 (len 2)
-                    // 예: #WAV1A2 sample.wav -> key: 1A2 (len 3)
-                    int keyStart = start + 4;
+                    int prefixLen = 0;
+                    if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 && !IsNonSlotWavDirective(line, start))
+                    {
+                        prefixLen = 4;
+                    }
+                    else if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 &&
+                        line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]))
+                    {
+                        prefixLen = 4;
+                    }
+                    else if (string.Compare(line, start, "#STOP", 0, 5, StringComparison.OrdinalIgnoreCase) == 0 &&
+                        line.Length > start + 5 && !char.IsWhiteSpace(line[start + 5]))
+                    {
+                        prefixLen = 5;
+                    }
+                    else
+                    {
+                        continue;
+                    }
+
+                    int keyStart = start + prefixLen;
                     int spaceIdx = line.IndexOfAny(WhitespaceChars, keyStart);
                     int keyEnd = spaceIdx > 0 ? spaceIdx : line.Length;
                     if (keyEnd - keyStart == 3 && IsAllAsciiAlphaNum(line, keyStart, 3))
@@ -623,6 +640,12 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
+            // 부동소수점 오차로 tick과 거의 같은 다음 이벤트가 바로 뒤에 있으면 동일 틱 STOP 역추적을 위해 보정
+            if (bestIdx + 1 < bpmEvents.Count && Math.Abs(bpmEvents[bestIdx + 1].Tick - tick) < 1e-6)
+            {
+                bestIdx++;
+            }
+
             BmsBpmEvent currentEvent = bpmEvents[bestIdx];
             if (Math.Abs(tick - currentEvent.Tick) < 1e-6)
             {
@@ -703,6 +726,19 @@ namespace DEFLATE_custom_chart.Core.Bms
         {
             chart.Notes.Clear();
 
+            // #WAV 테이블 단위로 키음 킥·스네어 여부 및 레인 힌트를 1회 사전 계산해 노트 루프에서의 파일명 파싱/키워드 반복 제거
+            Dictionary<string, (bool IsKickSnare, string HintLane)> wavTraits = null;
+            if (chart.Header.WavTable.Count > 0)
+            {
+                wavTraits = new Dictionary<string, (bool, string)>(chart.Header.WavTable.Count, StringComparer.Ordinal);
+                foreach (var kv in chart.Header.WavTable)
+                {
+                    wavTraits[kv.Key] = (
+                        BmsLaneMapper.IsKickSnareKeysound(kv.Value),
+                        BmsLaneMapper.FindKickSnareLaneHint(kv.Value));
+                }
+            }
+
             foreach (var raw in rawChannels)
             {
                 // 노트 채널 여부 확인: BmsLaneMapper가 아는 레인 채널(16/11/12/13/14)만 노트로 취급.
@@ -726,11 +762,19 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                     string val = ToUpperInvariantIfNeeded(raw.Data.Substring(startIdx, noteWidth));
                     // 열은 채널, 하이햇/킥·스네어는 키음 파일명으로 정해 노트 하나를 정확히 한 게임 레인에 배치한다.
-                    chart.Header.WavTable.TryGetValue(val, out string keysoundFile);
-                    string resolvedLane = BmsLaneMapper.ResolveGameLane(raw.Channel, keysoundFile);
+                    bool isKickSnare = false;
+                    string hintLane = null;
+                    if (wavTraits != null && wavTraits.TryGetValue(val, out var trait))
+                    {
+                        isKickSnare = trait.IsKickSnare;
+                        hintLane = trait.HintLane;
+                    }
+                    string resolvedLane = BmsLaneMapper.ResolveGameLane(raw.Channel, isKickSnare);
                     if (resolvedLane == null) continue;
-                    string hint = BmsLaneMapper.KeysoundLaneHintMismatch(keysoundFile, resolvedLane);
-                    if (hint != null) chart.KeysoundLaneMismatchCount++;
+                    if (hintLane != null && !string.Equals(hintLane, resolvedLane, StringComparison.OrdinalIgnoreCase))
+                    {
+                        chart.KeysoundLaneMismatchCount++;
+                    }
 
                     double noteTick = mStartTick + ((double)i / objectCount) * mLengthTicks;
                     double timeSec = CalculateTimeAtTick(noteTick, chart.BpmEvents);
@@ -819,12 +863,21 @@ namespace DEFLATE_custom_chart.Core.Bms
                     if (i + 1 < ordered.Count)
                     {
                         var tail = ordered[i + 1];
-                        head.IsLongNote = true;
-                        head.LongNoteEndTick = tail.Tick;
-                        head.LongNoteEndTimeSeconds = tail.TimeSeconds;
-                        head.LongNoteEndSamplePosition = tail.SamplePosition;
-                        toRemove.Add(tail);
-                        paired++;
+                        if (tail.Tick <= head.Tick)
+                        {
+                            head.IsLongNote = false;
+                            toRemove.Add(tail);
+                            orphan++;
+                        }
+                        else
+                        {
+                            head.IsLongNote = true;
+                            head.LongNoteEndTick = tail.Tick;
+                            head.LongNoteEndTimeSeconds = tail.TimeSeconds;
+                            head.LongNoteEndSamplePosition = tail.SamplePosition;
+                            toRemove.Add(tail);
+                            paired++;
+                        }
                     }
                     else
                     {
@@ -870,8 +923,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                     // Tail 전용 LNOBJ 개체는 항상 단타로 남기지 않고 제거한다.
                     toRemove.Add(tail);
 
-                    // 바로 앞 노트가 없거나 이미 Tail로 소비된 경우 고아 Tail로 처리한다.
-                    if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || tail.Tick <= orderedNotes[i - 1].Tick)
+                    // 바로 앞 노트가 없거나 이미 Tail로 소비되었거나 이미 롱노트인 경우 고아 Tail로 처리한다.
+                    if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
                     {
                         orphanTails++;
                         continue;
@@ -935,6 +988,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                 note.KeysoundFile = wavFile;
 
+                if (note.IsLongNote) continue; // 이미 5x/6x LN 또는 #LNOBJ로 확정된 롱노트는 키음 Tail로 소비하지 않는다.
                 if (ContainsAny(wavFile, HoldEndKeywords)) { note.IsHoldEnd = true; endCount++; }
                 else if (ContainsAny(wavFile, HoldStartKeywords)) { note.IsHoldStart = true; startCount++; }
             }
@@ -964,7 +1018,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     while (tailSearchIdx < ordered.Count)
                     {
                         var candidate = ordered[tailSearchIdx];
-                        if (!candidate.IsHoldEnd || consumedTails.Contains(candidate) || candidate.Tick <= head.Tick)
+                        if (!candidate.IsHoldEnd || candidate.IsLongNote || consumedTails.Contains(candidate) || candidate.Tick <= head.Tick)
                         {
                             tailSearchIdx++;
                             continue;

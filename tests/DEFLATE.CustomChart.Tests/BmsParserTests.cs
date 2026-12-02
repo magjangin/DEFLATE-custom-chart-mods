@@ -383,5 +383,65 @@ namespace DEFLATE_custom_chart.Tests
             Assert.All(chart.Notes, n => Assert.True(n.IsLongNote));
             Assert.Equal(2, chart.HoldPairedCount);
         }
+
+        [Fact]
+        public void SecondsToSample은_경계값과_반올림_및_오버플로우를_안전하게_처리한다()
+        {
+            Assert.Equal(0, BmsParser.SecondsToSample(-1.0, 44100));
+            Assert.Equal(0, BmsParser.SecondsToSample(double.NaN, 44100));
+            Assert.Equal(0, BmsParser.SecondsToSample(double.PositiveInfinity, 44100));
+            Assert.Equal(0, BmsParser.SecondsToSample(1.0, 0));
+            Assert.Equal(0, BmsParser.SecondsToSample(1.0, -44100));
+            Assert.Equal(int.MaxValue, BmsParser.SecondsToSample(1e10, 44100));
+            Assert.Equal(44100, BmsParser.SecondsToSample(1.0, 44100));
+            Assert.Equal(48000, BmsParser.SecondsToSample(1.0, 48000));
+        }
+
+        [Fact]
+        public void 동일_틱_5x_LN_노트는_잘못_페어링되지_않고_단타로_정리된다()
+        {
+            // 같은 마디 같은 틱에 51 채널이 두 번 겹쳐 나와도 길이 0 롱노트로 HoldPairedCount가 오르지 않아야 함
+            var chart = Parse(
+                "#BPM 120",
+                "#00051:01",
+                "#00051:01");
+
+            var note = Assert.Single(chart.Notes);
+            Assert.False(note.IsLongNote);
+            Assert.Equal(0, chart.HoldPairedCount);
+            Assert.Equal(1, chart.HoldOrphanHeadCount);
+        }
+
+        [Fact]
+        public void LNOBJ는_이미_롱노트인_선행_노트를_덮어쓰지_않고_고아_Tail로_제거된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#LNOBJ ZZ",
+                "#00016:01ZZZZ"); // 01~첫 ZZ가 롱노트가 된 뒤 두 번째 ZZ는 고아 Tail이어야 함
+
+            var note = Assert.Single(chart.Notes);
+            Assert.True(note.IsLongNote);
+            Assert.Equal(1, chart.HoldPairedCount);
+            Assert.Equal(1, chart.HoldOrphanTailCount);
+        }
+
+        [Fact]
+        public void 무키음_차트에서도_3자리_BPM_STOP_정의가_있으면_3자리_노트폭으로_감지한다()
+        {
+            var chart = Parse(
+                "#BPM 60",
+                "#BPM001 120",
+                "#STOP002 96",
+                "#00008:001",
+                "#00009:002",
+                "#00116:001");
+
+            Assert.Equal(3, chart.Header.NoteValueWidth);
+            Assert.Equal(120f, chart.Header.BpmTable["001"]);
+            Assert.Equal(96.0, chart.Header.StopTable["002"]);
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(3.0, note.TimeSeconds, 6);
+        }
     }
 }

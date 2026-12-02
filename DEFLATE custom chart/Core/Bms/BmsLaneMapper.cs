@@ -112,9 +112,30 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>채널 + 키음 파일명 ➔ 게임 레인 ID. 노트 채널이 아니면 null.</summary>
         public static string ResolveGameLane(string channel, string keysoundFile)
         {
+            return ResolveGameLane(channel, IsKickSnareKeysound(keysoundFile));
+        }
+
+        /// <summary>채널 + 사전 판정된 킥·스네어 여부 ➔ 게임 레인 ID. 노트 채널이 아니면 null.</summary>
+        public static string ResolveGameLane(string channel, bool isKickSnare)
+        {
             if (string.IsNullOrEmpty(channel) || !ChannelToColumn.TryGetValue(channel, out int column)) return null;
             if (column == 0) return Drop;
-            return IsKickSnareKeysound(keysoundFile) ? KickSnareByColumn[column - 1] : HiHatByColumn[column - 1];
+            return isKickSnare ? KickSnareByColumn[column - 1] : HiHatByColumn[column - 1];
+        }
+
+        /// <summary>키음 파일명이 특정 킥·스네어 레인 이름(예: "kick_left")을 담고 있으면 그 레인 이름을, 없으면 null을 돌려줍니다.</summary>
+        public static string FindKickSnareLaneHint(string keysoundFile)
+        {
+            if (string.IsNullOrEmpty(keysoundFile)) return null;
+            string name = Path.GetFileNameWithoutExtension(keysoundFile);
+            foreach (var lane in KickSnareByColumn)
+            {
+                if (name.IndexOf(lane, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return lane;
+                }
+            }
+            return null;
         }
 
         /// <summary>
@@ -124,16 +145,11 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// </summary>
         public static string KeysoundLaneHintMismatch(string keysoundFile, string assignedLane)
         {
-            if (string.IsNullOrEmpty(keysoundFile) || string.IsNullOrEmpty(assignedLane)) return null;
-            string name = Path.GetFileNameWithoutExtension(keysoundFile);
-            foreach (var lane in KickSnareByColumn)
-            {
-                if (name.IndexOf(lane, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return string.Equals(lane, assignedLane, StringComparison.OrdinalIgnoreCase) ? null : lane;
-                }
-            }
-            return null;
+            if (string.IsNullOrEmpty(assignedLane)) return null;
+            string hintLane = FindKickSnareLaneHint(keysoundFile);
+            return hintLane != null && !string.Equals(hintLane, assignedLane, StringComparison.OrdinalIgnoreCase)
+                ? hintLane
+                : null;
         }
 
         /// <summary>BMS 노트가 들어갈 게임 레인. 파서가 키음까지 보고 정한 값(ResolvedLane)을 우선합니다.</summary>
