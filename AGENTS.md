@@ -28,6 +28,7 @@ dotnet run --project SignatureDumper -c Release --framework net8.0
 
 # 단위 테스트 · 훅 대조 · 게임 실행
 dotnet test tests/DEFLATE.CustomChart.Tests
+python -m unittest discover -s tools -p "test_*.py"
 python tools/check_hook_targets.py
 Start-Process "steam://rungameid/3921360"
 
@@ -45,10 +46,10 @@ Start-Process "steam://rungameid/3921360"
 | 작업 영역 | 문서 | 포함 내용 |
 |---|---|---|
 | 환경 · 분석 · 빌드 · 릴리즈 | [environment-and-build.md](docs/handover/environment-and-build.md) | App/Build ID, Unity/MelonLoader, `.acf`/롤백, `SignatureDumper`, 배포·릴리즈 |
-| 후킹 타깃 & 주입 | [hook-targets.md](docs/handover/hook-targets.md) | 곡 목록·씬·BGM/BGA·BMS 레인/라인바·드롭·세이브 차단 15개 훅 시그니처 |
+| 후킹 타깃 & 주입 | [hook-targets.md](docs/handover/hook-targets.md) | 곡 목록·씬·BGM/BGA·BMS 레인/라인바·드롭·잠금해제·세이브 차단 16개 핵심 훅 그룹(65패치) |
 | 설계 의도 & 내성 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제, 씬 컨텍스트, 11계층 내성, 스모크/단위 테스트, `LogLevel` |
 | 실패 사례 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP/Harmony/BMS/BGM/BGA/스모크 테스트 함정과 해결책 |
 | 업데이트 복구 | [update-playbook.md](docs/handover/update-playbook.md) | 로그 진단 → 재덤프 → `check_hook_targets.py` → 단일 지점 수정 → 검증 |
-| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.20 심층 감사 및 테스트 변경 이력 |
+| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.25 심층 감사 및 테스트 변경 이력 |
 | BMS 매핑 규격 | [bms_mapping_spec.md](docs/bms_mapping_spec.md) | BMS 채널(`16`/`11`~`14`)·키음 기반 레인, 홀드·라인바 규격 |
 | 기술 문서 색인 | [docs/README.md](docs/README.md) | `CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `drop_note_analysis.md` |

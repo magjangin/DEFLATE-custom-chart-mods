@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.25] - 2026-12-04
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `BmsChart` 레인 집계/인덱싱 회귀 테스트 & 저장소 전역 문서·교차 링크 최종 정렬
+- **`BmsChart` 레인 분배·지연 인덱싱 단위 테스트 보강 (`BmsParserTests`):**
+  - `DescribeLaneDistribution`의 하이햇/킥·스네어(1~4열)/드롭 집계 포맷 검증 테스트 추가.
+  - `GetNotesForLane`의 `null`/빈 문자열/미지 레인, 대소문자 무시 조회(`"HIHAT_1"`), 직접 `Notes.Add(...)` 시 지연 레인 인덱싱 구축 검증 테스트 추가.
+- **전역 문서 교차 링크 및 현행 수치 정합화 (`docs/` / `README.md` / `AGENTS.md`):**
+  - `docs/handover/dead-ends.md`·`docs/handover/update-playbook.md`의 단독 `§...` 표기를 클릭 가능한 상대 Markdown 링크로 통일.
+  - `README.md`, `AGENTS.md`, `docs/README.md`, `docs/CUSTOM_CHART_FOUNDATION.md`, `docs/handover/rationale-and-design.md`, `docs/handover/hook-targets.md`의 훅 수(`65개`, `63 OK / 2 SKIP`), C#(`126개`)·Python(`5개`) 테스트 수, 감사 버전(`v1.1.25`, 24차) 일괄 최신화.
+
+### 테스트 & 품질
+- C# 단위 테스트 **126개**(`126/126`) + Python 툴링 `unittest` **5개**(`5/5`) 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.24] - 2026-12-04
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
