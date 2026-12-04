@@ -438,9 +438,11 @@ namespace DEFLATE_custom_chart.Hooks
                     var players = __instance.GetComponentsInChildren<VideoPlayer>(true);
                     if (players != null)
                     {
+                        bool hasCustomBga = !string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl);
                         foreach (var vp in players)
                         {
-                            HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
+                            if (hasCustomBga) HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
+                            else HwaAssetManager.MuteVideoPlayer(vp);
                         }
                     }
                 }
@@ -463,8 +465,9 @@ namespace DEFLATE_custom_chart.Hooks
 
                     if (!HwaAssetManager.IsTargetTrackActive) return;
 
+                    bool hasCustomBga = !string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl);
                     var players = __instance.GetComponentsInChildren<VideoPlayer>(true);
-                    if (players == null || players.Length == 0)
+                    if (hasCustomBga && (players == null || players.Length == 0))
                     {
                         players = UnityEngine.Object.FindObjectsOfType<VideoPlayer>();
                     }
@@ -472,7 +475,8 @@ namespace DEFLATE_custom_chart.Hooks
                     {
                         foreach (var vp in players)
                         {
-                            HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
+                            if (hasCustomBga) HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
+                            else HwaAssetManager.MuteVideoPlayer(vp);
                         }
                     }
                 }
