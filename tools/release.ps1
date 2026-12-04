@@ -48,9 +48,14 @@ if ($LASTEXITCODE -ne 0) { throw "단위 테스트 실패" }
 $decompiledDir = Join-Path $root "Decompiled"
 $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
 if ($pythonCmd) {
-    $pyTestOut = & $pythonCmd.Source -m unittest discover -s (Join-Path $root "tools") -p "test_*.py" 2>&1
+    # unittest는 진행/요약 결과를 stderr로 출력하므로 PS 5.1에서 ErrorActionPreference=Stop 예외로 취급되지 않도록 Continue 구간에서 종료 코드만 판정
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $pyTestOut = & $pythonCmd.Source -m unittest discover -s (Join-Path $root "tools") -p "test_*.py" 2>&1 | ForEach-Object { "$_" }
+    $pyTestExit = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
     $pyTestOut | Write-Host
-    if ($LASTEXITCODE -ne 0) { throw "Python 툴링 단위 테스트 실패" }
+    if ($pyTestExit -ne 0) { throw "Python 툴링 단위 테스트 실패" }
 
     if (Test-Path $decompiledDir) {
         $hookCheckOut = & $pythonCmd.Source (Join-Path $root "tools\check_hook_targets.py") 2>&1
