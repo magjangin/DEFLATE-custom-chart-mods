@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1) 버전 일치 확인: DeflateMod.Version = CHANGELOG.md 최상단 ## [버전] = AssemblyInfo AssemblyVersion(앞 3자리)
-  2) dotnet test (tests/, 게임 불필요) → check_hook_targets.py → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
+  2) dotnet test (tests/, 게임 불필요) → python unittest (tools/) → check_hook_targets.py → SignatureDumper 빌드 → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
   3) dist\DEFLATE custom chart.dll 복사 + SHA256 + 릴리즈 노트 초안 생성
   -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 
@@ -44,13 +44,19 @@ $testOut = & dotnet test $testProj -c Release -nologo 2>&1
 $testOut | Write-Host
 if ($LASTEXITCODE -ne 0) { throw "단위 테스트 실패" }
 
-# ── 2b. 훅 대상 시그니처 대조 (Decompiled/와 python이 모두 있을 때) ──
+# ── 2b. 훅 검증 도구 단위 테스트 & 시그니처 대조 ──
 $decompiledDir = Join-Path $root "Decompiled"
 $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
-if ((Test-Path $decompiledDir) -and $pythonCmd) {
-    $hookCheckOut = & $pythonCmd.Source (Join-Path $root "tools\check_hook_targets.py") 2>&1
-    $hookCheckOut | Write-Host
-    if ($LASTEXITCODE -ne 0) { throw "훅 대상 시그니처 대조 실패 (check_hook_targets.py)" }
+if ($pythonCmd) {
+    $pyTestOut = & $pythonCmd.Source -m unittest discover -s (Join-Path $root "tools") -p "test_*.py" 2>&1
+    $pyTestOut | Write-Host
+    if ($LASTEXITCODE -ne 0) { throw "Python 툴링 단위 테스트 실패" }
+
+    if (Test-Path $decompiledDir) {
+        $hookCheckOut = & $pythonCmd.Source (Join-Path $root "tools\check_hook_targets.py") 2>&1
+        $hookCheckOut | Write-Host
+        if ($LASTEXITCODE -ne 0) { throw "훅 대상 시그니처 대조 실패 (check_hook_targets.py)" }
+    }
 }
 
 # ── 2c. SignatureDumper 빌드 검증 (멀티타깃 경고 0 / 오류 0) ──
