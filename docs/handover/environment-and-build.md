@@ -57,12 +57,13 @@ Start-Process "steam://rungameid/3921360"
 
 ### 릴리즈 (`tools/release.ps1`, 게임이 설치된 PC에서 실행)
 ```powershell
-.\tools\release.ps1            # 버전 일치 확인 + 단위 테스트 + 훅 대조 + SignatureDumper 빌드 + Release 빌드(-warnaserror) → dist\DEFLATE custom chart.dll + 노트 초안
+.\tools\release.ps1            # 버전 일치 확인 + C#·Python 단위 테스트 + 훅 대조 + SignatureDumper 빌드 + Release 빌드(-warnaserror) → dist\DEFLATE custom chart.dll + 노트 초안
 .\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 ```
 - **버전 동기화 3곳:** `Core/DeflateMod.cs`의 `DeflateMod.Version`(MelonInfo·시작 배너가 사용), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 최상단 `## [버전]`. 하나라도 다르거나 태그가 이미 있으면 스크립트가 멈춥니다.
 - **릴리즈 에셋:** `DEFLATE custom chart.dll` 하나만 직접 올립니다(게임 파일·디컴파일 산출물 금지). `dist/`는 gitignore 대상입니다.
-- **CI 제약:** 빌드는 게임 interop DLL이 필요해 클라우드/CI에서는 불가합니다(GitHub Actions는 오프라인 단위 테스트 + `SignatureDumper` net8.0 빌드 + `check_hook_targets.py` 문법 검사 실행).
+- **CI 제약:** 빌드는 게임 interop DLL이 필요해 클라우드/CI에서는 불가합니다(GitHub Actions는 오프라인 C# 단위 테스트 + `SignatureDumper` net8.0 빌드 + `check_hook_targets.py` 문법 검사 및 `python -m unittest discover -s tools -p "test_*.py"` 실행).
+- **구조화 훅 리포트:** `python tools/check_hook_targets.py --json`으로 CI/스크립트 파싱용 JSON 요약 및 항목 목록을 얻을 수 있습니다.
 
 ### 배포 경로
 - 빌드 완료 시 `.csproj`의 `DeployToMods` 타깃에 의해 자동 복사: `$(GameDir)Mods\DEFLATE custom chart.dll`
