@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace SignatureDumper
@@ -80,20 +80,22 @@ namespace SignatureDumper
             var csFiles = Directory.GetFiles(decompiledDir, "*.cs", SearchOption.AllDirectories);
             Console.WriteLine($"Scanning {csFiles.Length} decompiled C# source files...");
 
-            var compiledPatterns = MultiplayerKeywords
-                .Select(kw => (Keyword: kw, Pattern: new Regex($@"\b{kw}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled)))
-                .ToArray();
+            var combinedPattern = new Regex(
+                $@"\b({string.Join("|", MultiplayerKeywords)})\b",
+                RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
             int matchCount = 0;
+            var matchedInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var file in csFiles)
             {
                 string content = File.ReadAllText(file);
-                for (int i = 0; i < compiledPatterns.Length; i++)
+                matchedInFile.Clear();
+                foreach (Match m in combinedPattern.Matches(content))
                 {
-                    if (compiledPatterns[i].Pattern.IsMatch(content))
+                    if (matchedInFile.Add(m.Value))
                     {
-                        Console.WriteLine($"  [Match] {Path.GetFileName(file)} -> '{compiledPatterns[i].Keyword}'");
+                        Console.WriteLine($"  [Match] {Path.GetFileName(file)} -> '{m.Value}'");
                         matchCount++;
                     }
                 }

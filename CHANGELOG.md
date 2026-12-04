@@ -2,6 +2,24 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.24] - 2026-12-04
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 훅 검증 툴링 JSON·단위 테스트 · CI/릴리즈 Python 게이트 · `SignatureDumper` 스캔 최적화
+- **훅 시그니처 검증기 리팩토링 & `--json` 출력 (`tools/check_hook_targets.py`):**
+  - `index_dump(dump_dir)`/`parse_hooks(hooks_dir)`를 인자화하고 핵심 로직을 `analyze_hooks(...)`로 분리, `with open(...)` 적용.
+  - `--json` 옵션 추가(총계/상태별 `items` JSON 리포트 출력, 종료 코드 규칙 기존과 동일).
+- **Python 툴링 회귀 테스트 & CI/릴리즈 게이트 (`tools/test_check_hook_targets.py` / `.github/workflows/offline-tests.yml` / `tools/release.ps1`):**
+  - `CheckHookTargetsTests` (`unittest`) **5개** 신설(타입 정규화, 중첩 제네릭 파라미터 분할, 오버로드 필터·`MISSING`/`OVERLOADED`/`PARAM`/`GUARD_MISMATCH`/`SKIP` 종단 검증).
+  - CI 및 `tools/release.ps1`에 `python -m unittest discover -s tools -p "test_*.py"` 자동 실행 추가.
+- **`SignatureDumper` 멀티플레이 지표 스캔 병목/할당 제거 (`SignatureDumper/Program.cs`):**
+  - 파일마다 19개 개별 정규식을 순회하던 `compiledPatterns`를 단일 통합 컴파일 정규식과 재사용 `HashSet<string>` 매칭으로 교체하고 미사용 `using System.Linq;` 제거.
+
+### 테스트 & 품질
+- C# 단위 테스트 **124개**(`124/124`) + Python 툴링 `unittest` **5개**(`5/5`) 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` & `--json` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.23] - 2026-12-04
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

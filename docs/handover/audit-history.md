@@ -32,6 +32,7 @@
 > **v1.1.21 (2026-12-04, 20차 심층 감사):** `SteamManifestParser` 순수 .NET 분리 · `NoteObject.noteType` 열거형 직접 참조 제거 · `LoadingSceneHooks`/`Panel_Result`/`Bank_PV_Ctrl` 내성 리플렉션 통일 · `GameData.IsTrackUnlockedOrFree` 커스텀 곡 잠금 해제 보장 훅 추가(총 65훅: `63 OK + 2 SKIP`, 문제 0건) · 단위 테스트 108개(전체 통과). §29 참고.
 > **v1.1.22 (2026-12-04, 21차 심층 감사):** `SongAssetRules` 순수 .NET 분리 · `CustomTrackWrapper`에 `TitleReading`/`PvKey`/`IsNewSong` 추가 및 BGA 없는 곡 `PvKey` 초기화 · `Panel_Result` BGA 없을 때 `FindObjectsOfType` 생략 및 음소거 · 단위 테스트 122개(전체 통과). §30 참고
 > **v1.1.23 (2026-12-04, 22차 심층 감사):** `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/할당 최적화 · `InGameRhythmHooks` 차트 반환 재사용·리스트 용량 예약 · `LoadingSceneHooks` 중복 BGM 프리로드 차단 · `CustomSongLibrary.LogCatalog` LINQ 제거 · 단위 테스트 124개(전체 통과). §31 참고.
+> **v1.1.24 (2026-12-04, 23차 심층 감사):** `check_hook_targets.py` `analyze_hooks`/`--json` 추가 · `tools/test_check_hook_targets.py`(Python `unittest` 5개) 및 CI/릴리즈 Python 게이트 확장 · `SignatureDumper` `AnalyzeMultiplayer` 단일 통합 정규식 전환/LINQ 제거 · C# 124/124 + Python 5/5 통과. §32 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -65,6 +66,7 @@
 | v1.1.21 | 20차 심층 감사·매니페스트/내성 | `SteamManifestParser` 분리, `NoteObject.noteType` 열거형 비의존·`LoadingUi`/`ResultPanel`/`PvCtrl` 내성 통일, `IsTrackUnlockedOrFree` 훅(65훅 `63 OK + 2 SKIP`), 테스트 108개. §29 참고 |
 | v1.1.22 | 21차 심층 감사·에셋규칙/복제 | `SongAssetRules` 분리, `CustomTrackWrapper` `TitleReading`/`PvKey`/`IsNewSong`·BGA 없는 곡 `PvKey` 초기화, `Panel_Result` BGA 없을 때 씬 스캔 생략·음소거, 테스트 122개. §30 참고 |
 | v1.1.23 | 22차 심층 감사·파서/인게임 병목 | `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/지연 할당·`Capacity`, `InGameRhythmHooks` 중복 차트 조회·재할당 제거, `LoadingSceneHooks` BGM 프리로드 가드, `CustomSongLibrary` LINQ 제거, 테스트 124개. §31 참고 |
+| v1.1.24 | 23차 심층 감사·툴링/테스트/스캐너 | `check_hook_targets.py` `--json`/`analyze_hooks`, `test_check_hook_targets.py`(Python 5개) 및 CI/릴리즈 게이트, `SignatureDumper` `AnalyzeMultiplayer` 단일 정규식 전환, C# 124+Python 5 통과. §32 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -639,3 +641,24 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`), 단위 테스트 124/124.
+
+---
+
+## 32. 23차 심층 감사 기록 (2026-12-04, v1.1.24)
+
+범위: `check_hook_targets.py` 구조화 리포트 및 단위 테스트 구축, CI·릴리즈 Python 게이트 확장, `SignatureDumper` 스캔 루프 최적화.
+
+**적용한 변경**
+- `tools/check_hook_targets.py`:
+  - `index_dump(dump_dir)`·`parse_hooks(hooks_dir)` 인자화 및 `analyze_hooks(hooks_dir, dump_dir)` 분리, `with open(...)` 리소스 정리.
+  - `--json` 플래그 추가(요약 + 항목별 `items` JSON 출력, 종료 코드 정책 동일 유지).
+- `tools/test_check_hook_targets.py` & CI & `tools/release.ps1`:
+  - Python `unittest` 스위트 **5개** 신설(`normalize_type_name`, `split_params`, `dump_param_types`, `extract_overload_types`, 임시 디렉터리 `analyze_hooks` 전 상태 검증).
+  - `.github/workflows/offline-tests.yml`과 `tools/release.ps1`에 `python -m unittest discover -s tools -p "test_*.py"` 게이트 추가.
+- `SignatureDumper/Program.cs`:
+  - `AnalyzeMultiplayer`의 19중 정규식 루프를 단일 통합 컴파일 정규식과 재사용 `HashSet<string>` 매칭으로 통합하고 `using System.Linq;` 제거.
+- 문서:
+  - `docs/handover/environment-and-build.md`, `docs/handover/update-playbook.md`, `CHANGELOG.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, C# 단위 테스트 124/124, Python `unittest` 5/5, `check_hook_targets.py` 및 `--json` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`).
