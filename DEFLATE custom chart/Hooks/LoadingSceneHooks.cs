@@ -129,7 +129,8 @@ namespace DEFLATE_custom_chart.Hooks
 
                     ApplyLoadingUiMetadata(__instance);
 
-                    if (HwaAssetManager.IsTargetTrackActive && !string.IsNullOrEmpty(HwaAssetManager.BgmFilePath))
+                    var active = HwaAssetManager.Active;
+                    if (active != null && active.BgmClip == null && !active.IsBgmLoading && !string.IsNullOrEmpty(active.BgmFilePath))
                     {
                         ModLog.Verbose("[로딩 씬] 커스텀 BGM 사전 로딩(Preload) 시작!");
                         MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmCoroutine(null, false));

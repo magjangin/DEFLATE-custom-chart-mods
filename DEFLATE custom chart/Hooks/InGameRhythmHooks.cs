@@ -390,11 +390,11 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
-        private static void PopulateCustomDropEvents(RhythmGameController instance, Koreography koreo, string source)
+        private static BmsChart PopulateCustomDropEvents(RhythmGameController instance, Koreography koreo, string source)
         {
-            if (instance == null) return;
+            if (instance == null) return null;
             EnsureActiveTrackFromGameData(instance);
-            if (!HwaAssetManager.IsTargetTrackActive) return;
+            if (!HwaAssetManager.IsTargetTrackActive) return null;
 
             if (instance.dropEventSamples != null) instance.dropEventSamples.Clear();
             if (instance.processedDropSamples != null) instance.processedDropSamples.Clear();
@@ -414,6 +414,7 @@ namespace DEFLATE_custom_chart.Hooks
                 SmokeTest.RecordDropInjection(instance.dropEventSamples.Count);
                 ModLog.Verbose($"  - [BMS 14번 채널] ({source}) 커스텀 드롭(Drop) 노트 샘플 {instance.dropEventSamples.Count}개 dropEventSamples 주입 완료!");
             }
+            return bmsChart;
         }
 
         [HarmonyPatch(typeof(RhythmGameController), "InitializeKoreographyTracks")]
@@ -447,10 +448,9 @@ namespace DEFLATE_custom_chart.Hooks
                         ApplyCustomClipToKoreography(koreo);
                         EnsureInGameCustomBgm(__instance, "InitializeKoreographyTracks");
 
-                        // 1~2. 드롭 심벌 전용 독립 배열 초기화 및 BMS 14번 채널 주입
-                        PopulateCustomDropEvents(__instance, koreo, "InitializeKoreographyTracks");
+                        // 1~2. 드롭 심벌 전용 독립 배열 초기화 및 BMS 14번 채널 주입 (반환 차트 재사용)
+                        var bmsChart = PopulateCustomDropEvents(__instance, koreo, "InitializeKoreographyTracks");
 
-                        var bmsChart = GetActiveChartForGame(__instance);
                         // 3. Koreography 원본 차트 트랙 중 hihat_3 이외 트랙의 mEventList 클리어
                         if (koreo.Tracks != null && bmsChart == null)
                         {
@@ -553,6 +553,7 @@ namespace DEFLATE_custom_chart.Hooks
                 if (targetLane != null)
                 {
                     var laneNotes = bmsChart.GetNotesForLane(targetLane);
+                    if (laneNotes.Count > 0) events.Capacity = laneNotes.Count;
                     int holdCount = 0;
                     int targetSampleRate = TimelineSampleRate(koreo, bmsChart);
                     int tapDurationSamples = (int)(targetSampleRate * 0.1f);
@@ -780,7 +781,7 @@ namespace DEFLATE_custom_chart.Hooks
                 IPayload beatPayload = beatKey != null ? payloadSamples[beatKey] : null;
 
                 // 2. BMS 마디선/박자선 ➔ KoreographyEvent
-                var events = new Il2CppSystem.Collections.Generic.List<KoreographyEvent>();
+                var events = new Il2CppSystem.Collections.Generic.List<KoreographyEvent>(bmsChart.BarLines.Count);
                 int measureLines = 0;
                 int targetSampleRate = TimelineSampleRate(controller != null ? controller.playingKoreo : (lane.gameController != null ? lane.gameController.playingKoreo : null), bmsChart);
                 foreach (var bar in bmsChart.BarLines)

@@ -2,6 +2,26 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.23] - 2026-12-04
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### BMS 파서/인게임 주입 할당·중복 조회 제거 & 프리로드·카탈로그 최적화
+- **BMS 파싱 안정성·할당 절감 (`BmsParser`):**
+  - `#PLAYLEVEL`/`#PLAYER`/`#LNTYPE` 파싱에 `NumberStyles.Integer` + `CultureInfo.InvariantCulture`를 적용.
+  - `BranchState`에 `HasUnclosedFrames`/`UnclosedFrameCount`를 추가해 `#ENDIF` 없이 끝난 `#IF` 블록 시 `chart.Warnings` 경고 기록.
+  - `GenerateNotes`에서 `chart.Notes.Capacity` 사전 예약, `PairLongNotesFromLnChannels`/`PairLongNotes`/`PairHoldNotesByKeysound`의 `toRemove` `HashSet` 지연 할당으로 불필요한 메모리 할당 감소.
+- **인게임 차트/이벤트 용량 예약 & 중복 조회 제거 (`InGameRhythmHooks`):**
+  - `PopulateCustomDropEvents`가 활성 `BmsChart`를 반환해 `InitializeKoreographyTracks`에서 `GetActiveChartForGame` 2회 호출 제거.
+  - `BuildBmsLaneEvents`·`BuildBmsLineBarEvents`에서 `Il2CppSystem.Collections.Generic.List<KoreographyEvent>` 초기 용량 사전 예약.
+- **로딩 프리로드 가드 & 카탈로그 로깅 (`LoadingSceneHooks` / `CustomSongLibrary`):**
+  - `LoadingGamePlay.Start`에서 이미 `BgmClip`이 캐시되었거나 `IsBgmLoading` 중이면 중복 BGM 프리로드 코루틴을 시작하지 않도록 가드.
+  - `CustomSongLibrary.LogCatalog`의 `Entries.GroupBy(...)` LINQ 호출을 단일 패스 `Dictionary` 그룹화로 교체해 시작 시 LINQ 할당 및 `using System.Linq;` 제거.
+
+### 테스트 & 품질
+- `BmsParserTests` 2개 케이스(미종료 `#IF` 경고, `#PLAYLEVEL`/`#PLAYER`/`#LNTYPE` 정수 파싱) 추가 → 총 **124개** 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.22] - 2026-12-04
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
