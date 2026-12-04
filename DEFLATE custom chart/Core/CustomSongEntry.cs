@@ -23,27 +23,10 @@ namespace DEFLATE_custom_chart.Core
         public string FolderName { get; private set; }
 
         /// <summary>디렉터리 경로에서 DirectoryInfo 할당 없이 마지막 폴더 이름만 추출합니다.</summary>
-        public static string GetDirectoryName(string path)
-        {
-            if (string.IsNullOrEmpty(path)) return string.Empty;
-            string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string name = Path.GetFileName(trimmed);
-            return string.IsNullOrEmpty(name) ? trimmed : name;
-        }
+        public static string GetDirectoryName(string path) => SongAssetRules.GetDirectoryName(path);
 
         /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
-        public static string BuildFileUri(string filePath)
-        {
-            if (string.IsNullOrEmpty(filePath)) return string.Empty;
-            try
-            {
-                return new Uri(Path.GetFullPath(filePath)).AbsoluteUri;
-            }
-            catch
-            {
-                return "file:///" + filePath.Replace('\\', '/');
-            }
-        }
+        public static string BuildFileUri(string filePath) => SongAssetRules.BuildFileUri(filePath);
 
         // 에셋 파일 경로
         public string BgmFilePath { get; private set; }
@@ -96,47 +79,11 @@ namespace DEFLATE_custom_chart.Core
         private UnityWebRequest _bgmRequest;
         public bool IsBgmLoading => _isBgmLoading;
 
-        private static readonly string[] BgmKeywords = { "music", "bgm", "song", "track", "audio" };
-
         private CustomSongEntry(string folderPath, string albumFolderName)
         {
             FolderPath = folderPath;
             AlbumFolderName = albumFolderName;
             FolderName = GetDirectoryName(folderPath);
-        }
-
-        private static readonly string[] CoverKeywords = { "cover", "jacket", "thumbnail", "thumb", "커버", "자켓" };
-        private static readonly string[] BgaKeywords = { "pv", "bga", "video", "movie", "영상" };
-
-        /// <summary>커버 후보 순위: 이름에 커버 키워드가 있는 PNG/JPG = 2, 그 외 PNG = 1, 그 외(JPG) = 0(후보 아님).</summary>
-        private static int CoverRank(string path)
-        {
-            string name = Path.GetFileNameWithoutExtension(path);
-            foreach (var kw in CoverKeywords)
-            {
-                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return 2;
-            }
-            return string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-        }
-
-        /// <summary>BGA 비디오 후보 순위: .mp4/.webm/.mov/.m4v 지원. 이름에 키워드가 있으면 2, 없으면 1, 비디오가 아니면 0.</summary>
-        private static int BgaRank(string path)
-        {
-            string ext = Path.GetExtension(path);
-            if (string.IsNullOrEmpty(ext)) return 0;
-
-            bool isSupported = string.Equals(ext, ".mp4", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(ext, ".webm", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(ext, ".mov", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(ext, ".m4v", StringComparison.OrdinalIgnoreCase);
-            if (!isSupported) return 0;
-
-            string name = Path.GetFileNameWithoutExtension(path);
-            foreach (var kw in BgaKeywords)
-            {
-                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return 2;
-            }
-            return 1;
         }
 
         private static long SafeFileLength(string path)
@@ -149,16 +96,6 @@ namespace DEFLATE_custom_chart.Core
             {
                 return 0;
             }
-        }
-
-        private static bool HasBgmKeyword(string fileNameWithoutExt)
-        {
-            if (string.IsNullOrEmpty(fileNameWithoutExt)) return false;
-            foreach (var kw in BgmKeywords)
-            {
-                if (fileNameWithoutExt.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            }
-            return false;
         }
 
         /// <summary>
@@ -216,29 +153,23 @@ namespace DEFLATE_custom_chart.Core
                 string ext = Path.GetExtension(f);
                 if (string.IsNullOrEmpty(ext)) continue;
 
-                bool isOgg = string.Equals(ext, ".ogg", StringComparison.OrdinalIgnoreCase);
-                if (isOgg || string.Equals(ext, ".wav", StringComparison.OrdinalIgnoreCase) || string.Equals(ext, ".mp3", StringComparison.OrdinalIgnoreCase))
+                bool isOgg = SongAssetRules.IsOggExtension(ext);
+                if (SongAssetRules.IsSupportedAudioExtension(ext))
                 {
                     // 이미 .ogg가 확정되었으면 비-.ogg 키음 파일(.wav 등)은 즉시 건너뛰어 FileInfo/문자열 할당을 피한다.
                     if (bestBgm != null && bestIsOgg && !isOgg) continue;
 
-                    bool hasKeyword = HasBgmKeyword(Path.GetFileNameWithoutExtension(f));
+                    bool hasKeyword = SongAssetRules.HasBgmKeyword(Path.GetFileNameWithoutExtension(f));
                     if (bestBgm != null && isOgg == bestIsOgg && bestHasKeyword && !hasKeyword) continue;
 
-                    bool better;
                     long size = -1;
-                    if (bestBgm == null || isOgg != bestIsOgg || hasKeyword != bestHasKeyword)
-                    {
-                        better = bestBgm == null || (isOgg != bestIsOgg ? isOgg : hasKeyword);
-                    }
-                    else
+                    if (bestBgm != null && isOgg == bestIsOgg && hasKeyword == bestHasKeyword)
                     {
                         if (bestSize < 0) bestSize = SafeFileLength(bestBgm);
                         size = SafeFileLength(f);
-                        better = size > bestSize;
                     }
 
-                    if (better)
+                    if (SongAssetRules.IsBetterBgmCandidate(bestBgm != null, bestIsOgg, bestHasKeyword, bestSize, isOgg, hasKeyword, size))
                     {
                         bestBgm = f;
                         bestIsOgg = isOgg;
@@ -248,18 +179,18 @@ namespace DEFLATE_custom_chart.Core
                     continue;
                 }
 
-                int currentBgaRank = BgaRank(f);
+                int currentBgaRank = SongAssetRules.BgaRank(f);
                 if (currentBgaRank > 0 && (BgaFilePath == null || currentBgaRank > bgaRank))
                 {
                     BgaFilePath = f;
                     BgaFileUrl = BuildFileUri(f);
                     bgaRank = currentBgaRank;
                 }
-                else if (string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) || string.Equals(ext, ".jpg", StringComparison.OrdinalIgnoreCase) || string.Equals(ext, ".jpeg", StringComparison.OrdinalIgnoreCase))
+                else if (SongAssetRules.IsSupportedImageExtension(ext))
                 {
                     // 커버 이름(cover/jacket/thumbnail/thumb)이 붙은 이미지를 먼저 쓰고, 없으면 처음 나온 PNG를 쓴다.
                     // (예전에는 정렬상 첫 PNG만 잡아, BMS 배경 이미지 등이 커버로 뽑힐 수 있었음)
-                    int rank = CoverRank(f);
+                    int rank = SongAssetRules.CoverRank(f);
                     if (rank > 0 && (CoverFilePath == null || rank > coverRank))
                     {
                         CoverFilePath = f;

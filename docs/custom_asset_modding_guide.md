@@ -48,7 +48,7 @@ DEFLATE/
 | 클래스 | 역할 |
 | :--- | :--- |
 | `CustomSongLibrary` | `hwa/` 폴더 스캔, 커스텀 곡 카탈로그(`Entries`), 현재 선택된 곡(`Active`) 판정 |
-| `CustomSongEntry` | 곡 폴더 하나: 파일 분류(BGM/BGA/커버/info/BMS), info.txt·BMS 파싱, PNG 커버 스프라이트 로딩, BGM `UnityWebRequest` 비동기 로딩과 캐싱 |
+| `CustomSongEntry` | 곡 폴더 하나: 파일 분류(BGM/BGA/커버/info/BMS), info.txt·BMS 파싱, PNG 커버 스프라이트 로딩, BGM `UnityWebRequest` 비동기 로딩과 캐싱 (`SongAssetRules` 순수 규칙 사용) |
 | `HwaAssetManager` | `Active` 곡의 에셋을 훅에 노출하는 파사드 + `VideoPlayer` URL 바인딩(`ApplyCustomBga`), UI 자켓 교체(`ApplyCustomCover*`) |
 
 **곡 폴더 안의 파일 고르기 (`CustomSongEntry.ScanFiles`)**
@@ -109,8 +109,8 @@ player.Play();
 - **타겟 클래스**: `Panel_Result`, `SimpleRandomVideo`, `VideoPlayer`
 - **주입 메커니즘**:
   - `Panel_Result.GetPreviewClip` Prefix에서 결과 화면 파형/재생 미리듣기 위젯이 커스텀 BGM `AudioClip`을 직접 받도록 오버라이드합니다.
-  - `Panel_Result.Awake` Postfix에서 `GameData` 메타데이터(`Title`, `Author`, `Cover`, 난이도 별점) 재동기화, 자식 렌더러 계층구조 스캔(`ApplyCustomCoverToHierarchy`) 및 내부 `VideoPlayer` URL 바인딩을 실행합니다.
-  - `Panel_Result.ApplyText` Postfix에서 점수 표출 시점의 `VideoPlayer`에 커스텀 BGA를 재바인딩하여 배경 영상이 원본으로 되돌아가는 것을 막습니다.
+  - `Panel_Result.Awake` Postfix에서 `GameData` 메타데이터(`Title`, `Author`, `Cover`, 난이도 별점) 재동기화, 자식 렌더러 계층구조 스캔(`ApplyCustomCoverToHierarchy`) 및 내부 `VideoPlayer` URL 바인딩을 실행합니다(BGA 없는 곡은 음소거만 수행).
+  - `Panel_Result.ApplyText` Postfix에서 점수 표출 시점의 `VideoPlayer`에 커스텀 BGA를 재바인딩하여 배경 영상이 원본으로 되돌아가는 것을 막습니다(BGA 없는 곡은 씬 전체 `FindObjectsOfType` 스캔을 생략하고 자식 `VideoPlayer`만 음소거).
   - `SimpleRandomVideo.LoadVideoSmart` / `LoadVideo` 및 전역 `VideoPlayer.Play` / `Prepare` Prefix에서 커스텀 곡이 활성 상태일 때 외부 MP4 URL을 일관되게 강제 적용합니다.
 
 ---

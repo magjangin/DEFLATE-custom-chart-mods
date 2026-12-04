@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.22] - 2026-12-04
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SongAssetRules` 분리 & 복제 트랙 메타데이터·BGA 결함 수정
+- **에셋 선별/URI 규칙 순수 .NET 분리 (`Core/SongAssetRules.cs` / `CustomSongEntry`):**
+  - `CoverRank`, `BgaRank`, `HasBgmKeyword`, `IsBetterBgmCandidate`, `GetDirectoryName`, `BuildFileUri`를 순수 .NET `SongAssetRules`로 분리하고 테스트 프로젝트에 링크(`CustomSongEntry` 기존 public API는 그대로 위임).
+- **복제 트랙 정렬·신곡 배지·PV 키 누락 정리 (`CustomTrackWrapper` / `MemberFallbacks` / `SongInjectorHooks`):**
+  - `TrackTitleReading`, `pv_Key`, `isNewSong` 멤버를 `MemberFallbacks.TrackBlock`과 `CustomTrackWrapper`에 추가(`ApplySongMetadata`에서 `TitleReading = meta.Title`, `IsNewSong = false` 설정).
+  - BGA 없는 커스텀 곡 사본 생성 시 `VideoKey`와 함께 `PvKey`도 초기화해 숙주 PV 재생 경로 잔류 차단.
+- **결과 화면 BGA 없는 곡 스캔 병목 제거 & 오디오 음소거 (`AssetManagerHooks`):**
+  - `Panel_Result.Awake`/`ApplyText`에서 커스텀 BGA가 없을 때 `FindObjectsOfType<VideoPlayer>()` 씬 전체 스캔을 생략하고 자식 `VideoPlayer`만 음소거(`MuteVideoPlayer`)하도록 최적화.
+
+### 테스트 & 품질
+- `SongAssetRulesTests` 14개 케이스(`Theory` 11 + `Fact` 3) 추가 → 총 **122개** 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.21] - 2026-12-04
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
