@@ -19,5 +19,7 @@ jobs:
         run: dotnet test tests/DEFLATE.CustomChart.Tests/DEFLATE.CustomChart.Tests.csproj -c Release --logger "console;verbosity=normal"
       - name: build SignatureDumper (net8.0)
         run: dotnet build SignatureDumper/SignatureDumper.csproj -c Release --framework net8.0 -nologo -warnaserror
-      - name: check python tooling syntax
-        run: python3 -m py_compile tools/check_hook_targets.py
+      - name: check python tooling syntax and unit tests
+        run: |
+          python3 -m py_compile tools/check_hook_targets.py tools/test_check_hook_targets.py
+          python3 -m unittest discover -s tools -p "test_*.py" -v
