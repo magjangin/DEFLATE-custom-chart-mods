@@ -22,7 +22,7 @@
    - 게임 패치로 `RegenerateID()`가 오동작할 때 사본이 전부 파괴되던 문제를, `CUSTOM_` 접두사의 `Guid.NewGuid()` 폴백 ID 부여 로직으로 완벽 방어.
 6. **게임 열거형 타입을 시그니처/비교식에 직접 사용 (1.2에서 붕괴):**
    - `ResolveLaneId(string, LaneType)`와 `lane.laneType == LaneType.HiHat_3`는 게임 1.2의 `LaneType` 중첩 이동으로 컴파일조차 안 되고, 기존 DLL에서는 런타임 TypeLoadException으로 레인 주입이 조용히 꺼집니다.
-   - **해결:** 게임 쪽 열거형은 값을 `object`로 읽어 **이름**으로 판정(§3-⑤ 표의 ⑥). 새 코드에서도 게임 열거형 타입을 공용 헬퍼 시그니처에 노출하지 마세요.
+   - **해결:** 게임 쪽 열거형은 값을 `object`로 읽어 **이름**으로 판정([rationale-and-design.md](rationale-and-design.md) §3-⑤ 표의 ⑥). 새 코드에서도 게임 열거형 타입을 공용 헬퍼 시그니처에 노출하지 마세요.
 7. **빌드 없이 커밋 (컴파일 불가 커밋 발생):**
    - `2c80477`은 `MainTrackListBlock.DiscID`(실제 `string`)를 `int`로 래핑해 **컴파일되지 않는 상태로 커밋·머지**되었습니다(당시 `Il2CppAssemblies` 부재로 빌드 검증 불가). 배포 DLL은 9/24 빌드에 머물러 있었습니다.
    - **해결:** 커밋 전 반드시 `dotnet build -c Release` 경고 0/오류 0 확인. 빌드할 수 없는 환경이면 커밋 메시지와 이 문서에 "미빌드"를 명시.
@@ -31,7 +31,7 @@
    - **해결:** 항상 `Start-Process "steam://rungameid/3921360"`로 실행.
 9. **MelonLoader 자동 `PatchAll()`에 의존:**
    - 훅 하나의 예외로 그 뒤 훅이 전부 미적용되는 구조라, `Prepare()` 가드가 없는 `nameof` 훅 38개가 단일 장애점이었습니다.
-   - **해결:** `[assembly: HarmonyDontPatchAll]` + `SafePatcher.PatchAll`(§3-⑤ 표의 ②).
+   - **해결:** `[assembly: HarmonyDontPatchAll]` + `SafePatcher.PatchAll`([rationale-and-design.md](rationale-and-design.md) §3-⑤ 표의 ②).
 10. **`DiffStarsCtrl.GenerateStarImages(int, Il2CppSystem.Nullable<Color> = null)`에서 기본 인자 생략 호출 (1.2 NRE 스팸):**
    - Il2CppInterop에서 `Il2CppSystem.Nullable<T>`는 박싱된 IL2CPP 값 타입 래퍼(C# 참조 타입)이므로, 기본 인자 `null`을 그대로 넘기면 `IL2CPP.Il2CppObjectBaseToPtrNotNull(null)`에서 `NullReferenceException`이 터집니다.
    - **해결:** `HwaAssetManager.SafeGenerateStarImages(ctrl, count)`를 통해 `new Il2CppSystem.Nullable<Color>()`(`HasValue == false`)를 명시 전달.
@@ -47,7 +47,7 @@
    - **해결:** 목록이 새로 생길 때마다 세대 토큰으로 재시작(`SmokeTest._generation`). 곡 목록 관련 지연 작업을 새로 만들 때도 같은 패턴을 쓰세요.
 14. **'프리뷰 전용' 가로채기를 씬 플래그 하나로만 막기:**
    - 로딩 씬 훅에서만 플래그를 끄는 구조는 로딩 씬을 건너뛰는 경로에서 인게임 내내 '곡 선택'으로 남고, 반대로 인게임에서 꼭 필요한 숙주 Key 대체(BGM/BGA)는 막아버립니다. 1.2에서 `EnforceCustomBgaUrl`의 인게임 VideoPlayer 음소거도 이 플래그에 의존합니다.
-   - **해결:** §3-②의 `EnterSongSelect`/`EnterGameplay` 다중 진입점 + Key 일치 정책.
+   - **해결:** [rationale-and-design.md](rationale-and-design.md) §3-②의 `EnterSongSelect`/`EnterGameplay` 다중 진입점 + Key 일치 정책.
 
 15. **BMS 노트를 하이햇·킥/스네어 레인 양쪽에 복제 (노트 이중 생성·열 어긋남):**
    - "4개 레인을 두 드럼 모드가 공유한다"는 가정은 틀렸습니다. 킥/스네어 열 배치가 다르고(kick_left=2열), 원곡에서 두 세트는 동시에 나오지 않는 별개 노트입니다. 복제하면 노트가 두 열에 두 번 나오고 `AllNoteCount`가 2배가 됩니다.
@@ -56,14 +56,14 @@
    - 게임 시계는 재생 중인 클립의 `timeSamples`라서, 커스텀 음악이 48000Hz면 44100Hz로 계산한 노트가 곡 진행에 비례해 8.8%씩 일찍 나옵니다(로그상 게임 시간 10초가 실제 9.2초).
    - **해결:** `TimelineSampleRate` = 커스텀 클립 주파수.
 17. **로그를 기본값에서 이벤트마다 남기기 (로그 스팸):**
-   - 커서 이동·클릭마다, 레인마다, 10초마다 여러 줄씩 기본으로 찍혀 콘솔·로그가 묻혔습니다. **해결:** §3-⑧ `LogLevel`.
+   - 커서 이동·클릭마다, 레인마다, 10초마다 여러 줄씩 기본으로 찍혀 콘솔·로그가 묻혔습니다. **해결:** [rationale-and-design.md](rationale-and-design.md) §3-⑧ `LogLevel`.
 18. **스모크 FAIL 원인을 '게임 창 백그라운드'로 오진 (실제는 타이틀 로그인 메뉴):**
    - 2026-11-23 22:46 실행: 사용자가 다른 창을 쓰는 중이라 DEFLATE가 백그라운드였고, 인트로용 첫 곡 목록(#1)에서 두 번째 목록(#2)으로 넘어가지 않아 커서가 움직이지 않았습니다 → `200회 이동 후에도 … 도달하지 못했습니다` FAIL. 19:54 실행도 #2 없이 끊겼고 그 세션이 `SmokeTest=1`을 config.txt에 남겨 두었습니다.
    - 2026-11-24에 게임 창을 앞에 두고 다시 돌려도 같았고, 화면을 캡처하니 타이틀에 **로그인 메뉴**가 선택을 기다리고 있었습니다. v1.1.2에 넣은 '백그라운드' 안내와 위 해석은 틀렸습니다.
-   - **해결:** 타이틀 메뉴에서 `Offline mode`를 고르면 #2 목록이 생기고 테스트가 이어집니다(§3-⑥). v1.1.4부터 테스트가 이 상황을 안내하고 180초 기다립니다. 끝나면 `SmokeTest=0` 원복.
+   - **해결:** 타이틀 메뉴에서 `Offline mode`를 고르면 #2 목록이 생기고 테스트가 이어집니다([rationale-and-design.md](rationale-and-design.md) §3-⑥). v1.1.4부터 테스트가 이 상황을 안내하고 180초 기다립니다. 끝나면 `SmokeTest=0` 원복.
    - 키 입력으로 메뉴를 고를 때 Enter가 곡 목록에서 한 번 더 먹히면 테스트가 플레이를 확정하기 전에 **사용자 경로(로딩 씬)**로 곡이 시작되고, 테스트는 판정을 남기지 않습니다(그 플레이는 수동 검증으로 쓸 수 있음). 이 경우 결과 화면에서 Back → 곡 목록으로 돌아오면 테스트가 다시 시작됩니다.
 19. **'로그 레벨로 막았으니 비용도 없다'고 가정:**
-   - `if (Level >= Detail)` 게이트는 출력만 막고, 호출 전에 보간 문자열(구멍 안 IL2CPP 호출 포함)은 이미 만들어집니다. **해결:** §3-⑧ 지연 보간 핸들러.
+   - `if (Level >= Detail)` 게이트는 출력만 막고, 호출 전에 보간 문자열(구멍 안 IL2CPP 호출 포함)은 이미 만들어집니다. **해결:** [rationale-and-design.md](rationale-and-design.md) §3-⑧ 지연 보간 핸들러.
 20. **인코딩 판별을 '예외 없이 디코딩되면 정답'으로 가정 (CP949 BMS가 Shift-JIS로 오판):**
    - 한글 완성형 2350자 중 1575자(약 2/3)가 Shift-JIS에서 반각 가타카나 두 글자로 **유효하게** 읽힙니다(예: `화영왕` → `ﾈｭｿｵｿﾕ`). 한글이 적은 CP949 BMS는 BMS 우선순위(932 먼저)에서 그대로 Shift-JIS로 판별돼 키음 이름이 깨졌습니다.
    - **해결:** `TextDecoder.LooksLikeMisdecodedKorean` — 932로 읽은 비ASCII의 절반 넘게 반각 가타카나면 949로 다시 읽음. 반대 방향(일본어 SJIS를 CP949로 오판)은 info.txt/config.txt 우선순위에서만 생길 수 있고 아직 처리하지 않음.

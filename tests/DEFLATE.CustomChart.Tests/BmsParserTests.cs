@@ -473,5 +473,46 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(12, chart.Header.PlayLevel);
             Assert.Equal(1, chart.Header.LnType);
         }
+
+        [Fact]
+        public void DescribeLaneDistribution은_하이햇_킥스네어_드롭_집계를_정확히_형식화한다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 hihat.wav",
+                "#WAV02 kick.wav",
+                "#WAV03 snare.wav",
+                "#00016:0103", // hihat_1(1), snare_left(1)
+                "#00011:0102", // hihat_2(1), kick_left(1)
+                "#00012:0202", // kick_right(2)
+                "#00013:0103", // hihat_4(1), snare_right(1)
+                "#00014:01");  // drop(1)
+
+            Assert.Equal(
+                "하이햇 1/1/0/1 · 킥·스네어 1/1/2/1(1~4열) · 드롭 1",
+                chart.DescribeLaneDistribution());
+        }
+
+        [Fact]
+        public void GetNotesForLane은_null_빈문자열_대소문자무시와_지연_인덱싱을_안전하게_처리한다()
+        {
+            var chart = new BmsChart();
+            chart.Notes.Add(new BmsNote
+            {
+                Channel = "16",
+                ResolvedLane = BmsLaneMapper.HiHat1,
+                SamplePosition = 1000
+            });
+
+            Assert.Empty(chart.GetNotesForLane(null));
+            Assert.Empty(chart.GetNotesForLane(string.Empty));
+            Assert.Empty(chart.GetNotesForLane("unknown_lane"));
+
+            var upper = chart.GetNotesForLane("HIHAT_1");
+            var lower = chart.GetNotesForLane(BmsLaneMapper.HiHat1);
+            var single = Assert.Single(upper);
+            Assert.Equal(1000, single.SamplePosition);
+            Assert.Equal(upper.Count, lower.Count);
+        }
     }
 }

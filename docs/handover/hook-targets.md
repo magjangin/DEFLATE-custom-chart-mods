@@ -2,7 +2,7 @@
 
 > 상위 허브 문서: [AGENTS.md](../../AGENTS.md)  
 > 이 문서는 `AGENTS.md` 경량화를 위해 §4 훅 테이블을 손실 없이 분리한 상세 문서입니다.  
-> 훅 대조 자동화(`tools/check_hook_targets.py`) 및 업데이트 복구 절차는 [update-playbook.md](update-playbook.md), 설계 배경(§3-②·⑤·⑦·⑧)은 [rationale-and-design.md](rationale-and-design.md)를 참조하세요.
+> 훅 대조 자동화(`tools/check_hook_targets.py`, `--json`, 총 65패치 `63 OK / 2 SKIP`) 및 업데이트 복구 절차는 [update-playbook.md](update-playbook.md), 설계 배경(§3-②·⑤·⑦·⑧)은 [rationale-and-design.md](rationale-and-design.md)를 참조하세요.
 
 ---
 
