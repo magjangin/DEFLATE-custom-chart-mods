@@ -29,6 +29,7 @@
 > **v1.1.18 (2026-12-02, 17차 심층 감사):** `InGameRhythmHooks` `EnsureInGameCustomBgm` 엔트리 캡처/컨텍스트 가드·`audioCom`/`clip` 캐싱·`LogLevel=0` 조회 제거·`ResolveSamplePosition` 공용화·라인바 활성 곡 보정 · `CustomSongEntry.SafeFileLength`/`BgmClip` 가드 · `HwaAssetManager` `name` 재사용 · `SmokeTest` 드롭 주입 진단 추가 · 단위 테스트 100개(전체 통과). §26 참고.
 > **v1.1.19 (2026-12-02, 18차 심층 감사):** `check_hook_targets.py` 오버로드 타입 필터링·속성 기반 훅 인식 · `SignatureDumper` `WriteTypeDeclaration` 중복 제거/빈 출력 보호 · CI(`SignatureDumper`+`py_compile`)·`release.ps1` 덤퍼 빌드 게이트 확장 및 `dist/*.zip` 청소 · 단위 테스트 101개(전체 통과). §27 참고.
 > **v1.1.20 (2026-12-02, 19차 심층 감사):** `TextDecoder` 엄격 인코딩 캐시·스레드 안전 `Decode(..., out string)` 오버로드 · `SongInfoParser` 차트 경로 따옴표 정제·`CustomSongEntry` 누락 차트 경고 · `CustomSongLibrary.Scan` 충돌 목록 초기화/null-safe · 전역 주석/문서 교차 참조(`docs/README.md`·`README.md`·`handover/`) 전수 일관화 · 단위 테스트 104개(전체 통과), 64훅(`62 OK + 2 SKIP`). §28 참고.
+> **v1.1.21 (2026-12-04, 20차 심층 감사):** `SteamManifestParser` 순수 .NET 분리 · `NoteObject.noteType` 열거형 직접 참조 제거 · `LoadingSceneHooks`/`Panel_Result`/`Bank_PV_Ctrl` 내성 리플렉션 통일 · `GameData.IsTrackUnlockedOrFree` 커스텀 곡 잠금 해제 보장 훅 추가(총 65훅: `63 OK + 2 SKIP`, 문제 0건) · 단위 테스트 108개(전체 통과). §29 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -59,6 +60,7 @@
 | v1.1.18 | 17차 심층 감사·인게임/수명 | `InGameRhythmHooks` BGM 엔트리 캡처/가드·`LogLevel=0` 정리·`SecondsToSample` 공용화·라인바 활성 곡 보정, `SafeFileLength`, `SmokeTest` 드롭 진단, 테스트 100개. §26 참고 |
 | v1.1.19 | 18차 심층 감사·툴링/CI/덤퍼 | `check_hook_targets.py` 오버로드 필터링, `SignatureDumper` 중복 제거·빈 출력 가드, CI/릴리즈 덤퍼 빌드 게이트 확장, `dist/*.zip` 청소, 테스트 101개. §27 참고 |
 | v1.1.20 | 19차 심층 감사·전수 정리/문서 | `TextDecoder` 캐시/`out string` 오버로드, 차트 경로 따옴표/누락 경고, `CustomSongLibrary` 재스캔 초기화, 전역 주석·문서 교차 참조 일관화, 테스트 104개. §28 참고 |
+| v1.1.21 | 20차 심층 감사·매니페스트/내성 | `SteamManifestParser` 분리, `NoteObject.noteType` 열거형 비의존·`LoadingUi`/`ResultPanel`/`PvCtrl` 내성 통일, `IsTrackUnlockedOrFree` 훅(65훅 `63 OK + 2 SKIP`), 테스트 108개. §29 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -567,3 +569,24 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 64개 훅: `62 OK + 2 SKIP`), 단위 테스트 104/104.
+
+---
+
+## 29. 20차 심층 감사 기록 (2026-12-04, v1.1.21)
+
+범위: `SteamManifestParser` 순수 .NET 분리, 열거형 직접 참조 및 UI/패널 리플렉션 사각지대 제거, 커스텀 곡 잠금 해제 보장 훅 추가.
+
+**적용한 변경**
+- `SteamManifestParser` & `GameCompat`:
+  - `GameCompat`의 `.acf` 파싱·빌드 비교·업데이트 대기(`TargetBuildID`/`StateFlags` bit 2)·자동 업데이트 감지를 순수 .NET `Core/SteamManifestParser.cs`로 분리하고 테스트 프로젝트에 링크.
+- `MemberFallbacks` & `NoteHooks` & `LoadingSceneHooks` & `AssetManagerHooks`:
+  - `NoteObject.NoteType`, `ResultPanel.GameData`, `PvCtrl.VideoPlayer`, `LoadingUi.DiffStarsCtrl`/`GameData` 후보군 추가.
+  - `NoteObject_Initialize_Patch`에서 `(int)__instance.noteType` 열거형 직접 참조를 제거하고 `Il2CppReflectionHelper` + `ValueConversionHelper.TryConvertValue`로 전환.
+  - `LoadingSceneHooks.ApplyLoadingUiMetadata`, `Panel_Result.Awake`, `Bank_PV_Ctrl` 훅의 직접 필드/프로퍼티 접근을 내성 리플렉션으로 통일.
+  - `GameData.IsTrackUnlockedOrFree` Prefix 훅 신설(커스텀 곡 사본 ID 잠금 해제 보장).
+- `DEFLATE.CustomChart.Tests` & 문서:
+  - `ConfigAndWrapperTests`에 `SteamManifestParserTests` 4개 추가 → 총 **108개** 전체 통과.
+  - `docs/handover/hook-targets.md`, `docs/handover/rationale-and-design.md`, `CHANGELOG.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`), 단위 테스트 108/108.

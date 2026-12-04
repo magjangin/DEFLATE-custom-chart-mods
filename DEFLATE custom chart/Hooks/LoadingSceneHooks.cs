@@ -14,11 +14,17 @@ namespace DEFLATE_custom_chart.Hooks
         {
             try
             {
-                if (instance == null || instance.gameData == null) return;
+                if (instance == null) return;
+                var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
+                    instance,
+                    () => instance.gameData,
+                    "gameData",
+                    MemberFallbacks.LoadingUi.GameData,
+                    null);
+                if (gd == null) return;
                 if (!HwaAssetManager.IsTargetTrackActive) return;
 
                 var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
-                var gd = instance.gameData;
 
                 var customCover = HwaAssetManager.LoadCoverSprite();
                 int diffIdx = HwaAssetManager.ReadGameDataDifficulty(gd);
@@ -74,7 +80,13 @@ namespace DEFLATE_custom_chart.Hooks
                     null);
                 if (diffText != null) diffText.text = targetStar.ToString();
 
-                if (instance.diffStarsCtrl != null) HwaAssetManager.SafeGenerateStarImages(instance.diffStarsCtrl, targetStar);
+                var diffStarsCtrl = Il2CppReflectionHelper.GetValueResilient<DiffStarsCtrl>(
+                    instance,
+                    () => instance.diffStarsCtrl,
+                    "diffStarsCtrl",
+                    MemberFallbacks.LoadingUi.DiffStarsCtrl,
+                    null);
+                if (diffStarsCtrl != null) HwaAssetManager.SafeGenerateStarImages(diffStarsCtrl, targetStar);
 
                 if (customCover != null)
                 {
@@ -123,8 +135,14 @@ namespace DEFLATE_custom_chart.Hooks
                         MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmCoroutine(null, false));
                     }
 
-                    if (!ModLog.IsVerbose || __instance == null || __instance.gameData == null) return;
-                    var gd = __instance.gameData;
+                    if (!ModLog.IsVerbose || __instance == null) return;
+                    var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
+                        __instance,
+                        () => __instance.gameData,
+                        "gameData",
+                        MemberFallbacks.LoadingUi.GameData,
+                        null);
+                    if (gd == null) return;
 
                     var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
                     string trackTitle = Il2CppReflectionHelper.GetValueResilient(

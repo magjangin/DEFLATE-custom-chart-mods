@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.21] - 2026-12-04
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SteamManifestParser` 분리 & 열거형/내성 사각지대 완전 제거
+- **Steam 매니페스트 파싱 순수 .NET 분리 (`Core/SteamManifestParser.cs` / `GameCompat`):**
+  - `.acf` 값 추출·빌드 일치·업데이트 대기(`TargetBuildID`/`StateFlags` bit 2)·자동 업데이트 감지를 `SteamManifestParser`로 분리하고 테스트 프로젝트에 링크.
+- **열거형 비의존·로딩/결과/PV UI 내성 통일 (`NoteHooks` / `LoadingSceneHooks` / `AssetManagerHooks` / `MemberFallbacks`):**
+  - `NoteHooks.NoteObject_Initialize_Patch`의 `(int)__instance.noteType` 열거형 직접 접근을 제거하고 `Il2CppReflectionHelper.GetValueResilient<object>` + `MemberFallbacks.NoteObject.NoteType` + `ValueConversionHelper.TryConvertValue`로 전환해 열거형 선언 이동에 완전 면역화.
+  - `LoadingSceneHooks`의 `gameData`/`diffStarsCtrl`, `Panel_Result.Awake`의 `gameData`, `Bank_PV_Ctrl`의 `videoPlayer` 접근을 `MemberFallbacks.LoadingUi` / `ResultPanel` / `PvCtrl` 내성 리플렉션으로 통일.
+- **커스텀 곡 잠금 해제 보장 (`NoteHooks`):**
+  - `GameData.IsTrackUnlockedOrFree` Harmony Prefix 훅을 추가해 커스텀 곡 사본 ID에 한해 항상 잠금 해제를 보장(원곡 ID는 원본 로직 그대로 통과).
+
+### 테스트 & 품질
+- `SteamManifestParserTests` 4개 추가 → 총 **108개** 전체 통과.
+- Release 빌드·`SignatureDumper` 빌드 모두 경고 0 / 오류 0 (`-warnaserror`), `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.20] - 2026-12-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
