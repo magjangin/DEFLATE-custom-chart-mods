@@ -54,6 +54,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             public static readonly string[] Difficulty = { "NowTrackDifficulty", "nowTrackDifficulty", "TrackDifficulty" };
             public static readonly string[] Cover = { "NowTrackCover", "nowTrackCover", "TrackCover" };
             public static readonly string[] CoverBg = { "NowTrackCover_bg", "nowTrackCover_bg", "TrackCover_bg" };
+            public static readonly string[] DiffStarsCtrl = { "diffStarsCtrl", "starsCtrl", "StarsCtrl", "m_diffStarsCtrl" };
+            public static readonly string[] GameData = { "gameData", "GameData", "m_gameData" };
         }
 
         public static class Lane
@@ -79,6 +81,21 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             public static readonly string[] StarsCtrl = { "starsCtrl", "StarsCtrl", "diffStarsCtrl", "m_starsCtrl" };
             public static readonly string[] DiffText = { "Diff_Text", "diffText", "DiffText", "m_diffText" };
             public static readonly string[] GameData = { "gameData", "GameData", "m_gameData" };
+        }
+
+        public static class NoteObject
+        {
+            public static readonly string[] NoteType = { "noteType", "NoteType", "laneType", "LaneType", "m_noteType" };
+        }
+
+        public static class ResultPanel
+        {
+            public static readonly string[] GameData = { "gameData", "GameData", "m_gameData" };
+        }
+
+        public static class PvCtrl
+        {
+            public static readonly string[] VideoPlayer = { "videoPlayer", "VideoPlayer", "m_videoPlayer" };
         }
     }
 }

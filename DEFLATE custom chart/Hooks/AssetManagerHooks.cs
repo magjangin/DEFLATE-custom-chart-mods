@@ -188,9 +188,10 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     ModLog.Verbose($"[PV 메뉴 BGA 재생] pvKey: '{HookArgs.First<string>(__args)}'");
 
-                    if (HwaAssetManager.IsTargetTrackActive && __instance != null && __instance.videoPlayer != null)
+                    if (HwaAssetManager.IsTargetTrackActive && __instance != null)
                     {
-                        if (HwaAssetManager.ApplyCustomBga(__instance.videoPlayer, true))
+                        var vp = Il2CppReflectionHelper.GetValueResilient<VideoPlayer>(__instance, () => __instance.videoPlayer, "videoPlayer", MemberFallbacks.PvCtrl.VideoPlayer, null);
+                        if (vp != null && HwaAssetManager.ApplyCustomBga(vp, true))
                         {
                             return false;
                         }
@@ -216,9 +217,13 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     ModLog.Verbose($"[PV 메뉴 미디어 로드] 인자: {HookArgs.DescribeStrings(__args)}");
 
-                    if (HwaAssetManager.IsTargetTrackActive && __instance != null && __instance.videoPlayer != null)
+                    if (HwaAssetManager.IsTargetTrackActive && __instance != null)
                     {
-                        HwaAssetManager.ApplyCustomBga(__instance.videoPlayer, false);
+                        var vp = Il2CppReflectionHelper.GetValueResilient<VideoPlayer>(__instance, () => __instance.videoPlayer, "videoPlayer", MemberFallbacks.PvCtrl.VideoPlayer, null);
+                        if (vp != null)
+                        {
+                            HwaAssetManager.ApplyCustomBga(vp, false);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -417,11 +422,12 @@ namespace DEFLATE_custom_chart.Hooks
 
                     if (!HwaAssetManager.IsTargetTrackActive) return;
 
-                    if (__instance.gameData != null)
+                    var resultGameData = Il2CppReflectionHelper.GetValueResilient<GameData>(__instance, () => __instance.gameData, "gameData", MemberFallbacks.ResultPanel.GameData, null);
+                    if (resultGameData != null)
                     {
                         var customCover = HwaAssetManager.LoadCoverSprite();
-                        int targetStar = HwaAssetManager.CurrentMeta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(__instance.gameData));
-                        HwaAssetManager.ApplyMetaToGameData(__instance.gameData, customCover, targetStar);
+                        int targetStar = HwaAssetManager.CurrentMeta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(resultGameData));
+                        HwaAssetManager.ApplyMetaToGameData(resultGameData, customCover, targetStar);
                         ModLog.Verbose($"[Panel_Result] GameData 메타데이터 재동기화 완료: '{HwaAssetManager.CurrentMeta.Title}' (★{targetStar})");
                     }
 

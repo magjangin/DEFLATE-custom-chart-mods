@@ -24,4 +24,5 @@
 | `RhythmGameController.ReplaceLaneEventsFromTrack` / `AtSample` | Postfix | 재시작·모드 전환 시 레인 이벤트가 원본 차트로 복원되지 않도록 커스텀 BMS 노트 재주입 |
 | `RhythmGameController.LoadLineBarEvents` / `ReplaceLineBarEventsFromTrack` / `AtSample` | Postfix | BMS 마디/박자 기반 커스텀 라인바 이벤트 주입 및 재시작 복원 방지 |
 | `GameData.SaveGameData` / `SaveGamePlayDataToFile` / `UpdateGamePlayData` / `SaveLocalOnlyData` / `SaveCharBlockStates` / `QueueDeferredSave` / `FlushDeferredSaveIfNeeded` & `GameDataCloudSync.ScheduleAutoUpload` / `HandleGameDataSaved` / `UploadLatestSave` / `KeepLocalSave` | Prefix | `BlockSave=1` 또는 커스텀 곡 활성(`ShouldBlockSave`) 시 상시 차단 — `BlockSave=0`의 순정 곡 저장·클라우드 동기화는 정상 유지 (`UploadLatestSave`/`KeepLocalSave`는 실패 콜백을 즉시 호출해 UI 무한 대기 방지) |
+| `GameData.IsTrackUnlockedOrFree` | Prefix (`__args`) | 커스텀 곡 사본 ID에 한해 `true` 반환으로 잠금/DLC 체크에 의한 비활성화 방지 (원곡 ID는 원본 통과) |
 | `Key_indicator.Start` | Prefix | 곡 시작 시 거슬리는 키 가이드 UI 강제 숨김 |

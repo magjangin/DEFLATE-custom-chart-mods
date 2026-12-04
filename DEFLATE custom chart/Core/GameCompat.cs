@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text.RegularExpressions;
 using MelonLoader;
 using MelonLoader.Utils;
 
@@ -46,11 +45,11 @@ namespace DEFLATE_custom_chart.Core
                 CurrentGameVersion = SafeRead(() => UnityEngine.Application.version);
                 CurrentUnityVersion = SafeRead(() => UnityEngine.Application.unityVersion);
                 string acfText = ReadSteamManifest();
-                CurrentSteamBuildId = ReadAcfValue(acfText, "buildid") ?? "?";
+                CurrentSteamBuildId = SteamManifestParser.ReadAcfValue(acfText, "buildid") ?? "?";
 
-                bool gameOk = IsUnknownOrEqual(CurrentGameVersion, ReferenceGameVersion);
-                bool unityOk = IsUnknownOrEqual(CurrentUnityVersion, ReferenceUnityVersion);
-                bool buildOk = IsUnknownOrEqual(CurrentSteamBuildId, ReferenceSteamBuildId);
+                bool gameOk = SteamManifestParser.IsUnknownOrEqual(CurrentGameVersion, ReferenceGameVersion);
+                bool unityOk = SteamManifestParser.IsUnknownOrEqual(CurrentUnityVersion, ReferenceUnityVersion);
+                bool buildOk = SteamManifestParser.IsUnknownOrEqual(CurrentSteamBuildId, ReferenceSteamBuildId);
                 MatchesReference = gameOk && unityOk && buildOk;
 
                 string line = $"[GameCompat] 게임 {CurrentGameVersion} / Unity {CurrentUnityVersion} / Steam Build {CurrentSteamBuildId}"
@@ -81,7 +80,7 @@ namespace DEFLATE_custom_chart.Core
         {
             var v = SafeRead(() => typeof(MelonMod).Assembly.GetName().Version?.ToString(3));
             CurrentMelonLoaderVersion = v;
-            if (IsUnknownOrEqual(v, ReferenceMelonLoaderVersion))
+            if (SteamManifestParser.IsUnknownOrEqual(v, ReferenceMelonLoaderVersion))
             {
                 ModLog.Verbose($"[GameCompat] MelonLoader {v} (기준 {ReferenceMelonLoaderVersion}) → 일치");
                 return;
@@ -103,11 +102,6 @@ namespace DEFLATE_custom_chart.Core
             }
         }
 
-        private static bool IsUnknownOrEqual(string current, string reference)
-        {
-            return current == "?" || string.Equals(current, reference, StringComparison.OrdinalIgnoreCase);
-        }
-
         /// <summary>
         /// Steam 업데이트 대기·자동 업데이트 설정을 경고합니다 (1.2 자동 업데이트로 모드가 깨진 사고 대비, docs/handover/environment-and-build.md §1).
         /// <c>TargetBuildID</c>가 0/빈 값이면 "대기 없음"으로 봅니다(거짓 경고 방지). <c>StateFlags</c>의 UpdateRequired(2) 비트도 봅니다.
@@ -116,17 +110,13 @@ namespace DEFLATE_custom_chart.Core
         {
             if (string.IsNullOrEmpty(acfText)) return; // Steam 밖 사본(DepotDownloader 등)은 조용히 넘어간다
 
-            string target = ReadAcfValue(acfText, "TargetBuildID");
-            bool targetPending = !string.IsNullOrEmpty(target) && target != "0" && target != CurrentSteamBuildId;
-            bool flagPending = long.TryParse(ReadAcfValue(acfText, "StateFlags"), out long flags) && (flags & 2) != 0;
-            if (targetPending || flagPending)
+            if (SteamManifestParser.IsUpdatePending(acfText, CurrentSteamBuildId, out string target))
             {
                 MelonLogger.Warning($"[GameCompat] Steam 업데이트가 대기 중입니다 (TargetBuildID={target ?? "?"}). "
                     + "다음 Steam 실행 때 게임이 바뀌어 훅이 깨질 수 있습니다.");
             }
 
-            string autoUpdate = ReadAcfValue(acfText, "AutoUpdateBehavior");
-            if (autoUpdate == "0")
+            if (SteamManifestParser.IsAutoUpdateEnabled(acfText))
             {
                 ModLog.Verbose("[GameCompat] Steam 자동 업데이트가 켜져 있습니다(AutoUpdateBehavior=0). "
                     + "게임이 바뀌면 이 로그 첫머리의 '불일치!' 경고로 알 수 있습니다.");
@@ -149,14 +139,6 @@ namespace DEFLATE_custom_chart.Core
             {
                 return null;
             }
-        }
-
-        /// <summary>ACF(KeyValues) 텍스트에서 <c>"key"  "value"</c> 한 쌍의 값을 읽습니다. 없으면 null.</summary>
-        private static string ReadAcfValue(string acfText, string key)
-        {
-            if (string.IsNullOrEmpty(acfText)) return null;
-            var match = Regex.Match(acfText, "\"" + Regex.Escape(key) + "\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            return match.Success ? match.Groups[1].Value : null;
         }
     }
 }
