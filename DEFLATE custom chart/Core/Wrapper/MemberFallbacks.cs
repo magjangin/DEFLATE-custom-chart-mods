@@ -11,11 +11,14 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         {
             public static readonly string[] UniqueId = { "UniqueID", "id", "m_UniqueID", "trackID", "_uniqueID", "track_id", "m_trackID" };
             public static readonly string[] Title = { "trackTitle", "Title", "title", "m_TrackTitle", "_trackTitle", "m_title", "songTitle", "SongTitle" };
+            public static readonly string[] TitleReading = { "trackTitleReading", "TrackTitleReading", "titleReading", "m_TrackTitleReading" };
             public static readonly string[] Artist = { "trackAuthor", "Artist", "artist", "Author", "author", "m_TrackAuthor", "m_artist", "songAuthor", "SongAuthor" };
             public static readonly string[] Album = { "trackAlbum", "Album", "album", "AlbumName", "m_TrackAlbum", "m_album" };
             public static readonly string[] DiscId = { "discID", "DiscId", "discId", "m_DiscID" };
+            public static readonly string[] IsNewSong = { "isNewSong", "IsNewSong", "m_isNewSong" };
             public static readonly string[] AudioKey = { "audioClipKey", "audioKey", "AudioKey", "m_audioClip_Key", "m_audioKey" };
             public static readonly string[] VideoKey = { "videoClipKey", "videoKey", "VideoKey", "m_videoClip_Key", "pv_Key", "m_videoKey" };
+            public static readonly string[] PvKey = { "pv_Key", "pvKey", "PVKey", "m_pv_Key" };
             public static readonly string[] EzKoreKey = { "ez_TrackKore_Key", "ezTrackKoreKey", "ezKoreKey", "EZ_KoreKey" };
             public static readonly string[] NmKoreKey = { "nm_TrackKore_Key", "nmTrackKoreKey", "nmKoreKey", "NM_KoreKey" };
             public static readonly string[] HdKoreKey = { "hd_TrackKore_Key", "hdTrackKoreKey", "hdKoreKey", "HD_KoreKey" };

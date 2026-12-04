@@ -279,10 +279,11 @@ namespace DEFLATE_custom_chart.Hooks
                 cloneWrapper.ApplySongMetadata(meta, customCover);
                 // 숙주 곡의 온라인 코멘트 조회(DiscID) 차단
                 cloneWrapper.DiscID = string.Empty;
-                // 커스텀 BGA(.mp4)가 없는 곡은 숙주 곡의 PV 비디오+오디오가 재생되지 않도록 VideoKey를 비운다.
+                // 커스텀 BGA(.mp4)가 없는 곡은 숙주 곡의 PV 비디오+오디오가 재생되지 않도록 VideoKey/PvKey를 모두 비운다.
                 if (string.IsNullOrEmpty(entry.BgaFilePath))
                 {
                     cloneWrapper.VideoKey = string.Empty;
+                    cloneWrapper.PvKey = string.Empty;
                 }
                 cloneWrapper.ApplyTo(cloneBlock);
 

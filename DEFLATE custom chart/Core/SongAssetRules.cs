@@ -1,0 +1,113 @@
+using System;
+using System.IO;
+
+namespace DEFLATE_custom_chart.Core
+{
+    /// <summary>
+    /// 커스텀 곡 폴더 내 BGM/BGA/커버/경로 URI 선별 규칙 (순수 .NET — 게임/Unity/MelonLoader 타입 미참조, 단위 테스트 대상).
+    /// </summary>
+    public static class SongAssetRules
+    {
+        private static readonly string[] BgmKeywords = { "music", "bgm", "song", "track", "audio" };
+        private static readonly string[] CoverKeywords = { "cover", "jacket", "thumbnail", "thumb", "커버", "자켓" };
+        private static readonly string[] BgaKeywords = { "pv", "bga", "video", "movie", "영상" };
+
+        /// <summary>디렉터리 경로에서 DirectoryInfo 할당 없이 마지막 폴더 이름만 추출합니다.</summary>
+        public static string GetDirectoryName(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return string.Empty;
+            string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string name = Path.GetFileName(trimmed);
+            return string.IsNullOrEmpty(name) ? trimmed : name;
+        }
+
+        /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
+        public static string BuildFileUri(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath)) return string.Empty;
+            try
+            {
+                return new Uri(Path.GetFullPath(filePath)).AbsoluteUri;
+            }
+            catch
+            {
+                return "file:///" + filePath.Replace('\\', '/');
+            }
+        }
+
+        /// <summary>커버 후보 순위: 이름에 커버 키워드가 있는 PNG/JPG = 2, 그 외 PNG = 1, 그 외(JPG) = 0(후보 아님).</summary>
+        public static int CoverRank(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return 0;
+            string ext = Path.GetExtension(path);
+            if (!IsSupportedImageExtension(ext)) return 0;
+
+            string name = Path.GetFileNameWithoutExtension(path);
+            foreach (var kw in CoverKeywords)
+            {
+                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+            }
+            return string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        }
+
+        /// <summary>BGA 비디오 후보 순위: .mp4/.webm/.mov/.m4v 지원. 이름에 키워드가 있으면 2, 없으면 1, 비디오가 아니면 0.</summary>
+        public static int BgaRank(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return 0;
+            string ext = Path.GetExtension(path);
+            if (string.IsNullOrEmpty(ext)) return 0;
+
+            bool isSupported = string.Equals(ext, ".mp4", StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(ext, ".webm", StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(ext, ".mov", StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(ext, ".m4v", StringComparison.OrdinalIgnoreCase);
+            if (!isSupported) return 0;
+
+            string name = Path.GetFileNameWithoutExtension(path);
+            foreach (var kw in BgaKeywords)
+            {
+                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+            }
+            return 1;
+        }
+
+        public static bool HasBgmKeyword(string fileNameWithoutExt)
+        {
+            if (string.IsNullOrEmpty(fileNameWithoutExt)) return false;
+            foreach (var kw in BgmKeywords)
+            {
+                if (fileNameWithoutExt.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
+        }
+
+        public static bool IsOggExtension(string ext) =>
+            string.Equals(ext, ".ogg", StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsSupportedAudioExtension(string ext) =>
+            IsOggExtension(ext) ||
+            string.Equals(ext, ".wav", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(ext, ".mp3", StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsSupportedImageExtension(string ext) =>
+            string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(ext, ".jpg", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(ext, ".jpeg", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>BGM 선별 우선순위: .ogg 최우선 → music/bgm 키워드 포함 → 파일 크기 큰 순.</summary>
+        public static bool IsBetterBgmCandidate(
+            bool hasBest,
+            bool bestIsOgg,
+            bool bestHasKeyword,
+            long bestSize,
+            bool candIsOgg,
+            bool candHasKeyword,
+            long candSize)
+        {
+            if (!hasBest) return true;
+            if (candIsOgg != bestIsOgg) return candIsOgg;
+            if (candHasKeyword != bestHasKeyword) return candHasKeyword;
+            return candSize > bestSize;
+        }
+    }
+}
