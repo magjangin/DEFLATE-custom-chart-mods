@@ -30,7 +30,8 @@
 > **v1.1.19 (2026-12-02, 18차 심층 감사):** `check_hook_targets.py` 오버로드 타입 필터링·속성 기반 훅 인식 · `SignatureDumper` `WriteTypeDeclaration` 중복 제거/빈 출력 보호 · CI(`SignatureDumper`+`py_compile`)·`release.ps1` 덤퍼 빌드 게이트 확장 및 `dist/*.zip` 청소 · 단위 테스트 101개(전체 통과). §27 참고.
 > **v1.1.20 (2026-12-02, 19차 심층 감사):** `TextDecoder` 엄격 인코딩 캐시·스레드 안전 `Decode(..., out string)` 오버로드 · `SongInfoParser` 차트 경로 따옴표 정제·`CustomSongEntry` 누락 차트 경고 · `CustomSongLibrary.Scan` 충돌 목록 초기화/null-safe · 전역 주석/문서 교차 참조(`docs/README.md`·`README.md`·`handover/`) 전수 일관화 · 단위 테스트 104개(전체 통과), 64훅(`62 OK + 2 SKIP`). §28 참고.
 > **v1.1.21 (2026-12-04, 20차 심층 감사):** `SteamManifestParser` 순수 .NET 분리 · `NoteObject.noteType` 열거형 직접 참조 제거 · `LoadingSceneHooks`/`Panel_Result`/`Bank_PV_Ctrl` 내성 리플렉션 통일 · `GameData.IsTrackUnlockedOrFree` 커스텀 곡 잠금 해제 보장 훅 추가(총 65훅: `63 OK + 2 SKIP`, 문제 0건) · 단위 테스트 108개(전체 통과). §29 참고.
-> **v1.1.22 (2026-12-04, 21차 심층 감사):** `SongAssetRules` 순수 .NET 분리 · `CustomTrackWrapper`에 `TitleReading`/`PvKey`/`IsNewSong` 추가 및 BGA 없는 곡 `PvKey` 초기화 · `Panel_Result` BGA 없을 때 `FindObjectsOfType` 생략 및 음소거 · 단위 테스트 122개(전체 통과). §30 참고.
+> **v1.1.22 (2026-12-04, 21차 심층 감사):** `SongAssetRules` 순수 .NET 분리 · `CustomTrackWrapper`에 `TitleReading`/`PvKey`/`IsNewSong` 추가 및 BGA 없는 곡 `PvKey` 초기화 · `Panel_Result` BGA 없을 때 `FindObjectsOfType` 생략 및 음소거 · 단위 테스트 122개(전체 통과). §30 참고
+> **v1.1.23 (2026-12-04, 22차 심층 감사):** `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/할당 최적화 · `InGameRhythmHooks` 차트 반환 재사용·리스트 용량 예약 · `LoadingSceneHooks` 중복 BGM 프리로드 차단 · `CustomSongLibrary.LogCatalog` LINQ 제거 · 단위 테스트 124개(전체 통과). §31 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -63,6 +64,7 @@
 | v1.1.20 | 19차 심층 감사·전수 정리/문서 | `TextDecoder` 캐시/`out string` 오버로드, 차트 경로 따옴표/누락 경고, `CustomSongLibrary` 재스캔 초기화, 전역 주석·문서 교차 참조 일관화, 테스트 104개. §28 참고 |
 | v1.1.21 | 20차 심층 감사·매니페스트/내성 | `SteamManifestParser` 분리, `NoteObject.noteType` 열거형 비의존·`LoadingUi`/`ResultPanel`/`PvCtrl` 내성 통일, `IsTrackUnlockedOrFree` 훅(65훅 `63 OK + 2 SKIP`), 테스트 108개. §29 참고 |
 | v1.1.22 | 21차 심층 감사·에셋규칙/복제 | `SongAssetRules` 분리, `CustomTrackWrapper` `TitleReading`/`PvKey`/`IsNewSong`·BGA 없는 곡 `PvKey` 초기화, `Panel_Result` BGA 없을 때 씬 스캔 생략·음소거, 테스트 122개. §30 참고 |
+| v1.1.23 | 22차 심층 감사·파서/인게임 병목 | `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/지연 할당·`Capacity`, `InGameRhythmHooks` 중복 차트 조회·재할당 제거, `LoadingSceneHooks` BGM 프리로드 가드, `CustomSongLibrary` LINQ 제거, 테스트 124개. §31 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -613,3 +615,27 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`), 단위 테스트 122/122.
+
+---
+
+## 31. 22차 심층 감사 기록 (2026-12-04, v1.1.23)
+
+범위: `BmsParser` 파싱 정밀도·할당 최적화, 인게임 차트/이벤트 리스트 병목 제거, 로딩 프리로드 중복 차단 및 시작 카탈로그 LINQ 제거.
+
+**적용한 변경**
+- `BmsParser`:
+  - `#PLAYLEVEL`/`#PLAYER`/`#LNTYPE` 정수 파싱에 `NumberStyles.Integer` + `CultureInfo.InvariantCulture` 적용.
+  - `BranchState.HasUnclosedFrames`/`UnclosedFrameCount` 추가로 `#ENDIF`가 누락된 `#IF` 블록 시 `chart.Warnings` 기록.
+  - `GenerateNotes`에서 `chart.Notes.Capacity` 사전 예약 및 `PairLongNotesFromLnChannels`/`PairLongNotes`/`PairHoldNotesByKeysound`의 `toRemove` `HashSet` 지연 할당.
+- `InGameRhythmHooks`:
+  - `PopulateCustomDropEvents`가 활성 `BmsChart`를 반환하도록 바꿔 `InitializeKoreographyTracks`의 `GetActiveChartForGame` 중복 호출 제거.
+  - `BuildBmsLaneEvents`·`BuildBmsLineBarEvents`에서 `Il2CppSystem.Collections.Generic.List<KoreographyEvent>` 초기 용량 사전 예약.
+- `LoadingSceneHooks` & `CustomSongLibrary`:
+  - `LoadingGamePlay.Start`에서 `BgmClip == null && !IsBgmLoading` 가드를 추가해 중복 프리로드 코루틴 차단.
+  - `LogCatalog`의 `Entries.GroupBy(...)`를 단일 패스 `Dictionary` 그룹화로 대체하고 `using System.Linq;` 제거.
+- `DEFLATE.CustomChart.Tests` & 문서:
+  - `BmsParserTests` 2개 추가 → 총 **124개** 전체 통과.
+  - `docs/bms_mapping_spec.md`, `CHANGELOG.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`), 단위 테스트 124/124.
