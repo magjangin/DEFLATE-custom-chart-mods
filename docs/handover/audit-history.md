@@ -30,6 +30,7 @@
 > **v1.1.19 (2026-12-02, 18차 심층 감사):** `check_hook_targets.py` 오버로드 타입 필터링·속성 기반 훅 인식 · `SignatureDumper` `WriteTypeDeclaration` 중복 제거/빈 출력 보호 · CI(`SignatureDumper`+`py_compile`)·`release.ps1` 덤퍼 빌드 게이트 확장 및 `dist/*.zip` 청소 · 단위 테스트 101개(전체 통과). §27 참고.
 > **v1.1.20 (2026-12-02, 19차 심층 감사):** `TextDecoder` 엄격 인코딩 캐시·스레드 안전 `Decode(..., out string)` 오버로드 · `SongInfoParser` 차트 경로 따옴표 정제·`CustomSongEntry` 누락 차트 경고 · `CustomSongLibrary.Scan` 충돌 목록 초기화/null-safe · 전역 주석/문서 교차 참조(`docs/README.md`·`README.md`·`handover/`) 전수 일관화 · 단위 테스트 104개(전체 통과), 64훅(`62 OK + 2 SKIP`). §28 참고.
 > **v1.1.21 (2026-12-04, 20차 심층 감사):** `SteamManifestParser` 순수 .NET 분리 · `NoteObject.noteType` 열거형 직접 참조 제거 · `LoadingSceneHooks`/`Panel_Result`/`Bank_PV_Ctrl` 내성 리플렉션 통일 · `GameData.IsTrackUnlockedOrFree` 커스텀 곡 잠금 해제 보장 훅 추가(총 65훅: `63 OK + 2 SKIP`, 문제 0건) · 단위 테스트 108개(전체 통과). §29 참고.
+> **v1.1.22 (2026-12-04, 21차 심층 감사):** `SongAssetRules` 순수 .NET 분리 · `CustomTrackWrapper`에 `TitleReading`/`PvKey`/`IsNewSong` 추가 및 BGA 없는 곡 `PvKey` 초기화 · `Panel_Result` BGA 없을 때 `FindObjectsOfType` 생략 및 음소거 · 단위 테스트 122개(전체 통과). §30 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -61,6 +62,7 @@
 | v1.1.19 | 18차 심층 감사·툴링/CI/덤퍼 | `check_hook_targets.py` 오버로드 필터링, `SignatureDumper` 중복 제거·빈 출력 가드, CI/릴리즈 덤퍼 빌드 게이트 확장, `dist/*.zip` 청소, 테스트 101개. §27 참고 |
 | v1.1.20 | 19차 심층 감사·전수 정리/문서 | `TextDecoder` 캐시/`out string` 오버로드, 차트 경로 따옴표/누락 경고, `CustomSongLibrary` 재스캔 초기화, 전역 주석·문서 교차 참조 일관화, 테스트 104개. §28 참고 |
 | v1.1.21 | 20차 심층 감사·매니페스트/내성 | `SteamManifestParser` 분리, `NoteObject.noteType` 열거형 비의존·`LoadingUi`/`ResultPanel`/`PvCtrl` 내성 통일, `IsTrackUnlockedOrFree` 훅(65훅 `63 OK + 2 SKIP`), 테스트 108개. §29 참고 |
+| v1.1.22 | 21차 심층 감사·에셋규칙/복제 | `SongAssetRules` 분리, `CustomTrackWrapper` `TitleReading`/`PvKey`/`IsNewSong`·BGA 없는 곡 `PvKey` 초기화, `Panel_Result` BGA 없을 때 씬 스캔 생략·음소거, 테스트 122개. §30 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -590,3 +592,24 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`), 단위 테스트 108/108.
+
+---
+
+## 30. 21차 심층 감사 기록 (2026-12-04, v1.1.22)
+
+범위: `SongAssetRules` 순수 .NET 분리, 복제 트랙 메타데이터(`TrackTitleReading`/`pv_Key`/`isNewSong`) 및 BGA 없는 곡 결과 화면 최적화.
+
+**적용한 변경**
+- `SongAssetRules` & `CustomSongEntry`:
+  - `CoverRank`, `BgaRank`, `HasBgmKeyword`, `IsBetterBgmCandidate`, `GetDirectoryName`, `BuildFileUri`를 순수 .NET `Core/SongAssetRules.cs`로 분리하고 테스트 프로젝트에 링크.
+- `MemberFallbacks` & `CustomTrackWrapper` & `SongInjectorHooks`:
+  - `TitleReading`, `PvKey`, `IsNewSong`을 `MemberFallbacks.TrackBlock` 및 `CustomTrackWrapper`에 추가하고 `ApplySongMetadata`에서 `TitleReading`/`IsNewSong=false` 설정.
+  - `SongInjectorHooks.CreateTrackBlock`에서 BGA 없는 곡의 `PvKey`도 함께 초기화해 숙주 PV 재생 경로 차단.
+- `AssetManagerHooks`:
+  - `Panel_Result.Awake`/`ApplyText`에서 커스텀 BGA가 없으면 `FindObjectsOfType<VideoPlayer>()` 씬 전체 스캔을 생략하고 자식 `VideoPlayer`만 음소거(`MuteVideoPlayer`).
+- `DEFLATE.CustomChart.Tests` & 문서:
+  - `SongInfoAndEdgeCaseTests`에 `SongAssetRulesTests` 14개 케이스 추가 → 총 **122개** 전체 통과.
+  - `docs/custom_asset_modding_guide.md`, `docs/handover/rationale-and-design.md`, `CHANGELOG.md` 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`), 단위 테스트 122/122.

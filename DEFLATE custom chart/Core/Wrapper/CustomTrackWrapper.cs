@@ -13,15 +13,18 @@ namespace DEFLATE_custom_chart.Core.Wrapper
     {
         public string UniqueID { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
+        public string TitleReading { get; set; } = string.Empty;
         public string Artist { get; set; } = string.Empty;
         public string AlbumName { get; set; } = string.Empty;
         public string DiscID { get; set; } = string.Empty;
+        public bool IsNewSong { get; set; }
         public string TrackLabel { get; set; } = string.Empty;
         public string PVAuthor { get; set; } = string.Empty;
         public string ChartMaker { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string AudioKey { get; set; } = string.Empty;
         public string VideoKey { get; set; } = string.Empty;
+        public string PvKey { get; set; } = string.Empty;
 
         // 난이도별 차트 키
         public string EZ_KoreKey { get; set; } = string.Empty;
@@ -53,15 +56,18 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             {
                 UniqueID = UniqueID,
                 Title = Title,
+                TitleReading = TitleReading,
                 Artist = Artist,
                 AlbumName = AlbumName,
                 DiscID = DiscID,
+                IsNewSong = IsNewSong,
                 TrackLabel = TrackLabel,
                 PVAuthor = PVAuthor,
                 ChartMaker = ChartMaker,
                 Description = Description,
                 AudioKey = AudioKey,
                 VideoKey = VideoKey,
+                PvKey = PvKey,
                 EZ_KoreKey = EZ_KoreKey,
                 NM_KoreKey = NM_KoreKey,
                 HD_KoreKey = HD_KoreKey,
@@ -99,11 +105,14 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             UniqueID = ReadBlockMember(NativeBlock, targetObj, b => b.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
             Title = ReadBlockMember(NativeBlock, targetObj, b => b.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
+            TitleReading = ReadBlockMember(NativeBlock, targetObj, b => b.TrackTitleReading, "TrackTitleReading", MemberFallbacks.TrackBlock.TitleReading, string.Empty);
             Artist = ReadBlockMember(NativeBlock, targetObj, b => b.TrackAuthor, "TrackAuthor", MemberFallbacks.TrackBlock.Artist, string.Empty);
             AlbumName = ReadBlockMember(NativeBlock, targetObj, b => b.TrackAlbum, "TrackAlbum", MemberFallbacks.TrackBlock.Album, string.Empty);
             DiscID = ReadBlockMember(NativeBlock, targetObj, b => b.DiscID, "DiscID", MemberFallbacks.TrackBlock.DiscId, string.Empty);
+            IsNewSong = ReadBlockMember(NativeBlock, targetObj, b => b.isNewSong, "isNewSong", MemberFallbacks.TrackBlock.IsNewSong, false);
             AudioKey = ReadBlockMember(NativeBlock, targetObj, b => b.audioClip_Key, "audioClip_Key", MemberFallbacks.TrackBlock.AudioKey, string.Empty);
             VideoKey = ReadBlockMember(NativeBlock, targetObj, b => b.videoClip_Key, "videoClip_Key", MemberFallbacks.TrackBlock.VideoKey, string.Empty);
+            PvKey = ReadBlockMember(NativeBlock, targetObj, b => b.pv_Key, "pv_Key", MemberFallbacks.TrackBlock.PvKey, string.Empty);
             EZ_KoreKey = ReadBlockMember(NativeBlock, targetObj, b => b.EZ_TrackKore_Key, "EZ_TrackKore_Key", MemberFallbacks.TrackBlock.EzKoreKey, string.Empty);
             NM_KoreKey = ReadBlockMember(NativeBlock, targetObj, b => b.NM_TrackKore_Key, "NM_TrackKore_Key", MemberFallbacks.TrackBlock.NmKoreKey, string.Empty);
             HD_KoreKey = ReadBlockMember(NativeBlock, targetObj, b => b.HD_TrackKore_Key, "HD_TrackKore_Key", MemberFallbacks.TrackBlock.HdKoreKey, string.Empty);
@@ -125,11 +134,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             if (meta == null) return;
 
             Title = meta.Title;
+            TitleReading = meta.Title;
             Artist = meta.Artist;
             AlbumName = meta.Album;
             TrackLabel = meta.Album;
             PVAuthor = meta.BgaAuthor;
             ChartMaker = meta.ChartAuthor;
+            IsNewSong = false;
             EZ_Star = meta.EasyLevel;
             NM_Star = meta.NormalLevel;
             HD_Star = meta.HardLevel;
@@ -154,11 +165,14 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             WriteBlockMember(targetBlock, targetObj, b => b.uniqueID = UniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, UniqueID);
             WriteBlockMember(targetBlock, targetObj, b => b.TrackTitle = Title, "TrackTitle", MemberFallbacks.TrackBlock.Title, Title);
+            WriteBlockMember(targetBlock, targetObj, b => b.TrackTitleReading = TitleReading, "TrackTitleReading", MemberFallbacks.TrackBlock.TitleReading, TitleReading);
             WriteBlockMember(targetBlock, targetObj, b => b.TrackAuthor = Artist, "TrackAuthor", MemberFallbacks.TrackBlock.Artist, Artist);
             WriteBlockMember(targetBlock, targetObj, b => b.TrackAlbum = AlbumName, "TrackAlbum", MemberFallbacks.TrackBlock.Album, AlbumName);
             WriteBlockMember(targetBlock, targetObj, b => b.DiscID = DiscID, "DiscID", MemberFallbacks.TrackBlock.DiscId, DiscID);
+            WriteBlockMember(targetBlock, targetObj, b => b.isNewSong = IsNewSong, "isNewSong", MemberFallbacks.TrackBlock.IsNewSong, IsNewSong);
             WriteBlockMember(targetBlock, targetObj, b => b.audioClip_Key = AudioKey, "audioClip_Key", MemberFallbacks.TrackBlock.AudioKey, AudioKey);
             WriteBlockMember(targetBlock, targetObj, b => b.videoClip_Key = VideoKey, "videoClip_Key", MemberFallbacks.TrackBlock.VideoKey, VideoKey);
+            WriteBlockMember(targetBlock, targetObj, b => b.pv_Key = PvKey, "pv_Key", MemberFallbacks.TrackBlock.PvKey, PvKey);
             WriteBlockMember(targetBlock, targetObj, b => b.EZ_TrackKore_Key = EZ_KoreKey, "EZ_TrackKore_Key", MemberFallbacks.TrackBlock.EzKoreKey, EZ_KoreKey);
             WriteBlockMember(targetBlock, targetObj, b => b.NM_TrackKore_Key = NM_KoreKey, "NM_TrackKore_Key", MemberFallbacks.TrackBlock.NmKoreKey, NM_KoreKey);
             WriteBlockMember(targetBlock, targetObj, b => b.HD_TrackKore_Key = HD_KoreKey, "HD_TrackKore_Key", MemberFallbacks.TrackBlock.HdKoreKey, HD_KoreKey);

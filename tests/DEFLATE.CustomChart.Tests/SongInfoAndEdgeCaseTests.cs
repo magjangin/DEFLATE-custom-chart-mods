@@ -491,4 +491,61 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("utf-32le (BOM)", TextDecoder.LastEncodingName);
         }
     }
+
+    public class SongAssetRulesTests
+    {
+        [Theory]
+        [InlineData("cover.png", 2)]
+        [InlineData("song_jacket.jpg", 2)]
+        [InlineData("자켓.jpeg", 2)]
+        [InlineData("bg01.png", 1)]
+        [InlineData("photo.jpg", 0)]
+        [InlineData("readme.txt", 0)]
+        public void CoverRank는_키워드와_확장자_우선순위를_정확히_매긴다(string fileName, int expected)
+        {
+            Assert.Equal(expected, SongAssetRules.CoverRank(fileName));
+        }
+
+        [Theory]
+        [InlineData("pv_main.mp4", 2)]
+        [InlineData("bga.webm", 2)]
+        [InlineData("영상.mov", 2)]
+        [InlineData("clip.m4v", 1)]
+        [InlineData("music.ogg", 0)]
+        public void BgaRank는_지원_비디오_확장자와_키워드_가중치를_정확히_판별한다(string fileName, int expected)
+        {
+            Assert.Equal(expected, SongAssetRules.BgaRank(fileName));
+        }
+
+        [Fact]
+        public void HasBgmKeyword와_IsBetterBgmCandidate는_ogg_키워드_용량_우선순위를_지킨다()
+        {
+            Assert.True(SongAssetRules.HasBgmKeyword("main_bgm"));
+            Assert.False(SongAssetRules.HasBgmKeyword("hihat_1"));
+
+            Assert.True(SongAssetRules.IsBetterBgmCandidate(false, false, false, -1, false, false, 100));
+            Assert.True(SongAssetRules.IsBetterBgmCandidate(true, false, true, 99999, true, false, 100));
+            Assert.False(SongAssetRules.IsBetterBgmCandidate(true, true, false, 100, false, true, 99999));
+            Assert.True(SongAssetRules.IsBetterBgmCandidate(true, true, false, 100, true, true, 100));
+            Assert.True(SongAssetRules.IsBetterBgmCandidate(true, true, true, 100, true, true, 200));
+        }
+
+        [Fact]
+        public void GetDirectoryName은_끝_구분자와_관계없이_마지막_폴더명을_반환한다()
+        {
+            Assert.Equal(string.Empty, SongAssetRules.GetDirectoryName(null));
+            Assert.Equal("MySong", SongAssetRules.GetDirectoryName(@"C:\hwa\Album\MySong\"));
+            Assert.Equal("MySong", SongAssetRules.GetDirectoryName(@"C:\hwa\Album\MySong"));
+        }
+
+        [Fact]
+        public void BuildFileUri는_특수문자를_안전하게_퍼센트_인코딩한다()
+        {
+            string uri = SongAssetRules.BuildFileUri(@"C:\songs\track #1% test.ogg");
+            Assert.StartsWith("file:///", uri);
+            Assert.Contains("%23", uri);
+            Assert.Contains("%25", uri);
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri(string.Empty));
+        }
+    }
 }
