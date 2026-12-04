@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using MelonLoader;
 using MelonLoader.Utils;
 
@@ -192,10 +191,25 @@ namespace DEFLATE_custom_chart.Core
             // 스캔(폴더 분류 + info.txt + BMS 파싱)은 게임 시작 중 메인 스레드에서 돈다. 곡이 많아 느려지면 이 시간으로 판단한다.
             MelonLogger.Msg($"[커스텀 곡 라이브러리] hwa/ 스캔 완료 — 총 {Entries.Count}곡 ({elapsedMs}ms)");
 
-            foreach (var group in Entries.GroupBy(e => string.IsNullOrEmpty(e.Meta.Album) ? "(앨범 없음)" : e.Meta.Album))
+            var albumOrder = new List<string>();
+            var groups = new Dictionary<string, List<CustomSongEntry>>(StringComparer.Ordinal);
+            foreach (var e in Entries)
             {
-                ModLog.Verbose($"  ▣ 앨범 '{group.Key}' ({group.Count()}곡)");
-                foreach (var e in group)
+                string albumKey = string.IsNullOrEmpty(e.Meta.Album) ? "(앨범 없음)" : e.Meta.Album;
+                if (!groups.TryGetValue(albumKey, out var list))
+                {
+                    list = new List<CustomSongEntry>();
+                    groups[albumKey] = list;
+                    albumOrder.Add(albumKey);
+                }
+                list.Add(e);
+            }
+
+            foreach (string albumKey in albumOrder)
+            {
+                var list = groups[albumKey];
+                ModLog.Verbose($"  ▣ 앨범 '{albumKey}' ({list.Count}곡)");
+                foreach (var e in list)
                 {
                     MelonLogger.Msg($"    - '{e.Meta.Title}' / {e.Meta.Artist} | 매퍼: {e.Meta.ChartAuthor} | ★{e.Meta.EasyLevel}/{e.Meta.NormalLevel}/{e.Meta.HardLevel}");
                     ModLog.Verbose($"      BGM: {NameOr(e.BgmFilePath)} | BGA: {NameOr(e.BgaFilePath)} | 커버: {NameOr(e.CoverFilePath)} | BMS: {NameOr(e.BmsFilePath)}");

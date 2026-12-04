@@ -116,6 +116,8 @@
    * 노트와 함께 흘러내려오는 가로줄(라인바)은 원래 복제 원본 곡의 `beat` 트랙을 따라가므로, 커스텀 BMS 곡에서는 현재 난이도 차트의 BMS 기준으로 새로 만들어 교체합니다. 별도 채널을 찍을 필요는 없습니다.
    * 마디 시작마다 마디선, 마디 안에서는 4분음표(960틱)마다 박자선이 들어갑니다. BPM 변경(`03`/`08`), 정지(`09`), 마디 길이(`#XXX02`)가 그대로 반영되고, 마지막 마디 뒤에 끝 마디선이 하나 붙습니다.
    * 인게임 주입은 `RhythmGameController.LoadLineBarEvents` Postfix에서 합니다 (재시작 경로인 `ReplaceLineBarEventsFromTrack(AtSample)`도 같이 처리).
+5. **분기 제어 (`#RANDOM` / `#IF`):** — `BmsParser.BranchState`
+   * `#RANDOM`은 1번 분기(`#IF 1`)를 고정 선택해 분기 노트가 겹치지 않도록 하며, `#ENDIF`가 빠진 미종료 `#IF` 블록이 있으면 파싱 경고(`chart.Warnings`)에 개수를 남깁니다.
 
 ```bms
 ; 레인 2(채널 11)에 1/2마디 길이 홀드 하나
