@@ -33,6 +33,7 @@
 > **v1.1.22 (2026-12-04, 21차 심층 감사):** `SongAssetRules` 순수 .NET 분리 · `CustomTrackWrapper`에 `TitleReading`/`PvKey`/`IsNewSong` 추가 및 BGA 없는 곡 `PvKey` 초기화 · `Panel_Result` BGA 없을 때 `FindObjectsOfType` 생략 및 음소거 · 단위 테스트 122개(전체 통과). §30 참고
 > **v1.1.23 (2026-12-04, 22차 심층 감사):** `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/할당 최적화 · `InGameRhythmHooks` 차트 반환 재사용·리스트 용량 예약 · `LoadingSceneHooks` 중복 BGM 프리로드 차단 · `CustomSongLibrary.LogCatalog` LINQ 제거 · 단위 테스트 124개(전체 통과). §31 참고.
 > **v1.1.24 (2026-12-04, 23차 심층 감사):** `check_hook_targets.py` `analyze_hooks`/`--json` 추가 · `tools/test_check_hook_targets.py`(Python `unittest` 5개) 및 CI/릴리즈 Python 게이트 확장 · `SignatureDumper` `AnalyzeMultiplayer` 단일 통합 정규식 전환/LINQ 제거 · C# 124/124 + Python 5/5 통과. §32 참고.
+> **v1.1.25 (2026-12-04, 24차 심층 감사):** `BmsChart.DescribeLaneDistribution`/`GetNotesForLane` 단위 테스트 2개 보강 · `dead-ends.md`/`update-playbook.md` 상대 Markdown 링크 전환 · 저장소 전역 문서(`README`/`AGENTS`/`docs/`) v1.1.25 현행화 · C# 126/126 + Python 5/5 통과. §33 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -67,6 +68,7 @@
 | v1.1.22 | 21차 심층 감사·에셋규칙/복제 | `SongAssetRules` 분리, `CustomTrackWrapper` `TitleReading`/`PvKey`/`IsNewSong`·BGA 없는 곡 `PvKey` 초기화, `Panel_Result` BGA 없을 때 씬 스캔 생략·음소거, 테스트 122개. §30 참고 |
 | v1.1.23 | 22차 심층 감사·파서/인게임 병목 | `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/지연 할당·`Capacity`, `InGameRhythmHooks` 중복 차트 조회·재할당 제거, `LoadingSceneHooks` BGM 프리로드 가드, `CustomSongLibrary` LINQ 제거, 테스트 124개. §31 참고 |
 | v1.1.24 | 23차 심층 감사·툴링/테스트/스캐너 | `check_hook_targets.py` `--json`/`analyze_hooks`, `test_check_hook_targets.py`(Python 5개) 및 CI/릴리즈 게이트, `SignatureDumper` `AnalyzeMultiplayer` 단일 정규식 전환, C# 124+Python 5 통과. §32 참고 |
+| v1.1.25 | 24차 심층 감사·문서/테스트 정합 | `BmsChart` 집계/지연인덱싱 테스트 2개 보강, `dead-ends`/`update-playbook` 상대 링크화, `README`/`AGENTS`/`docs` v1.1.25 현행화, C# 126+Python 5 통과. §33 참고 |
 | v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
 | v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
@@ -662,3 +664,19 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, C# 단위 테스트 124/124, Python `unittest` 5/5, `check_hook_targets.py` 및 `--json` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`).
+
+---
+
+## 33. 24차 심층 감사 기록 (2026-12-04, v1.1.25)
+
+범위: `BmsChart` 레인 집계/인덱싱 회귀 테스트 추가 및 저장소 전역 문서·상대 링크·검증 수치 최종 정렬.
+
+**적용한 변경**
+- `DEFLATE.CustomChart.Tests`:
+  - `BmsParserTests`에 `DescribeLaneDistribution` 포맷 테스트와 `GetNotesForLane` null/빈 문자열/대소문자 무시/지연 인덱싱 테스트 2개 추가 → 총 **126개** 전체 통과.
+- 문서 정합화:
+  - `docs/handover/dead-ends.md`, `docs/handover/update-playbook.md`의 단독 `§...` 참조를 상대 Markdown 링크로 변환.
+  - `README.md`, `AGENTS.md`, `docs/README.md`, `docs/CUSTOM_CHART_FOUNDATION.md`, `docs/handover/rationale-and-design.md`, `docs/handover/hook-targets.md`, `CHANGELOG.md`의 테스트 수(C# 126 + Python 5), 훅 수(65: `63 OK / 2 SKIP`), 감사 버전(`v1.1.25`) 최신화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, C# 단위 테스트 126/126, Python `unittest` 5/5, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`).
