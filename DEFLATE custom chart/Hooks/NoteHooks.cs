@@ -303,6 +303,31 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        // 커스텀 곡 사본이 DLC/잠금 체크에 걸려 잠기지 않도록 ID 일치 시 잠금 해제를 보장한다.
+        [HarmonyPatch(typeof(GameData), nameof(GameData.IsTrackUnlockedOrFree))]
+        public static class GameData_IsTrackUnlockedOrFree_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.IsTrackUnlockedOrFree));
+
+            public static bool Prefix(object[] __args, ref bool __result)
+            {
+                try
+                {
+                    string trackId = HookArgs.First<string>(__args);
+                    if (!string.IsNullOrEmpty(trackId) && CustomSongLibrary.FindByTrackID(trackId) != null)
+                    {
+                        __result = true;
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[GameData.IsTrackUnlockedOrFree] Prefix 예외: {ex.Message}");
+                }
+                return true;
+            }
+        }
+
         // =========================================================================
         // [챌린지] 노트 카오스 배속 (NoteSpeedChaos) 훅
         // =========================================================================
@@ -333,9 +358,12 @@ namespace DEFLATE_custom_chart.Hooks
                     float minSpeed = Math.Max(0.1f, cfg.NoteSpeedChaosMin);
                     float maxSpeed = Math.Max(minSpeed, cfg.NoteSpeedChaosMax);
 
+                    object rawNoteType = Il2CppReflectionHelper.GetValueResilient<object>(__instance, null, "noteType", MemberFallbacks.NoteObject.NoteType, null);
+                    int noteTypeId = ValueConversionHelper.TryConvertValue(rawNoteType, out int parsedType) ? parsedType : 0;
+
                     int seed = cfg.NoteSpeedChaosPerLane
-                        ? ((int)__instance.noteType + 100)
-                        : (__instance.Note_Index + (int)__instance.noteType * 1000);
+                        ? (noteTypeId + 100)
+                        : (__instance.Note_Index + noteTypeId * 1000);
 
                     float speedMultiplier = DeterministicFloat01(seed) * (maxSpeed - minSpeed) + minSpeed;
                     if (speedMultiplier <= 0f) speedMultiplier = 1.0f;

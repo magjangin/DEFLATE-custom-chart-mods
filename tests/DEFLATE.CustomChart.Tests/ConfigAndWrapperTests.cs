@@ -156,4 +156,48 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("(없음)", HookArgs.DescribeStrings(new object[] { 1, 2 }));
         }
     }
+
+    public class SteamManifestParserTests
+    {
+        [Fact]
+        public void ReadAcfValue는_대소문자_무관하게_키_값을_추출하고_없으면_null을_반환한다()
+        {
+            const string acf = "\"AppState\"\n{\n\t\"buildid\"\t\t\"26402105\"\n\t\"AutoUpdateBehavior\"\t\"0\"\n}";
+            Assert.Equal("26402105", SteamManifestParser.ReadAcfValue(acf, "BuildID"));
+            Assert.Equal("0", SteamManifestParser.ReadAcfValue(acf, "AutoUpdateBehavior"));
+            Assert.Null(SteamManifestParser.ReadAcfValue(acf, "MissingKey"));
+            Assert.Null(SteamManifestParser.ReadAcfValue(null, "buildid"));
+        }
+
+        [Fact]
+        public void IsUpdatePending은_TargetBuildID와_StateFlags_bit2를_정확히_판별한다()
+        {
+            const string upToDate = "\"buildid\" \"26402105\"\n\"TargetBuildID\" \"0\"\n\"StateFlags\" \"4\"";
+            Assert.False(SteamManifestParser.IsUpdatePending(upToDate, "26402105", out _));
+
+            const string pendingByTarget = "\"buildid\" \"26402105\"\n\"TargetBuildID\" \"26500000\"\n\"StateFlags\" \"4\"";
+            Assert.True(SteamManifestParser.IsUpdatePending(pendingByTarget, "26402105", out string target));
+            Assert.Equal("26500000", target);
+
+            const string pendingByFlag = "\"buildid\" \"26402105\"\n\"TargetBuildID\" \"0\"\n\"StateFlags\" \"6\"";
+            Assert.True(SteamManifestParser.IsUpdatePending(pendingByFlag, "26402105", out _));
+        }
+
+        [Fact]
+        public void IsAutoUpdateEnabled는_AutoUpdateBehavior가_0일_때만_true다()
+        {
+            Assert.True(SteamManifestParser.IsAutoUpdateEnabled("\"AutoUpdateBehavior\" \"0\""));
+            Assert.False(SteamManifestParser.IsAutoUpdateEnabled("\"AutoUpdateBehavior\" \"1\""));
+            Assert.False(SteamManifestParser.IsAutoUpdateEnabled(string.Empty));
+        }
+
+        [Fact]
+        public void IsUnknownOrEqual은_물음표와_대소문자_일치를_허용한다()
+        {
+            Assert.True(SteamManifestParser.IsUnknownOrEqual("?", "1.2"));
+            Assert.True(SteamManifestParser.IsUnknownOrEqual("1.2", "1.2"));
+            Assert.True(SteamManifestParser.IsUnknownOrEqual("abc", "ABC"));
+            Assert.False(SteamManifestParser.IsUnknownOrEqual("1.3", "1.2"));
+        }
+    }
 }
