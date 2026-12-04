@@ -221,6 +221,10 @@ namespace DEFLATE_custom_chart.Core.Bms
             {
                 chart.Warnings.Add("#RANDOM 분기가 있어 1번 분기(#IF 1)만 읽었습니다 (무작위 선택은 지원하지 않음)");
             }
+            if (branches.HasUnclosedFrames)
+            {
+                chart.Warnings.Add($"닫히지 않은 #IF 분기 {branches.UnclosedFrameCount}개가 있어 파일 끝까지 활성 상태로 간주함");
+            }
 
             // 마디별 시작 틱 위치 계산 (마디 배율 #XXX02 적용)
             var measureStartTicks = CalculateMeasureStartTicks(measureLengths, maxMeasure);
@@ -329,7 +333,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             else if (MatchesHeaderDirective(line, "#PLAYLEVEL"))
             {
-                if (int.TryParse(ExtractHeaderValue(line, "#PLAYLEVEL"), out int level))
+                if (int.TryParse(ExtractHeaderValue(line, "#PLAYLEVEL"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int level))
                 {
                     chart.Header.PlayLevel = level;
                 }
@@ -343,14 +347,14 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             else if (MatchesHeaderDirective(line, "#PLAYER"))
             {
-                if (int.TryParse(ExtractHeaderValue(line, "#PLAYER"), out int player))
+                if (int.TryParse(ExtractHeaderValue(line, "#PLAYER"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int player))
                 {
                     chart.Header.Player = player;
                 }
             }
             else if (MatchesHeaderDirective(line, "#LNTYPE"))
             {
-                if (int.TryParse(ExtractHeaderValue(line, "#LNTYPE"), out int lntype))
+                if (int.TryParse(ExtractHeaderValue(line, "#LNTYPE"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int lntype))
                 {
                     chart.Header.LnType = lntype;
                 }
@@ -725,6 +729,15 @@ namespace DEFLATE_custom_chart.Core.Bms
             int sampleRate)
         {
             chart.Notes.Clear();
+            int estimatedNoteChannels = 0;
+            foreach (var raw in rawChannels)
+            {
+                if (BmsLaneMapper.IsNoteChannel(raw.Channel)) estimatedNoteChannels++;
+            }
+            if (chart.Notes.Capacity < estimatedNoteChannels * 4)
+            {
+                chart.Notes.Capacity = estimatedNoteChannels * 4;
+            }
 
             // #WAV 테이블 단위로 키음 킥·스네어 여부 및 레인 힌트를 1회 사전 계산해 노트 루프에서의 파일명 파싱/키워드 반복 제거
             Dictionary<string, (bool IsKickSnare, string HintLane)> wavTraits = null;
@@ -847,7 +860,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             if (!hasLnChannel) return;
 
-            var toRemove = new HashSet<BmsNote>();
+            HashSet<BmsNote> toRemove = null;
             var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
             int paired = 0, orphan = 0;
 
@@ -866,7 +879,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         if (tail.Tick <= head.Tick)
                         {
                             head.IsLongNote = false;
-                            toRemove.Add(tail);
+                            (toRemove ??= new HashSet<BmsNote>()).Add(tail);
                             orphan++;
                         }
                         else
@@ -875,7 +888,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                             head.LongNoteEndTick = tail.Tick;
                             head.LongNoteEndTimeSeconds = tail.TimeSeconds;
                             head.LongNoteEndSamplePosition = tail.SamplePosition;
-                            toRemove.Add(tail);
+                            (toRemove ??= new HashSet<BmsNote>()).Add(tail);
                             paired++;
                         }
                     }
@@ -887,7 +900,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
-            if (toRemove.Count > 0)
+            if (toRemove != null && toRemove.Count > 0)
             {
                 chart.Notes.RemoveAll(n => toRemove.Contains(n));
             }
@@ -905,7 +918,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             string lnObjKey = chart.Header.LnObj;
             if (string.IsNullOrEmpty(lnObjKey) || chart.Notes.Count == 0) return;
 
-            var toRemove = new HashSet<BmsNote>();
+            HashSet<BmsNote> toRemove = null;
             var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
             int paired = 0, orphanTails = 0;
 
@@ -921,10 +934,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                     if (tail.NoteValue != lnObjKey) continue;
 
                     // Tail 전용 LNOBJ 개체는 항상 단타로 남기지 않고 제거한다.
-                    toRemove.Add(tail);
+                    (toRemove ??= new HashSet<BmsNote>()).Add(tail);
 
                     // 바로 앞 노트가 없거나 이미 Tail로 소비되었거나 이미 롱노트인 경우 고아 Tail로 처리한다.
-                    if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
+                    if (i == 0 || (toRemove != null && toRemove.Contains(orderedNotes[i - 1])) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
                     {
                         orphanTails++;
                         continue;
@@ -939,7 +952,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
-            if (toRemove.Count > 0)
+            if (toRemove != null && toRemove.Count > 0)
             {
                 chart.Notes.RemoveAll(n => toRemove.Contains(n));
             }
@@ -997,7 +1010,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             // 2. 게임 레인(ResolvedLane)별로 Head ➔ 가장 가까운 Tail 매칭 (chart.Notes는 이미 Tick 순)
             var consumedTails = new HashSet<BmsNote>();
-            var toRemove = new HashSet<BmsNote>();
+            HashSet<BmsNote> toRemove = null;
             int paired = 0, orphanHeads = 0, orphanTails = 0;
 
             foreach (var ordered in GroupSortedNotesByResolvedLane(chart.Notes).Values)
@@ -1036,7 +1049,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     }
 
                     consumedTails.Add(tail);
-                    toRemove.Add(tail);
+                    (toRemove ??= new HashSet<BmsNote>()).Add(tail);
 
                     head.IsLongNote = true;
                     head.LongNoteEndTick = tail.Tick;
@@ -1050,13 +1063,13 @@ namespace DEFLATE_custom_chart.Core.Bms
                 {
                     if (note.IsHoldEnd && !consumedTails.Contains(note))
                     {
-                        toRemove.Add(note);
+                        (toRemove ??= new HashSet<BmsNote>()).Add(note);
                         orphanTails++;
                     }
                 }
             }
 
-            if (toRemove.Count > 0)
+            if (toRemove != null && toRemove.Count > 0)
             {
                 chart.Notes.RemoveAll(n => toRemove.Contains(n));
             }
@@ -1101,6 +1114,10 @@ namespace DEFLATE_custom_chart.Core.Bms
             private readonly Stack<int> _randomValues = new Stack<int>();
 
             public bool SawRandom { get; private set; }
+
+            public bool HasUnclosedFrames => _frames.Count > 0;
+
+            public int UnclosedFrameCount => _frames.Count;
 
             public bool IsActive => _frames.Count == 0 || _frames.Peek().Active;
 

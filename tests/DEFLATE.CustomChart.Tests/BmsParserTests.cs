@@ -445,5 +445,33 @@ namespace DEFLATE_custom_chart.Tests
             var note = Assert.Single(chart.Notes);
             Assert.Equal(3.0, note.TimeSeconds, 6);
         }
+
+        [Fact]
+        public void 닫히지_않은_IF_분기는_경고를_기록한다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#RANDOM 2",
+                "#IF 1",
+                "#00016:01");
+
+            Assert.Single(chart.Notes);
+            Assert.Contains(chart.Warnings, w => w.Contains("닫히지 않은 #IF 분기"));
+        }
+
+        [Fact]
+        public void PLAYLEVEL_PLAYER_LNTYPE_헤더는_공백과_무관하게_정수로_파싱된다()
+        {
+            var chart = Parse(
+                "#PLAYER   1",
+                "#PLAYLEVEL  12 ",
+                "#LNTYPE\t1",
+                "#BPM 120",
+                "#00016:01");
+
+            Assert.Equal(1, chart.Header.Player);
+            Assert.Equal(12, chart.Header.PlayLevel);
+            Assert.Equal(1, chart.Header.LnType);
+        }
     }
 }
