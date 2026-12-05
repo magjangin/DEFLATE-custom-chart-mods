@@ -51,6 +51,7 @@ namespace DEFLATE_custom_chart.Tests
         }
     }
 
+    [Collection("TextDecoder")]
     public class TextDecoderTests
     {
         static TextDecoderTests()

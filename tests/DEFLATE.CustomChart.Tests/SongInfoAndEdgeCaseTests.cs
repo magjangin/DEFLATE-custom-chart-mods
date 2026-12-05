@@ -455,8 +455,13 @@ namespace DEFLATE_custom_chart.Tests
         }
     }
 
+    [Collection("TextDecoder")]
     public class TextDecoderFileTests
     {
+        static TextDecoderFileTests()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        }
         [Fact]
         public void UTF16_BOM을_읽는다()
         {
