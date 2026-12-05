@@ -27,7 +27,7 @@ HOOKS_DIR = os.path.join(ROOT, "DEFLATE custom chart", "Hooks")
 DUMP_DIR = os.path.join(ROOT, "Decompiled")
 
 PATCH_RE = re.compile(
-    r'\[HarmonyPatch\(typeof\(([\w.]+)\),\s*(?:nameof\([\w.]+\.(\w+)\)|"(\w+)")(?:\s*,\s*new(?:\s+Type)?\[\]\s*\{([^}]*)\})?\s*\)\]'
+    r'\[HarmonyPatch\(typeof\(([\w.]+)\),\s*(?:nameof\([\w.]+\.(\w+)\)|"(\w+)")(?:\s*,\s*(?:new(?:\s+Type)?\[\]\s*\{([^}]*)\}|(Type\.EmptyTypes)))?\s*\)\]'
 )
 HOOK_METHOD_RE = re.compile(
     r'(?:\[(HarmonyPrefix|HarmonyPostfix|HarmonyFinalizer)\]\s*)?(?:public|private|internal)\s+static\s+\w+\s+(\w+)\s*\(([^)]*)\)'
@@ -64,13 +64,22 @@ def normalize_type_name(type_expr):
         if t.startswith(prefix):
             t = t[len(prefix):].strip()
     t = t.rstrip("&").strip()
-    if "." in t and "<" not in t:
+    array_suffix = ""
+    while t.endswith("]"):
+        lb = t.rfind("[")
+        if lb < 0:
+            break
+        array_suffix = t[lb:] + array_suffix
+        t = t[:lb].strip()
+    if "<" in t and t.endswith(">"):
+        lt = t.find("<")
+        head = t[:lt].strip().split(".")[-1]
+        inner = t[lt + 1:-1]
+        args = ", ".join(normalize_type_name(arg) for arg in split_params(inner))
+        return f"{TYPE_ALIASES.get(head, head)}<{args}>{array_suffix}"
+    if "." in t:
         t = t.split(".")[-1]
-    elif "." in t:
-        # 제네릭 인자/외부 네임스페이스 단순화 (예: System.Action<string> -> Action<string>)
-        head, tail = t.split("<", 1)
-        t = head.split(".")[-1] + "<" + tail
-    return TYPE_ALIASES.get(t, t)
+    return TYPE_ALIASES.get(t, t) + array_suffix
 
 
 def extract_overload_types(raw):
@@ -167,7 +176,7 @@ def parse_hooks(hooks_dir=HOOKS_DIR):
                     continue
                 methods.append((kind, param_names(m_params)))
             guards = [(gm.group(1), gm.group(2) or gm.group(3)) for gm in GUARD_RE.finditer(body)]
-            overload_types = extract_overload_types(m.group(4))
+            overload_types = [] if m.group(5) is not None else extract_overload_types(m.group(4))
             hooks.append((f, m.group(1), m.group(2) or m.group(3), overload_types, methods, guards))
     return hooks
 

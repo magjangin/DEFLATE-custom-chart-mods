@@ -361,7 +361,7 @@ namespace DEFLATE_custom_chart.Hooks
                 try
                 {
                     if (__instance == null) return;
-                    ModLog.Debug($"[드럼 모드 전환] drumMode -> {__instance.drumMode} | lastDrumModeChangeSample={__instance.lastDrumModeChangeSample}");
+                    ModLog.Debug($"[드럼 모드 전환] drumMode -> {ReadDrumModeValue(__instance) ?? "null"} | lastDrumModeChangeSample={__instance.lastDrumModeChangeSample}");
                 }
                 catch (Exception ex)
                 {
@@ -381,7 +381,7 @@ namespace DEFLATE_custom_chart.Hooks
                 try
                 {
                     if (__instance == null) return;
-                    ModLog.Debug($"[드럼 모드(점수) 전환] drumMode_Score -> {__instance.drumMode_Score}");
+                    ModLog.Debug($"[드럼 모드(점수) 전환] drumMode_Score -> {ReadDrumModeScoreValue(__instance) ?? "null"}");
                 }
                 catch (Exception ex)
                 {
@@ -512,6 +512,12 @@ namespace DEFLATE_custom_chart.Hooks
         {
             return Il2CppReflectionHelper.GetValueResilient<object>(lane, null, "laneType", MemberFallbacks.Lane.LaneType, null);
         }
+
+        private static object ReadDrumModeValue(RhythmGameController instance) =>
+            Il2CppReflectionHelper.GetValueResilient<object>(instance, null, "drumMode", MemberFallbacks.RhythmController.DrumMode, null);
+
+        private static object ReadDrumModeScoreValue(RhythmGameController instance) =>
+            Il2CppReflectionHelper.GetValueResilient<object>(instance, null, "drumMode_Score", MemberFallbacks.RhythmController.DrumModeScore, null);
 
         /// <summary>활성 곡이 아직 정해지지 않았다면 GameData의 현재 곡 ID/제목으로 판정합니다(레인 로드가 곡 시작 훅보다 먼저 올 때 대비).</summary>
         private static void EnsureActiveTrackFromGameData(RhythmGameController instance)
@@ -930,7 +936,7 @@ namespace DEFLATE_custom_chart.Hooks
                         int activeNotesCount = __instance.activeNotes != null ? __instance.activeNotes.Count : -1;
                         int activeLineBarsCount = __instance.activeLineBars != null ? __instance.activeLineBars.Count : -1;
                         ModLog.Debug($"  - 활성 노트(activeNotes): {activeNotesCount}개 | 활성 라인바(activeLineBars): {activeLineBarsCount}개");
-                        ModLog.Debug($"  - 드럼 모드: {__instance.drumMode} | 점수용 드럼 모드: {__instance.drumMode_Score}");
+                        ModLog.Debug($"  - 드럼 모드: {ReadDrumModeValue(__instance) ?? "null"} | 점수용 드럼 모드: {ReadDrumModeScoreValue(__instance) ?? "null"}");
 
                         int kickL = __instance.kickNoteObjectPool_left != null ? __instance.kickNoteObjectPool_left.Count : -1;
                         int kickR = __instance.kickNoteObjectPool_right != null ? __instance.kickNoteObjectPool_right.Count : -1;
@@ -1106,7 +1112,8 @@ namespace DEFLATE_custom_chart.Hooks
                         HwaAssetManager.ApplyCustomBga(player, false, muteAudio: true);
                     }
 
-                    ModLog.Verbose($"[인게임 BGA 동기화 재생] Offset: {HookArgs.FirstValue(__args, 0f)}초 | URL: '{player?.url}'");
+                    string playerUrl = player != null ? player.url : "null";
+                    ModLog.Verbose($"[인게임 BGA 동기화 재생] Offset: {HookArgs.FirstValue(__args, 0f)}초 | URL: '{playerUrl}'");
                 }
                 catch (Exception ex)
                 {

@@ -161,7 +161,8 @@ namespace DEFLATE_custom_chart.Core
 
         private static readonly HashSet<string> InspectedCoreHelperNames = new HashSet<string>(StringComparer.Ordinal)
         {
-            "HwaAssetManager", "ChartDiagnostics", "SmokeTest", "CustomTrackWrapper"
+            "HwaAssetManager", "ChartDiagnostics", "SmokeTest", "CustomTrackWrapper",
+            "CustomSongEntry", "CustomSongLibrary", "GameCompat"
         };
 
         /// <summary>

@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Reflection;
 using DEFLATE_custom_chart.Core.Bms;
 using Xunit;
 
@@ -513,6 +514,60 @@ namespace DEFLATE_custom_chart.Tests
             var single = Assert.Single(upper);
             Assert.Equal(1000, single.SamplePosition);
             Assert.Equal(upper.Count, lower.Count);
+        }
+
+        [Fact]
+        public void 동일_틱_BPM과_STOP_공존_시_부동소수점_오차가_있어도_PreStopTimeSeconds를_반환한다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#BPM01 240",
+                "#STOP01 192",
+                "#00108:01",
+                "#00109:01",
+                "#00116:01");
+
+            var calcMethod = typeof(BmsParser).GetMethod("CalculateTimeAtTick", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(calcMethod);
+            var parser = new BmsParser();
+
+            // 1마디 시작(3840틱 = 2.0초) 직전 미세 오차(-1e-9)로 조회해도 BPM 이벤트만 보고 멈추지 않고 STOP 직전 시간(2.0초)을 반환해야 함
+            double tMinus = (double)calcMethod.Invoke(parser, new object[] { 3840.0 - 1e-9, chart.BpmEvents });
+            double tExact = (double)calcMethod.Invoke(parser, new object[] { 3840.0, chart.BpmEvents });
+            Assert.Equal(2.0, tMinus, 6);
+            Assert.Equal(2.0, tExact, 6);
+        }
+
+        [Fact]
+        public void 비유한_및_음수_TOTAL_헤더는_무시된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#TOTAL 250",
+                "#TOTAL Infinity",
+                "#TOTAL NaN",
+                "#TOTAL -10",
+                "#00016:01");
+
+            Assert.Equal(250f, chart.Header.Total);
+        }
+
+        [Fact]
+        public void 키음_홀드_사전_분류_시_일반_노트의_KeysoundFile도_유지되고_홀드가_정상_매칭된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 hihat_tap.wav",
+                "#WAV02 홀드 시작.wav",
+                "#WAV03 홀드 끝.wav",
+                "#00016:010203");
+
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal("hihat_tap.wav", chart.Notes[0].KeysoundFile);
+            Assert.False(chart.Notes[0].IsLongNote);
+            Assert.Equal("홀드 시작.wav", chart.Notes[1].KeysoundFile);
+            Assert.True(chart.Notes[1].IsLongNote);
+            Assert.Equal(1, chart.HoldPairedCount);
         }
     }
 }
