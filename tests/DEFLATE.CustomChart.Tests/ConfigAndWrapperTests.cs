@@ -137,6 +137,28 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(ValueConversionHelper.TryAdaptValueForTargetType("42", typeof(int), out object intObj));
             Assert.Equal(42, intObj);
         }
+
+        [Fact]
+        public void TryResolveDifficultyIndex는_열거형_이름과_숫자_폴백을_안전하게_해석한다()
+        {
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex(SampleMode.Easy, out int e1));
+            Assert.Equal(0, e1);
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex("normal", out int n1));
+            Assert.Equal(1, n1);
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex(" HD ", out int h1));
+            Assert.Equal(2, h1);
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex("ez", out int e2));
+            Assert.Equal(0, e2);
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex("nm", out int n2));
+            Assert.Equal(1, n2);
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex(2, out int h2));
+            Assert.Equal(2, h2);
+            Assert.True(ValueConversionHelper.TryResolveDifficultyIndex("1", out int n3));
+            Assert.Equal(1, n3);
+
+            Assert.False(ValueConversionHelper.TryResolveDifficultyIndex(null, out _));
+            Assert.False(ValueConversionHelper.TryResolveDifficultyIndex("unknown", out _));
+        }
     }
 
     public class HookArgsTests
@@ -198,6 +220,13 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(SteamManifestParser.IsUnknownOrEqual("1.2", "1.2"));
             Assert.True(SteamManifestParser.IsUnknownOrEqual("abc", "ABC"));
             Assert.False(SteamManifestParser.IsUnknownOrEqual("1.3", "1.2"));
+        }
+
+        [Fact]
+        public void ReadAcfValue는_줄_경계를_지켜_다른_줄의_키값을_오인하지_않는다()
+        {
+            const string acf = "\"AppState\"\n{\n\t\"name\"\t\t\"buildid\"\n\t\"other\"\t\t\"wrong\"\n\t\"buildid\"\t\t\"26402105\"\n}";
+            Assert.Equal("26402105", SteamManifestParser.ReadAcfValue(acf, "buildid"));
         }
     }
 }

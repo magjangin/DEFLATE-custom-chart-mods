@@ -152,7 +152,8 @@ namespace DEFLATE_custom_chart.Core
         public static int ReadGameDataDifficulty(GameData gd, int fallback = 1)
         {
             if (gd == null) return fallback;
-            return Il2CppReflectionHelper.GetValueResilient(gd, () => (int)gd.nowDifficulty, "nowDifficulty", MemberFallbacks.GameData.Difficulty, fallback);
+            object raw = Il2CppReflectionHelper.GetValueResilient<object>(gd, null, "nowDifficulty", MemberFallbacks.GameData.Difficulty, null);
+            return ValueConversionHelper.TryResolveDifficultyIndex(raw, out int idx) ? idx : fallback;
         }
 
         /// <summary>

@@ -119,6 +119,65 @@ public static class EngineSkipHook
             self.assertEqual(statuses.count("GUARD_MISMATCH"), 1)
             self.assertEqual(statuses.count("PARAM"), 1)
 
+    def test_normalize_type_name_nested_generics_and_arrays(self):
+        self.assertEqual(
+            cht.normalize_type_name("Il2CppSystem.Action<System.Boolean, System.String>"),
+            "Action<bool, string>",
+        )
+        self.assertEqual(
+            cht.normalize_type_name("System.Collections.Generic.Dictionary<System.String, Game.TrackInfo>[]"),
+            "Dictionary<string, TrackInfo>[]",
+        )
+        self.assertEqual(cht.normalize_type_name("System.Int32[,]"), "int[,]")
+
+    def test_analyze_hooks_zero_arg_and_generic_overloads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks_dir = os.path.join(tmp, "Hooks")
+            dump_dir = os.path.join(tmp, "Decompiled")
+            os.makedirs(hooks_dir)
+            os.makedirs(dump_dir)
+
+            with open(os.path.join(dump_dir, "OverloadTarget.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+public class OverloadTarget
+{
+    public void Run() {}
+    public void Run(int count) {}
+    public void Subscribe(Il2CppSystem.Action<bool, string> cb) {}
+    public void Subscribe(int mode) {}
+}
+"""
+                )
+
+            with open(os.path.join(hooks_dir, "OverloadHooks.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+[HarmonyPatch(typeof(OverloadTarget), "Run", Type.EmptyTypes)]
+public static class ZeroArgEmptyTypesHook
+{
+    public static void Prefix() {}
+}
+
+[HarmonyPatch(typeof(OverloadTarget), "Run", new Type[] { })]
+public static class ZeroArgArrayHook
+{
+    public static void Prefix() {}
+}
+
+[HarmonyPatch(typeof(OverloadTarget), "Subscribe", new Type[] { typeof(Il2CppSystem.Action<System.Boolean, System.String>) })]
+public static class GenericOverloadHook
+{
+    public static void Prefix(Il2CppSystem.Action<bool, string> cb) {}
+}
+"""
+                )
+
+            report = cht.analyze_hooks(hooks_dir=hooks_dir, dump_dir=dump_dir)
+            self.assertEqual(report["total"], 3)
+            self.assertEqual(report["ok"], 3)
+            self.assertEqual(report["problems"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
