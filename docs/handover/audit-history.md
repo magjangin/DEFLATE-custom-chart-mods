@@ -34,6 +34,7 @@
 > **v1.1.23 (2026-12-04, 22차 심층 감사):** `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/할당 최적화 · `InGameRhythmHooks` 차트 반환 재사용·리스트 용량 예약 · `LoadingSceneHooks` 중복 BGM 프리로드 차단 · `CustomSongLibrary.LogCatalog` LINQ 제거 · 단위 테스트 124개(전체 통과). §31 참고.
 > **v1.1.24 (2026-12-04, 23차 심층 감사):** `check_hook_targets.py` `analyze_hooks`/`--json` 추가 · `tools/test_check_hook_targets.py`(Python `unittest` 5개) 및 CI/릴리즈 Python 게이트 확장 · `SignatureDumper` `AnalyzeMultiplayer` 단일 통합 정규식 전환/LINQ 제거 · C# 124/124 + Python 5/5 통과. §32 참고.
 > **v1.1.25 (2026-12-04, 24차 심층 감사):** `BmsChart.DescribeLaneDistribution`/`GetNotesForLane` 단위 테스트 2개 보강 · `dead-ends.md`/`update-playbook.md` 상대 Markdown 링크 전환 · 저장소 전역 문서(`README`/`AGENTS`/`docs/`) v1.1.25 현행화 · C# 126/126 + Python 5/5 통과. §33 참고.
+> **v1.1.26 (2026-12-05, 25차 심층 감사):** `GameData.Difficulty`/`RhythmGameController.DrumMode` 열거형 직접 참조 제거(전수 비의존 완성) · `Il2CppReflectionHelper` 후보 미존재 시에만 네거티브 캐싱·`HasPatchTarget` 0-인자/시그니처 진단 보강 · `SafePatcher` Core 헬퍼 범위 확대 · `SteamManifestParser` 줄 경계·`TextDecoder` 스레드 안전 `ReadAllText`/UTF-32 BE 캐시·`SongInfoParser` 빈 따옴표 가드 · `BmsParser` 동일 틱 다중 이벤트 `while` 보정·`#TOTAL` 가드·`#WAV` 키음 홀드 사전 분류 캐싱 · `check_hook_targets.py` `Type.EmptyTypes`/배열/중첩 제네릭 정규화 · C# 133/133 + Python 7/7 통과. §34 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -55,6 +56,17 @@
 | 이전 | 노트 이중 생성·타이밍·로그 정리 | BMS 노트 1개=게임 레인 1개(채널=열, 키음=하이햇/킥·스네어, 킥·스네어 실측 열 배치), 노트 샘플 위치를 커스텀 음악 주파수 기준으로 계산(48kHz 드리프트 수정)+`[BMS 타이밍]` 안내, 숙주 `SourceClip` 원복, `LogLevel`(0/1/2)과 로그 전용 훅 Prepare 생략, 곡당 한 줄 `[커스텀 차트]` 요약, `ChartDiagnostics`(레인 배치·원곡 동시 출현), 스모크 테스트에 중복·누락 검사 |
 | `b1483d1` | 전수 감사·정리 | §9 참조: 무동작 `LoadVideoClip` 훅·미사용 코드(`CustomAlbumWrapper` 등) 삭제, 활성 곡 판정 중복 통합, 죽은 디버그 분기 제거, NoteSway 감쇠를 클립 주파수 기준으로 통일, 스모크 PASS |
 | v1.1.0 | 첫 릴리즈·인코딩·업데이트 감지 | `TextDecoder`(Shift-JIS/CP949 BMS·info.txt·config.txt), `GameCompat` Steam 업데이트 대기 경고(`TargetBuildID`/`StateFlags`)·자동 업데이트 안내(LogLevel 1), 지문 기록을 설정 로드 뒤로 이동, 버전 단일 출처 `DeflateMod.Version`, `CHANGELOG.md`, `tools/release.ps1` |
+| v1.1.1 | 2차 감사(미빌드→v1.1.2 때 빌드 확인) | BMS `#RANDOM`/`#IF` 1번 분기 고정·STOP/LN 채널 경고, 커버 이름 우선 선택·밉맵 제거, BMS `#ARTIST` 폴백, config.txt 빠진 키 덧붙이기·원자적 저장, NoteSway/Chaos `Mathf`→`MathF`, HUD 로그 훅 LogLevel 게이트. §10 참고 |
+| v1.1.2 | 3차 감사·업데이트 내성 | `HookArgs`(`__args` 타입 바인딩)로 핵심 훅 8개 파라미터 이름 비의존, `ModLog` 지연 보간 핸들러, BGM 스트리밍 요청을 클립 수명과 동일하게, 인게임 BGM 대기 코루틴 1개로, MelonLoader 지문, 스모크 테스트 커서 정지 감지·BGM 진행 검사. §11 참고 |
+| v1.1.3 | 4차 감사·테스트 기반 | CP949 BMS 오판독(`LooksLikeMisdecodedKorean`)·3자리 ID `03` 채널 폭·원곡 제목 충돌(`SetOriginalTitleCollisions`) 수정, 한글 킥·스네어 키음, 단위 테스트 37개+CI, `check_hook_targets.py`, 릴리즈 스크립트 테스트 관문. §12 참고 |
+| v1.1.4 | 실기 검증·스모크 수정 | v1.1.2·v1.1.3 인게임 확인(스모크 PASS, 사용자 경로 끝까지·결과 화면), `SmokeTest` 곡 단위 집계 초기화(`OnGameplayStarting`)·타이틀 로그인 메뉴 안내·대기 180초. §13 참고 |
+| v1.1.5 | 5차 감사·업데이트 내성 | 깨진 직접 접근 기억(⑩), `__args` 훅 10개 추가·미사용 파라미터 삭제(⑧), 일반 플레이 주입 누락 경고(⑪), Koreography 없을 때 레인 비움 수정, 템플릿 탐색 시 원곡 전체 래핑 제거. §14 참고 |
+| v1.1.6 | 5차 감사 2부·입력 파일 | `SongInfoParser` 분리·`subtitle`/`album artist` 덮어쓰기 수정·키 확장, config.txt 오타 키 경고(`SuggestKey`), 커버 `SpriteMeshType.FullRect`·대형 커버 경고, 스캔/주입 ms 로그, 테스트 53개, README info.txt 형식. §14 참고 |
+| v1.1.7 | 6차 감사·내성/정렬/가드 | 템플릿 3차 폴백(`anyOriginalBlock`), 로딩 UI 전면 내성 리플렉션(`MemberFallbacks.LoadingUi`), BMS 동일 틱 `OrderIndex` 안정 정렬, BGM `_loadGeneration` 세대 가드, `NoteSway` 일시정지 가드, `SafePatcher` 로더 예외 진단, 테스트 57개. §15 참고 |
+| v1.1.8 | 7차 감사·난이도/LN/STOP | Easy/Normal/Hard 난이도별 BMS 및 `info.txt` `chart_*`, 표준 5x/6x LN 채널 페어링, `#STOPxx`/09 채널 타임라인 누적, 테스트 61개. §16 참고 |
+| v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
+| v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
+| v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
 | v1.1.12 | 11차 심층 감사·안정화 | `ez`/`nm`/`hd` 경계 검사(`Unmei_Hard`/`Freeze_Hard`), 커버/BGM `DontUnloadUnusedAsset`·`LoadBgmCoroutine` 안전성, `LoadDropEventTimesFromKore` 드롭 복원 차단, `BmsParser` `#WAVCMD` 무시·동일 틱 BPM→STOP·다중 STOP·`#XXX02` 64x 상한·3자리 패딩·`ResolvedLane` 홀드 격리, `GameData`/`GameDataCloudSync` 세이브 격리(60훅 `58 OK + 2 SKIP`), `NoteSway` 캐싱, `Il2CppReflectionHelper` null 보존, 테스트 83개. §20 참고 |
 | v1.1.13 | 12차 심층 감사·정밀화 | `BmsParser` null 가드·헤더 토큰 경계·3자리 `#LNOBJ`·5x LN 격리·`SecondsToSample`·문자열/용량 최적화, `TextDecoder` UTF-32 BOM·CR-only, `SongInfoParser`/`CustomSongEntry` 차트 분류·중복 파싱·수명 가드, 세이브/클라우드 3훅 추가(63훅 `61 OK + 2 SKIP`), 테스트 89개. §21 참고 |
 | v1.1.14 | 13차 심층 감사·내성/병목 | `ModConfigParser`/`ValueConversionHelper` 분리, `Il2CppReflectionHelper` O(1) 폴백 캐시, `MemberFallbacks.DiffCtrl`, `SafePatcher` Core 헬퍼 점검, `SongInjectorHooks` 단일 패스·`Clone()` 최적화, `LogLevel=0` 카운트 읽기 제거, 테스트 95개. §22 참고 |
@@ -69,17 +81,7 @@
 | v1.1.23 | 22차 심층 감사·파서/인게임 병목 | `BmsParser` `InvariantCulture`/미종료 `#IF` 경고/지연 할당·`Capacity`, `InGameRhythmHooks` 중복 차트 조회·재할당 제거, `LoadingSceneHooks` BGM 프리로드 가드, `CustomSongLibrary` LINQ 제거, 테스트 124개. §31 참고 |
 | v1.1.24 | 23차 심층 감사·툴링/테스트/스캐너 | `check_hook_targets.py` `--json`/`analyze_hooks`, `test_check_hook_targets.py`(Python 5개) 및 CI/릴리즈 게이트, `SignatureDumper` `AnalyzeMultiplayer` 단일 정규식 전환, C# 124+Python 5 통과. §32 참고 |
 | v1.1.25 | 24차 심층 감사·문서/테스트 정합 | `BmsChart` 집계/지연인덱싱 테스트 2개 보강, `dead-ends`/`update-playbook` 상대 링크화, `README`/`AGENTS`/`docs` v1.1.25 현행화, C# 126+Python 5 통과. §33 참고 |
-| v1.1.11 | 10차 심층 감사·병목·문서화 | BMS 홀드 집계 누적·`#LNOBJ` 고아 Tail 제거·비유한 수치 방어·`double[]` 마디 틱 배열, `info.txt` 주석 줄 무시, `nowDifficulty`/`targetKorePath` 내성 리플렉션 단일화, `LogLevel=0` IL2CPP 병목·`IPayload` 포인터 캐싱, `docs/`·`README` 현행화, 테스트 70개. §19 참고 |
-| v1.1.10 | 9차 심층 감사·정밀화 | 라인바 난이도별 차트 동기화, `BlockSave` 상시 `Prepare()`, STOP 동일 틱 `PreStopTimeSeconds` 보정, 스모크 테스트 난이도 연동, `MemberFallbacks.GameData` 보강, 테스트 66개. §18 참고 |
-| v1.1.9 | 8차 감사·포맷/세이브 보호 | BGA 포맷 확장(`.webm`/`.mov`/`.m4v`) 및 `BgaRank`, BMS 헤더 따옴표 정제·`#PLAYER`, `SaveGamePlayDataToFile`/`UpdateGamePlayData` 세이브 차단, 결과 화면 메타 재동기화, 테스트 65개. §17 참고 |
-| v1.1.8 | 7차 감사·난이도/LN/STOP | Easy/Normal/Hard 난이도별 BMS 및 `info.txt` `chart_*`, 표준 5x/6x LN 채널 페어링, `#STOPxx`/09 채널 타임라인 누적, 테스트 61개. §16 참고 |
-| v1.1.7 | 6차 감사·내성/정렬/가드 | 템플릿 3차 폴백(`anyOriginalBlock`), 로딩 UI 전면 내성 리플렉션(`MemberFallbacks.LoadingUi`), BMS 동일 틱 `OrderIndex` 안정 정렬, BGM `_loadGeneration` 세대 가드, `NoteSway` 일시정지 가드, `SafePatcher` 로더 예외 진단, 테스트 57개. §15 참고 |
-| v1.1.6 | 5차 감사 2부·입력 파일 | `SongInfoParser` 분리·`subtitle`/`album artist` 덮어쓰기 수정·키 확장, config.txt 오타 키 경고(`SuggestKey`), 커버 `SpriteMeshType.FullRect`·대형 커버 경고, 스캔/주입 ms 로그, 테스트 53개, README info.txt 형식. §14 참고 |
-| v1.1.5 | 5차 감사·업데이트 내성 | 깨진 직접 접근 기억(⑩), `__args` 훅 10개 추가·미사용 파라미터 삭제(⑧), 일반 플레이 주입 누락 경고(⑪), Koreography 없을 때 레인 비움 수정, 템플릿 탐색 시 원곡 전체 래핑 제거. §14 참고 |
-| v1.1.4 | 실기 검증·스모크 수정 | v1.1.2·v1.1.3 인게임 확인(스모크 PASS, 사용자 경로 끝까지·결과 화면), `SmokeTest` 곡 단위 집계 초기화(`OnGameplayStarting`)·타이틀 로그인 메뉴 안내·대기 180초. §13 참고 |
-| v1.1.3 | 4차 감사·테스트 기반 | CP949 BMS 오판독(`LooksLikeMisdecodedKorean`)·3자리 ID `03` 채널 폭·원곡 제목 충돌(`SetOriginalTitleCollisions`) 수정, 한글 킥·스네어 키음, 단위 테스트 37개+CI, `check_hook_targets.py`, 릴리즈 스크립트 테스트 관문. §12 참고 |
-| v1.1.2 | 3차 감사·업데이트 내성 | `HookArgs`(`__args` 타입 바인딩)로 핵심 훅 8개 파라미터 이름 비의존, `ModLog` 지연 보간 핸들러, BGM 스트리밍 요청을 클립 수명과 동일하게, 인게임 BGM 대기 코루틴 1개로, MelonLoader 지문, 스모크 테스트 커서 정지 감지·BGM 진행 검사. §11 참고 |
-| v1.1.1 | 2차 감사(미빌드→v1.1.2 때 빌드 확인) | BMS `#RANDOM`/`#IF` 1번 분기 고정·STOP/LN 채널 경고, 커버 이름 우선 선택·밉맵 제거, BMS `#ARTIST` 폴백, config.txt 빠진 키 덧붙이기·원자적 저장, NoteSway/Chaos `Mathf`→`MathF`, HUD 로그 훅 LogLevel 게이트. §10 참고 |
+| v1.1.26 | 25차 심층 감사·열거형/파서/툴링 | `GameData.Difficulty`/`DrumMode` 열거형 비의존 완성, `Il2CppReflectionHelper` 네거티브 캐시 오염 방지·0-인자 가드, `SafePatcher` Core 범위 확대, `BmsParser` 동일 틱 `while` 보정·홀드 사전 분류 캐싱, `SteamManifestParser` 줄 경계, `check_hook_targets.py` 제네릭/배열/`EmptyTypes`, C# 133+Python 7 통과. §34 참고 |
 
 ---
 
@@ -680,3 +682,28 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, C# 단위 테스트 126/126, Python `unittest` 5/5, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK + 2 SKIP`).
+
+---
+
+## 34. 25차 심층 감사 기록 (2026-12-05, v1.1.26)
+
+범위: 잔여 게임 열거형 직접 참조 제거, `Il2CppReflectionHelper`/`SafePatcher` 내성 정밀화, `SteamManifestParser`/`TextDecoder`/`SongInfoParser`/`BmsParser` 경계·동시성·병목 해소, `check_hook_targets.py` 제네릭/0-인자 확장, 회귀 테스트·문서 정렬.
+
+**적용한 변경**
+- 열거형 비의존 완성 (`ValueConversionHelper` / `MemberFallbacks` / `HwaAssetManager` / `SongListHooks` / `InGameRhythmHooks` / `SmokeTest`):
+  - `ValueConversionHelper.TryResolveDifficultyIndex` 신설 및 `HwaAssetManager.ReadGameDataDifficulty`/`SongListHooks.ReadDiffCtrlDifficulty`의 `GameData.Difficulty` 직접 참조 제거.
+  - `MemberFallbacks.RhythmController`(`DrumMode`, `DrumModeScore`) 신설 및 `InGameRhythmHooks`의 `drumMode`/`drumMode_Score` 직접 참조 제거.
+  - `TrackListBlockCtrl.OnPointerClick`, `RhythmGameController.PlayVideoWithOffset`, `SmokeTest.ProbeInGame`의 Unity 객체 `?.` 연산자를 명시적 null 검사로 정리.
+- `Il2CppReflectionHelper` & `SafePatcher`:
+  - 멤버/메서드 후보 자체가 없을 때(`!foundAnyCandidate`)만 `MissingMemberSentinel`/`MissingMethodSentinel` 네거티브 캐시를 기록하도록 보호.
+  - `HasPatchTarget(Type, string, params Type[])`의 `Type.EmptyTypes` 0-인자 판별 및 시그니처별 `WarnOnce` 키 분리.
+  - `SafePatcher.InspectedCoreHelperNames`에 `CustomSongEntry`, `CustomSongLibrary`, `GameCompat` 추가.
+- `SteamManifestParser` & `TextDecoder` & `SongInfoParser` & `BmsParser`:
+  - `SteamManifestParser.ReadAcfValue` 줄 경계 정규식 적용, `TextDecoder` `Utf32Be` 캐시·`volatile _providerRegistered`·스레드 안전 `ReadAllText(..., out encodingName)` 추가.
+  - `SongInfoParser.Apply` 빈 따옴표 차트 경로 방어, `BmsParser` `#TOTAL` 비유한/음수 가드·`CalculateTimeAtTick` 동일 틱 `while` 보정·`PairHoldNotesByKeysound` `#WAV` 테이블 사전 분류(`wavHoldKinds`) O(W) 캐싱.
+- `tools/check_hook_targets.py` & `tests/` & `docs/`:
+  - `Type.EmptyTypes`, 배열(`[]`, `[,]`), 중첩 제네릭 인자 재귀 정규화 지원 추가.
+  - C# 회귀 테스트 7개 추가(126 → **133개**), Python 테스트 2개 추가(5 → **7개**), 전역 문서(`CHANGELOG`/`README`/`AGENTS`/`docs/`) v1.1.26 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, C# 단위 테스트 133/133, Python `unittest` 7/7, `check_hook_targets.py` 및 `--json` 문제 0건(총 65개 훅: `63 OK / 2 SKIP`).

@@ -269,7 +269,8 @@ namespace DEFLATE_custom_chart.Core
 
                 bool pass = customActive && bgmIsCustom && bgmPlaying && bgmAdvancing && notesOk && bgaOk && contextOk;
 
-                string detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{audio?.clip?.name}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
+                string clipName = audio != null && audio.clip != null ? audio.clip.name : "null";
+                string detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{clipName}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
                     + $" | BMS 노트 주입 {_injectedLaneEvents}개/{_injectedLanes}레인 (차트 {chartNotes}개{(notesOk ? "" : " ≠ 중복/누락!")}) · 라인바 {_injectedLineBars}개 · 드롭 {_injectedDropEvents}개 | 게임 AllNoteCount {allNoteCount} | 활성 노트 {activeNotes}"
                     + $" | BGA={(bgaOk ? "OK" : $"불일치('{videoUrl}')")} 영상오디오={videoAudio}"
                     + $" | 컨텍스트={(contextOk ? "인게임" : "곡선택 잔류!")}";

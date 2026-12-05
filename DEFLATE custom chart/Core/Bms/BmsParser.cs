@@ -126,10 +126,10 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
 
             // UTF-8 고정으로 읽으면 Shift-JIS/CP949 BMS의 제목·#WAV 키음 이름이 깨진다 → 인코딩 자동 판별.
-            string content = TextDecoder.ReadAllText(filePath, TextDecoder.Preference.Chart);
-            if (!TextDecoder.LastEncodingName.StartsWith("utf-", StringComparison.Ordinal))
+            string content = TextDecoder.ReadAllText(filePath, TextDecoder.Preference.Chart, out string encodingName);
+            if (!encodingName.StartsWith("utf-", StringComparison.Ordinal))
             {
-                ModLog.Verbose($"[BMS 파싱] {Path.GetFileName(filePath)} 인코딩: {TextDecoder.LastEncodingName}");
+                ModLog.Verbose($"[BMS 파싱] {Path.GetFileName(filePath)} 인코딩: {encodingName}");
             }
             return Parse(content, targetSampleRate);
         }
@@ -340,7 +340,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             else if (MatchesHeaderDirective(line, "#TOTAL"))
             {
-                if (float.TryParse(ExtractHeaderValue(line, "#TOTAL"), NumberStyles.Any, CultureInfo.InvariantCulture, out float total))
+                if (float.TryParse(ExtractHeaderValue(line, "#TOTAL"), NumberStyles.Any, CultureInfo.InvariantCulture, out float total) && float.IsFinite(total) && total > 0f)
                 {
                     chart.Header.Total = total;
                 }
@@ -644,8 +644,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
-            // 부동소수점 오차로 tick과 거의 같은 다음 이벤트가 바로 뒤에 있으면 동일 틱 STOP 역추적을 위해 보정
-            if (bestIdx + 1 < bpmEvents.Count && Math.Abs(bpmEvents[bestIdx + 1].Tick - tick) < 1e-6)
+            // 부동소수점 오차로 tick과 거의 같은 다음 이벤트가 바로 뒤에 있으면 동일 틱 STOP 역추적을 위해 마지막 동일 틱 이벤트까지 전진
+            while (bestIdx + 1 < bpmEvents.Count && Math.Abs(bpmEvents[bestIdx + 1].Tick - tick) < 1e-6)
             {
                 bestIdx++;
             }
@@ -992,7 +992,22 @@ namespace DEFLATE_custom_chart.Core.Bms
             var wavTable = chart.Header.WavTable;
             if (wavTable.Count == 0 || chart.Notes.Count == 0) return;
 
-            // 1. 키음 파일명으로 Head / Tail 분류
+            // 0. #WAV 테이블 단위로 홀드 시작(1)/끝(2) 여부를 1회 사전 분류 (노트 수천 개마다 14개 키워드 IndexOf 스캔 제거)
+            Dictionary<string, byte> wavHoldKinds = null;
+            foreach (var kv in wavTable)
+            {
+                if (string.IsNullOrEmpty(kv.Value)) continue;
+                if (ContainsAny(kv.Value, HoldEndKeywords))
+                {
+                    (wavHoldKinds ??= new Dictionary<string, byte>(StringComparer.Ordinal))[kv.Key] = 2;
+                }
+                else if (ContainsAny(kv.Value, HoldStartKeywords))
+                {
+                    (wavHoldKinds ??= new Dictionary<string, byte>(StringComparer.Ordinal))[kv.Key] = 1;
+                }
+            }
+
+            // 1. 키음 파일명 매핑 및 Head / Tail 분류
             int startCount = 0, endCount = 0;
             foreach (var note in chart.Notes)
             {
@@ -1001,9 +1016,12 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                 note.KeysoundFile = wavFile;
 
-                if (note.IsLongNote) continue; // 이미 5x/6x LN 또는 #LNOBJ로 확정된 롱노트는 키음 Tail로 소비하지 않는다.
-                if (ContainsAny(wavFile, HoldEndKeywords)) { note.IsHoldEnd = true; endCount++; }
-                else if (ContainsAny(wavFile, HoldStartKeywords)) { note.IsHoldStart = true; startCount++; }
+                if (wavHoldKinds == null || note.IsLongNote) continue; // 이미 5x/6x LN 또는 #LNOBJ로 확정된 롱노트는 키음 Tail로 소비하지 않는다.
+                if (wavHoldKinds.TryGetValue(note.NoteValue, out byte holdKind))
+                {
+                    if (holdKind == 2) { note.IsHoldEnd = true; endCount++; }
+                    else if (holdKind == 1) { note.IsHoldStart = true; startCount++; }
+                }
             }
 
             if (startCount == 0 && endCount == 0) return;

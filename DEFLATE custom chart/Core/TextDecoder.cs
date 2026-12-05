@@ -8,7 +8,7 @@ namespace DEFLATE_custom_chart.Core
     /// <summary>
     /// 텍스트 파일(BMS 차트, info.txt, config.txt)을 인코딩 자동 판별로 읽습니다.
     /// <para>
-    /// 순서: BOM(UTF-8/UTF-16) → 엄격 UTF-8 → 우선 코드페이지 → 나머지 코드페이지 → Latin-1.
+    /// 순서: BOM(UTF-32/UTF-8/UTF-16) → 엄격 UTF-8 → 우선 코드페이지 → 나머지 코드페이지 → Latin-1.
     /// BMS는 일본어권 배포가 많아 Shift-JIS(932)를, info.txt/config.txt는 메모장 ANSI 저장이 많아 CP949를 먼저 봅니다.
     /// 예전에는 <see cref="File.ReadAllText(string)"/>(UTF-8 고정)만 써서 Shift-JIS BMS의 제목·<c>#WAV</c> 키음 파일명이 깨졌고,
     /// 키음 이름으로 정하는 홀드/킥·스네어 판정까지 틀어질 수 있었습니다(docs/handover/audit-history.md §9).
@@ -29,8 +29,9 @@ namespace DEFLATE_custom_chart.Core
         private static readonly int[] KoreanCodePages = { 949, 932, 54936 };
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
+        private static readonly UTF32Encoding Utf32Be = new UTF32Encoding(true, false);
         private static readonly ConcurrentDictionary<int, Encoding> StrictEncodingCache = new ConcurrentDictionary<int, Encoding>();
-        private static bool _providerRegistered;
+        private static volatile bool _providerRegistered;
 
         /// <summary>마지막 호출에서 고른 인코딩 이름 (로그용).</summary>
         public static string LastEncodingName { get; private set; } = "utf-8";
@@ -39,6 +40,13 @@ namespace DEFLATE_custom_chart.Core
         {
             byte[] bytes = File.ReadAllBytes(path);
             return Decode(bytes, preference);
+        }
+
+        /// <summary>공유 정적 상태를 변경하지 않고 파일을 읽어 텍스트와 인코딩 이름을 반환하는 스레드 안전 오버로드.</summary>
+        public static string ReadAllText(string path, Preference preference, out string encodingName)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            return Decode(bytes, preference, out encodingName);
         }
 
         public static string[] ReadAllLines(string path, Preference preference)
@@ -81,7 +89,7 @@ namespace DEFLATE_custom_chart.Core
             if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
             {
                 encodingName = "utf-32be (BOM)";
-                return new UTF32Encoding(true, false).GetString(bytes, 4, bytes.Length - 4);
+                return Utf32Be.GetString(bytes, 4, bytes.Length - 4);
             }
             if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
             {
