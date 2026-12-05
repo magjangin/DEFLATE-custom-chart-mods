@@ -12,7 +12,7 @@ namespace DEFLATE_custom_chart.Core
         public static string ReadAcfValue(string acfText, string key)
         {
             if (string.IsNullOrEmpty(acfText) || string.IsNullOrEmpty(key)) return null;
-            var match = Regex.Match(acfText, "\"" + Regex.Escape(key) + "\"\\s+\"([^\"]*)\"", RegexOptions.IgnoreCase);
+            var match = Regex.Match(acfText, "(?:^|[\\r\\n])[ \\t]*\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"]*)\"", RegexOptions.IgnoreCase);
             return match.Success ? match.Groups[1].Value : null;
         }
 

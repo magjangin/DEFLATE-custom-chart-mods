@@ -143,6 +143,18 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("nm.bme", info.NormalChart);
             Assert.Equal("hd.bml", info.HardChart);
         }
+
+        [Fact]
+        public void 빈_따옴표_차트_경로는_기존_경로를_덮어쓰지_않는다()
+        {
+            var info = Parse(
+                "chart_easy = \"ez.bms\"",
+                "chart_easy = \"\"",
+                "chart_normal = '   '");
+
+            Assert.Equal("ez.bms", info.EasyChart);
+            Assert.Null(info.NormalChart);
+        }
     }
 
     /// <summary>기존 테스트가 다루지 않던 BMS 파서 경로.</summary>
@@ -489,6 +501,31 @@ namespace DEFLATE_custom_chart.Tests
             var bytes = new byte[] { 0xFF, 0xFE, 0x00, 0x00 }.Concat(payload).ToArray();
             Assert.Equal("#TITLE 테스트", TextDecoder.Decode(bytes, TextDecoder.Preference.Chart));
             Assert.Equal("utf-32le (BOM)", TextDecoder.LastEncodingName);
+        }
+
+        [Fact]
+        public void UTF32_BE_BOM과_스레드_안전_ReadAllText_오버로드가_정상_동작한다()
+        {
+            var utf32Be = new UTF32Encoding(true, false);
+            var bytes = new byte[] { 0x00, 0x00, 0xFE, 0xFF }.Concat(utf32Be.GetBytes("#TITLE 테스트")).ToArray();
+            Assert.Equal("#TITLE 테스트", TextDecoder.Decode(bytes, TextDecoder.Preference.Chart, out string beEnc));
+            Assert.Equal("utf-32be (BOM)", beEnc);
+
+            string path = Path.GetTempFileName();
+            try
+            {
+                string prevLast = TextDecoder.LastEncodingName;
+                byte[] sjis = Encoding.GetEncoding(932).GetBytes("#TITLE 曲名");
+                File.WriteAllBytes(path, sjis);
+                string decoded = TextDecoder.ReadAllText(path, TextDecoder.Preference.Chart, out string encName);
+                Assert.Equal("#TITLE 曲名", decoded);
+                Assert.Equal("shift_jis", encName);
+                Assert.Equal(prevLast, TextDecoder.LastEncodingName);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
         }
     }
 

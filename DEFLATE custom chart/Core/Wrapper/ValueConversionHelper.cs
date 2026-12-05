@@ -50,6 +50,40 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
         }
 
+        internal static bool TryResolveDifficultyIndex(object rawDifficulty, out int difficultyIndex)
+        {
+            if (rawDifficulty == null)
+            {
+                difficultyIndex = 0;
+                return false;
+            }
+
+            string text = rawDifficulty.ToString()?.Trim();
+            if (!string.IsNullOrEmpty(text))
+            {
+                if (text.Equals("Easy", StringComparison.OrdinalIgnoreCase) ||
+                    text.Equals("EZ", StringComparison.OrdinalIgnoreCase))
+                {
+                    difficultyIndex = 0;
+                    return true;
+                }
+                if (text.Equals("Normal", StringComparison.OrdinalIgnoreCase) ||
+                    text.Equals("NM", StringComparison.OrdinalIgnoreCase))
+                {
+                    difficultyIndex = 1;
+                    return true;
+                }
+                if (text.Equals("Hard", StringComparison.OrdinalIgnoreCase) ||
+                    text.Equals("HD", StringComparison.OrdinalIgnoreCase))
+                {
+                    difficultyIndex = 2;
+                    return true;
+                }
+            }
+
+            return TryConvertValue(rawDifficulty, out difficultyIndex);
+        }
+
         internal static bool TryAdaptValueForTargetType(object value, Type memberType, out object adapted)
         {
             if (memberType == null)

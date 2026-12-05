@@ -85,7 +85,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
         /// <summary>
         /// 지정한 파라미터 타입 시그니처를 포함한 대상 메서드 존재 여부를 사전 확인합니다.
-        /// <paramref name="parameterTypes"/>가 비어 있거나 null이면 이름만 일치하는 메서드를 찾습니다.
+        /// <paramref name="parameterTypes"/>가 <c>null</c>이면 이름만 일치하는 메서드를 찾고,
+        /// 빈 배열(<see cref="Type.EmptyTypes"/>)이면 매개변수 0개 오버로드만 일치시킵니다.
         /// </summary>
         public static bool HasPatchTarget(Type targetType, string methodName, params Type[] parameterTypes)
         {
@@ -93,7 +94,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             const BindingFlags anyMethodFlags =
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-            bool checkParams = parameterTypes != null && parameterTypes.Length > 0;
+            bool checkParams = parameterTypes != null;
+            string signature = checkParams
+                ? $"{methodName}({string.Join(", ", Array.ConvertAll(parameterTypes, t => t?.Name ?? "null"))})"
+                : methodName;
 
             try
             {
@@ -117,13 +121,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
             catch (Exception ex)
             {
-                WarnOnce($"harmony_err:{targetType.FullName}:{methodName}",
-                    $"[HarmonyGuard] '{targetType.Name}.{methodName}' 탐색 중 예외 ({ex.GetType().Name}): {ex.Message}");
+                WarnOnce($"harmony_err:{targetType.FullName}:{signature}",
+                    $"[HarmonyGuard] '{targetType.Name}.{signature}' 탐색 중 예외 ({ex.GetType().Name}): {ex.Message}");
                 return false;
             }
 
-            WarnOnce($"harmony_miss:{targetType.FullName}:{methodName}",
-                $"[HarmonyGuard] 패치 대상 메서드를 찾지 못해 훅을 건너뜁니다: '{targetType.Name}.{methodName}' (게임 업데이트로 시그니처가 변경되었을 수 있습니다)");
+            WarnOnce($"harmony_miss:{targetType.FullName}:{signature}",
+                $"[HarmonyGuard] 패치 대상 메서드를 찾지 못해 훅을 건너뜁니다: '{targetType.Name}.{signature}' (게임 업데이트로 시그니처가 변경되었을 수 있습니다)");
             return false;
         }
 
@@ -198,10 +202,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
-            if (!string.IsNullOrEmpty(directPropertyName) && TryReadMember(target, targetType, directPropertyName, out T directVal, out var directResolved))
+            bool foundAnyCandidate = false;
+
+            if (!string.IsNullOrEmpty(directPropertyName))
             {
-                ResolvedReadMemberCache.TryAdd(readCacheKey, directResolved);
-                return directVal != null ? directVal : defaultValue;
+                if (TryReadMember(target, targetType, directPropertyName, out T directVal, out var directResolved, out bool directFound))
+                {
+                    ResolvedReadMemberCache.TryAdd(readCacheKey, directResolved);
+                    return directVal != null ? directVal : defaultValue;
+                }
+                foundAnyCandidate |= directFound;
             }
 
             if (fallbackNames != null)
@@ -209,7 +219,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (!string.IsNullOrEmpty(name) && TryReadMember(target, targetType, name, out T fallbackVal, out var fallbackResolved))
+                    if (string.IsNullOrEmpty(name)) continue;
+                    if (TryReadMember(target, targetType, name, out T fallbackVal, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
                         {
@@ -217,10 +228,11 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         }
                         return fallbackVal != null ? fallbackVal : defaultValue;
                     }
+                    foundAnyCandidate |= fallbackFound;
                 }
             }
 
-            if (!string.IsNullOrEmpty(directPropertyName))
+            if (!foundAnyCandidate && !string.IsNullOrEmpty(directPropertyName))
             {
                 ResolvedReadMemberCache.TryAdd(readCacheKey, MissingMemberSentinel);
             }
@@ -265,10 +277,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
-            if (!string.IsNullOrEmpty(directPropertyName) && TryWriteMember(target, targetType, directPropertyName, value, out var directResolved))
+            bool foundAnyCandidate = false;
+
+            if (!string.IsNullOrEmpty(directPropertyName))
             {
-                ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), directResolved);
-                return true;
+                if (TryWriteMember(target, targetType, directPropertyName, value, out var directResolved, out bool directFound))
+                {
+                    ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), directResolved);
+                    return true;
+                }
+                foundAnyCandidate |= directFound;
             }
 
             if (fallbackNames != null)
@@ -276,7 +294,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (!string.IsNullOrEmpty(name) && TryWriteMember(target, targetType, name, value, out var fallbackResolved))
+                    if (string.IsNullOrEmpty(name)) continue;
+                    if (TryWriteMember(target, targetType, name, value, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
                         {
@@ -284,10 +303,11 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         }
                         return true;
                     }
+                    foundAnyCandidate |= fallbackFound;
                 }
             }
 
-            if (!string.IsNullOrEmpty(directPropertyName))
+            if (!foundAnyCandidate && !string.IsNullOrEmpty(directPropertyName))
             {
                 ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), MissingMemberSentinel);
             }
@@ -333,10 +353,16 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
-            if (!string.IsNullOrEmpty(methodName) && TryInvokeParameterlessMethod(target, targetType, methodName, out var directResolved))
+            bool foundAnyCandidate = false;
+
+            if (!string.IsNullOrEmpty(methodName))
             {
-                ResolvedMethodCache.TryAdd((targetType, methodName), directResolved);
-                return true;
+                if (TryInvokeParameterlessMethod(target, targetType, methodName, out var directResolved, out bool directFound))
+                {
+                    ResolvedMethodCache.TryAdd((targetType, methodName), directResolved);
+                    return true;
+                }
+                foundAnyCandidate |= directFound;
             }
 
             if (fallbackNames != null)
@@ -344,7 +370,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (!string.IsNullOrEmpty(name) && TryInvokeParameterlessMethod(target, targetType, name, out var fallbackResolved))
+                    if (string.IsNullOrEmpty(name)) continue;
+                    if (TryInvokeParameterlessMethod(target, targetType, name, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(methodName))
                         {
@@ -352,10 +379,11 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         }
                         return true;
                     }
+                    foundAnyCandidate |= fallbackFound;
                 }
             }
 
-            if (!string.IsNullOrEmpty(methodName) && MissingMethodSentinel != null)
+            if (!foundAnyCandidate && !string.IsNullOrEmpty(methodName) && MissingMethodSentinel != null)
             {
                 ResolvedMethodCache.TryAdd((targetType, methodName), MissingMethodSentinel);
             }
@@ -393,11 +421,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             return false;
         }
 
-        private static bool TryReadMember<T>(object target, Type targetType, string name, out T value, out ResolvedMember resolved)
+        private static bool TryReadMember<T>(object target, Type targetType, string name, out T value, out ResolvedMember resolved, out bool memberFound)
         {
+            memberFound = false;
             PropertyInfo prop = FindPropertyResilient(targetType, name);
             if (prop != null && prop.CanRead)
             {
+                memberFound = true;
                 try
                 {
                     if (ValueConversionHelper.TryConvertValue(prop.GetValue(target), out value))
@@ -412,6 +442,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             FieldInfo field = FindFieldResilient(targetType, name);
             if (field != null)
             {
+                memberFound = true;
                 try
                 {
                     if (ValueConversionHelper.TryConvertValue(field.GetValue(target), out value))
@@ -457,11 +488,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             return false;
         }
 
-        private static bool TryWriteMember(object target, Type targetType, string name, object value, out ResolvedMember resolved)
+        private static bool TryWriteMember(object target, Type targetType, string name, object value, out ResolvedMember resolved, out bool memberFound)
         {
+            memberFound = false;
             PropertyInfo prop = FindPropertyResilient(targetType, name);
             if (prop != null && prop.CanWrite)
             {
+                memberFound = true;
                 try
                 {
                     if (ValueConversionHelper.TryAdaptValueForTargetType(value, prop.PropertyType, out object adapted))
@@ -477,6 +510,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             FieldInfo field = FindFieldResilient(targetType, name);
             if (field != null && !field.IsInitOnly && !field.IsLiteral)
             {
+                memberFound = true;
                 try
                 {
                     if (ValueConversionHelper.TryAdaptValueForTargetType(value, field.FieldType, out object adapted))
@@ -493,9 +527,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             return false;
         }
 
-        private static bool TryInvokeParameterlessMethod(object target, Type targetType, string name, out MethodInfo resolved)
+        private static bool TryInvokeParameterlessMethod(object target, Type targetType, string name, out MethodInfo resolved, out bool methodFound)
         {
             MethodInfo method = FindMethodResilient(targetType, name);
+            methodFound = method != null;
             if (method == null)
             {
                 resolved = null;

@@ -99,9 +99,21 @@ namespace DEFLATE_custom_chart.Core
             bool isNormalChart = isChartKeyword && HasDifficultyKeyword(key, NormalDifficultyKeywords);
             bool isHardChart = isChartKeyword && HasDifficultyKeyword(key, HardDifficultyKeywords);
 
-            if (isEasyChart) info.EasyChart = TrimQuotes(val);
-            else if (isNormalChart) info.NormalChart = TrimQuotes(val);
-            else if (isHardChart) info.HardChart = TrimQuotes(val);
+            if (isEasyChart)
+            {
+                string cleaned = TrimQuotes(val);
+                if (cleaned.Length > 0) info.EasyChart = cleaned;
+            }
+            else if (isNormalChart)
+            {
+                string cleaned = TrimQuotes(val);
+                if (cleaned.Length > 0) info.NormalChart = cleaned;
+            }
+            else if (isHardChart)
+            {
+                string cleaned = TrimQuotes(val);
+                if (cleaned.Length > 0) info.HardChart = cleaned;
+            }
             else if (Has(key, "제목") || Has(key, "title")) info.Title = val;
             else if (isBgaKey) info.BgaAuthor = val;
             else if (Has(key, "아티스트") || Has(key, "artist") || Has(key, "작곡") || Has(key, "composer")) info.Artist = val;

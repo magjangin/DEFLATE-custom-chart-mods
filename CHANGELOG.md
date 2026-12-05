@@ -2,6 +2,34 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.26] - 2026-12-05
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 열거형 비의존 완성 · 리플렉션/BMS 정밀화 · 홀드 분류 캐싱 · 툴링/문서 강화
+- **잔여 게임 열거형 직접 참조 전면 제거 (`ValueConversionHelper` / `MemberFallbacks` / `HwaAssetManager` / `SongListHooks` / `InGameRhythmHooks` / `SmokeTest`):**
+  - `ValueConversionHelper.TryResolveDifficultyIndex`를 신설해 `Easy`/`EZ`, `Normal`/`NM`, `Hard`/`HD` 이름 기반 우선 해석 + 정수 폴백을 제공.
+  - `HwaAssetManager.ReadGameDataDifficulty`와 `SongListHooks.ReadDiffCtrlDifficulty`의 `(int)gd.nowDifficulty` / `(int)diffCtrl.myDifficulty` 열거형 직접 접근을 제거해 `GameData.Difficulty` 선언 이동/변경에 면역화.
+  - `MemberFallbacks.RhythmController`(`DrumMode`, `DrumModeScore`)를 신설하고 `InGameRhythmHooks`의 `drumMode`/`drumMode_Score` 직접 접근을 내성 리플렉션으로 전환.
+  - `TrackListBlockCtrl.OnPointerClick`, `RhythmGameController.PlayVideoWithOffset`, `SmokeTest.ProbeInGame`의 Unity 객체 `?.` 연산자 사용을 명시적 `!= null` 검사로 통일.
+- **리플렉션 네거티브 캐싱 정밀화 & `SafePatcher` 점검 확대 (`Il2CppReflectionHelper` / `SafePatcher`):**
+  - `Il2CppReflectionHelper`에서 멤버/메서드 후보 자체가 없을 때(`!foundAnyCandidate`)만 `MissingMemberSentinel` / `MissingMethodSentinel` 네거티브 캐시를 기록하도록 수정(일시적 변환 실패·파괴 객체로 인한 영구 차단 방지).
+  - `HasPatchTarget(Type, string, params Type[])`가 `Type.EmptyTypes` 전달 시 정확히 0-인자 오버로드만 검증하고 `WarnOnce` 키·경고에 파라미터 시그니처를 포함하도록 보강.
+  - `SafePatcher.InspectedCoreHelperNames`에 `CustomSongEntry`, `CustomSongLibrary`, `GameCompat` 추가.
+- **파서·디코더·BMS 정밀도 & 키음 홀드 병목 해소 (`SteamManifestParser` / `TextDecoder` / `SongInfoParser` / `BmsParser`):**
+  - `SteamManifestParser.ReadAcfValue` 정규식에 줄 경계(`(?:^|[\r\n])[ \t]*`)를 적용해 값 위치 문자열의 다음 줄 오인 매칭 차단.
+  - `TextDecoder`에 정적 `Utf32Be` 캐시, `volatile _providerRegistered`, 스레드 안전 `ReadAllText(path, preference, out encodingName)` 오버로드 추가(`BmsParser.ParseFile`도 이를 사용해 정적 상태 비의존화).
+  - `SongInfoParser.Apply`에서 빈 따옴표 차트 경로(`""`, `'   '`)가 기존 유효 경로를 덮어쓰지 않도록 가드, `BmsParser` `#TOTAL`에 `float.IsFinite(total) && total > 0f` 가드 적용.
+  - `BmsParser.CalculateTimeAtTick`의 동일 틱 부동소수점 보정을 `if`에서 `while` 루프로 변경해 동일 틱 BPM+STOP 공존 시 `PreStopTimeSeconds` 역추적 누락 버그 수정.
+  - `BmsParser.PairHoldNotesByKeysound`에서 `#WAV` 테이블 단위로 홀드 시작/끝을 1회 사전 분류(`wavHoldKinds`)해 노트 루프마다 반복되던 14중 `IndexOf` 스캔 병목 제거.
+- **훅 대조기 제네릭/0-인자 확장 & 테스트·문서 최신화 (`tools/check_hook_targets.py` / `tests/` / `docs/`):**
+  - `check_hook_targets.py`가 `Type.EmptyTypes`, 배열(`[]`, `[,]`), 중첩 제네릭 파라미터 타입 재귀 정규화를 지원하도록 확장.
+  - 오프라인 단위 테스트 C# **7개**(126 → **133개**), Python **2개**(5 → **7개**) 추가 및 `README.md`/`AGENTS.md`/`docs/` 전수 현행화.
+
+### 테스트 & 품질
+- C# 단위 테스트 **133개**(`133/133`) + Python 툴링 `unittest` **7개**(`7/7`) 전체 통과.
+- Release 빌드(`-warnaserror`)·`SignatureDumper` 멀티타깃 빌드 모두 경고 0 / 오류 0, `tools/check_hook_targets.py` & `--json` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.25] - 2026-12-04
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

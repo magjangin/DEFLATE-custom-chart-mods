@@ -100,5 +100,11 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         {
             public static readonly string[] VideoPlayer = { "videoPlayer", "VideoPlayer", "m_videoPlayer" };
         }
+
+        public static class RhythmController
+        {
+            public static readonly string[] DrumMode = { "drumMode", "DrumMode", "m_drumMode" };
+            public static readonly string[] DrumModeScore = { "drumMode_Score", "drumModeScore", "DrumModeScore", "m_drumMode_Score" };
+        }
     }
 }

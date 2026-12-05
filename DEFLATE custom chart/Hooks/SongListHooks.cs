@@ -130,7 +130,8 @@ namespace DEFLATE_custom_chart.Hooks
                 try
                 {
                     if (__instance == null) return;
-                    ModLog.Debug($"[곡 클릭 감지] 인덱스: {__instance.IndexInTrackList} | 제목: '{__instance.UI_TrackTitle?.text}' (ID: {__instance.UniqueID})");
+                    string title = __instance.UI_TrackTitle != null ? __instance.UI_TrackTitle.text : "null";
+                    ModLog.Debug($"[곡 클릭 감지] 인덱스: {__instance.IndexInTrackList} | 제목: '{title}' (ID: {__instance.UniqueID})");
                 }
                 catch (Exception ex)
                 {
@@ -206,12 +207,13 @@ namespace DEFLATE_custom_chart.Hooks
         private static int ReadDiffCtrlDifficulty(DiffCtrl diffCtrl)
         {
             if (diffCtrl == null) return 1;
-            return Il2CppReflectionHelper.GetValueResilient(
+            object raw = Il2CppReflectionHelper.GetValueResilient<object>(
                 diffCtrl,
-                () => (int)diffCtrl.myDifficulty,
+                null,
                 "myDifficulty",
                 MemberFallbacks.DiffCtrl.MyDifficulty,
-                1);
+                null);
+            return ValueConversionHelper.TryResolveDifficultyIndex(raw, out int idx) ? idx : 1;
         }
 
         private static int GetTargetStarCount(DiffCtrl diffCtrl, out int diffIdx)
