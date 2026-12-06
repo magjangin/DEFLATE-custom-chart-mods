@@ -229,4 +229,82 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("26402105", SteamManifestParser.ReadAcfValue(acf, "buildid"));
         }
     }
+
+    public class MemberLookupTests
+    {
+#pragma warning disable CS0649, CS0169, CS0414, IDE0051 // 리플렉션 조회 대상 픽스처
+        private class CaseCollision
+        {
+            public int score;
+            public int Score { get; set; }
+            public int OnlyLower { get; set; }
+            public int Value;
+            public int value { get; set; }
+            public int this[int index] => index;
+            public void Play() { }
+            public void play() { }
+            public void Play(int speed) { }
+            public void Stop() { }
+            public void Generic<T>() { }
+        }
+
+        private class BaseType
+        {
+            public int baseField;
+            public int Inherited { get; set; }
+            public void Reset() { }
+        }
+
+        private class Derived : BaseType
+        {
+            public int inherited { get; set; }
+            public int Own { get; set; }
+        }
+#pragma warning restore CS0649, CS0169, CS0414, IDE0051
+
+        [Fact]
+        public void 대소문자만_다른_멤버가_공존해도_예외없이_정확_일치를_고른다()
+        {
+            // 예전 GetProperty(IgnoreCase)는 이 경우 AmbiguousMatchException을 던졌다.
+            Assert.Equal("Score", MemberLookup.FindProperty(typeof(CaseCollision), "Score").Name);
+            Assert.Equal("score", MemberLookup.FindField(typeof(CaseCollision), "score").Name);
+            Assert.Equal("value", MemberLookup.FindProperty(typeof(CaseCollision), "value").Name);
+            Assert.Equal("Play", MemberLookup.FindParameterlessMethod(typeof(CaseCollision), "Play").Name);
+            Assert.Equal("play", MemberLookup.FindParameterlessMethod(typeof(CaseCollision), "play").Name);
+        }
+
+        [Fact]
+        public void 대소문자_무시는_유일할_때만_채택하고_모호하면_null()
+        {
+            Assert.Equal("OnlyLower", MemberLookup.FindProperty(typeof(CaseCollision), "onlylower").Name);
+            Assert.Equal("Stop", MemberLookup.FindParameterlessMethod(typeof(CaseCollision), "STOP").Name);
+            Assert.Null(MemberLookup.FindParameterlessMethod(typeof(CaseCollision), "PLAY")); // Play/play 모호
+        }
+
+        [Fact]
+        public void 인덱서_파라미터_메서드_제네릭_메서드는_제외한다()
+        {
+            Assert.Null(MemberLookup.FindProperty(typeof(CaseCollision), "Item"));
+            Assert.Null(MemberLookup.FindParameterlessMethod(typeof(CaseCollision), "Generic"));
+            Assert.Null(MemberLookup.FindParameterlessMethod(typeof(CaseCollision), "Missing"));
+        }
+
+        [Fact]
+        public void 상속_체인에서는_정확_일치를_대소문자_무시보다_우선한다()
+        {
+            Assert.Equal(typeof(BaseType), MemberLookup.FindProperty(typeof(Derived), "Inherited").DeclaringType);
+            Assert.Equal(typeof(Derived), MemberLookup.FindProperty(typeof(Derived), "inherited").DeclaringType);
+            Assert.Equal("baseField", MemberLookup.FindField(typeof(Derived), "BASEFIELD").Name);
+            Assert.Equal("Reset", MemberLookup.FindParameterlessMethod(typeof(Derived), "reset").Name);
+            Assert.Equal("Own", MemberLookup.FindProperty(typeof(Derived), "own").Name);
+        }
+
+        [Fact]
+        public void null_입력은_예외없이_null()
+        {
+            Assert.Null(MemberLookup.FindProperty(null, "Score"));
+            Assert.Null(MemberLookup.FindField(typeof(CaseCollision), null));
+            Assert.Null(MemberLookup.FindParameterlessMethod(typeof(CaseCollision), string.Empty));
+        }
+    }
 }

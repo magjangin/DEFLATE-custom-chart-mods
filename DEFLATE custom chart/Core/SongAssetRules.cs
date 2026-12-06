@@ -12,12 +12,19 @@ namespace DEFLATE_custom_chart.Core
         private static readonly string[] CoverKeywords = { "cover", "jacket", "thumbnail", "thumb", "커버", "자켓" };
         private static readonly string[] BgaKeywords = { "pv", "bga", "video", "movie", "영상" };
 
-        /// <summary>디렉터리 경로에서 DirectoryInfo 할당 없이 마지막 폴더 이름만 추출합니다.</summary>
+        private static readonly char[] AnyDirectorySeparator = { '\\', '/' };
+
+        /// <summary>
+        /// 디렉터리 경로에서 DirectoryInfo 할당 없이 마지막 폴더 이름만 추출합니다.
+        /// <c>\</c>와 <c>/</c>를 플랫폼과 무관하게 모두 구분자로 봅니다: 예전에는 <see cref="Path.GetFileName(string)"/>에 맡겨
+        /// Linux(CI)에서 <c>C:\hwa\Album\MySong</c>이 통째로 반환됐습니다(v1.1.27에서 CI를 복구하자마자 드러남, v1.1.28 수정).
+        /// </summary>
         public static string GetDirectoryName(string path)
         {
             if (string.IsNullOrEmpty(path)) return string.Empty;
-            string trimmed = path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string name = Path.GetFileName(trimmed);
+            string trimmed = path.TrimEnd(AnyDirectorySeparator);
+            int lastSeparator = trimmed.LastIndexOfAny(AnyDirectorySeparator);
+            string name = lastSeparator >= 0 ? trimmed.Substring(lastSeparator + 1) : trimmed;
             return string.IsNullOrEmpty(name) ? trimmed : name;
         }
 
