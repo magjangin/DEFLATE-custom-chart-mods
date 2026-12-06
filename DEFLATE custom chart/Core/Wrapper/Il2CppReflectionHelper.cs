@@ -12,9 +12,6 @@ namespace DEFLATE_custom_chart.Core.Wrapper
     /// </summary>
     public static class Il2CppReflectionHelper
     {
-        private const BindingFlags DeclaredInstanceFlags =
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase | BindingFlags.DeclaredOnly;
-
         private static readonly ConcurrentDictionary<(Type, string), PropertyInfo> PropertyCache = new ConcurrentDictionary<(Type, string), PropertyInfo>();
         private static readonly ConcurrentDictionary<(Type, string), FieldInfo> FieldCache = new ConcurrentDictionary<(Type, string), FieldInfo>();
         private static readonly ConcurrentDictionary<(Type, string), MethodInfo> MethodCache = new ConcurrentDictionary<(Type, string), MethodInfo>();
@@ -562,43 +559,20 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
         }
 
+        // 조회 규칙(정확 일치 우선·대소문자 무시는 유일할 때만·예외 없음)은 MemberLookup에 있다(단위 테스트 대상).
         private static PropertyInfo FindPropertyResilient(Type type, string name)
         {
-            return PropertyCache.GetOrAdd((type, name), key =>
-            {
-                for (Type t = key.Item1; t != null && t != typeof(object); t = t.BaseType)
-                {
-                    PropertyInfo prop = t.GetProperty(key.Item2, DeclaredInstanceFlags);
-                    if (prop != null) return prop;
-                }
-                return null;
-            });
+            return PropertyCache.GetOrAdd((type, name), key => MemberLookup.FindProperty(key.Item1, key.Item2));
         }
 
         private static FieldInfo FindFieldResilient(Type type, string name)
         {
-            return FieldCache.GetOrAdd((type, name), key =>
-            {
-                for (Type t = key.Item1; t != null && t != typeof(object); t = t.BaseType)
-                {
-                    FieldInfo field = t.GetField(key.Item2, DeclaredInstanceFlags);
-                    if (field != null) return field;
-                }
-                return null;
-            });
+            return FieldCache.GetOrAdd((type, name), key => MemberLookup.FindField(key.Item1, key.Item2));
         }
 
         private static MethodInfo FindMethodResilient(Type type, string name)
         {
-            return MethodCache.GetOrAdd((type, name), key =>
-            {
-                for (Type t = key.Item1; t != null && t != typeof(object); t = t.BaseType)
-                {
-                    MethodInfo method = t.GetMethod(key.Item2, DeclaredInstanceFlags, null, Type.EmptyTypes, null);
-                    if (method != null) return method;
-                }
-                return null;
-            });
+            return MethodCache.GetOrAdd((type, name), key => MemberLookup.FindParameterlessMethod(key.Item1, key.Item2));
         }
     }
 }
