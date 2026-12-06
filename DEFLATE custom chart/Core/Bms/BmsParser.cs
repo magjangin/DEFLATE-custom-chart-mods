@@ -94,6 +94,49 @@ namespace DEFLATE_custom_chart.Core.Bms
             return (int)scaled;
         }
 
+        /// <summary>
+        /// BMS 숫자 값(<c>#BPM</c>, <c>#BPMxx</c>, <c>#STOP</c>, <c>#STOPxx</c>, <c>#TOTAL</c>, <c>#xxx02</c>)을 해석합니다.
+        /// <para>
+        /// 예전에는 <see cref="NumberStyles.Any"/>로 읽어 천 단위 구분자·통화 기호·괄호 음수까지 받아들였고, 유럽식 소수점 콤마로
+        /// 쓴 <c>#BPM 145,5</c>가 <b>1455</b> BPM(10배 빠른 차트)으로 조용히 해석됐습니다(v1.1.29 수정).
+        /// 이제 부동소수점 형식(앞뒤 공백·부호·소수점·지수)만 받고, 콤마가 정확히 하나이며 마침표가 없을 때만 소수점 콤마로 보고 다시 읽습니다.
+        /// 값 양끝의 따옴표는 벗기며, 무한대·NaN·그 밖의 문자는 실패입니다.
+        /// </para>
+        /// </summary>
+        internal static bool TryParseBmsDouble(string text, out double value)
+        {
+            value = 0.0;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            string s = text.Trim().Trim('\"', '\'').Trim();
+            if (s.Length == 0) return false;
+
+            if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed))
+            {
+                value = parsed;
+                return true;
+            }
+
+            int comma = s.IndexOf(',');
+            if (comma > 0 && comma == s.LastIndexOf(',') && s.IndexOf('.') < 0 &&
+                double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && double.IsFinite(parsed))
+            {
+                value = parsed;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary><see cref="TryParseBmsDouble"/>의 float 버전 (float 범위를 넘으면 실패).</summary>
+        internal static bool TryParseBmsFloat(string text, out float value)
+        {
+            value = 0f;
+            if (!TryParseBmsDouble(text, out double parsed)) return false;
+            float narrowed = (float)parsed;
+            if (!float.IsFinite(narrowed)) return false;
+            value = narrowed;
+            return true;
+        }
+
         private static bool IsAllZeros(string data, int start, int length)
         {
             for (int i = 0; i < length; i++)
@@ -283,7 +326,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 if (channel == "02")
                 {
                     string data = line.Substring(7).Trim();
-                    if (float.TryParse(data, NumberStyles.Any, CultureInfo.InvariantCulture, out float lenMult) && float.IsFinite(lenMult) && lenMult >= 0f)
+                    if (TryParseBmsFloat(data, out float lenMult) && float.IsFinite(lenMult) && lenMult >= 0f)
                     {
                         if (lenMult > MaxMeasureLengthMultiplier)
                         {
@@ -326,7 +369,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             else if (MatchesHeaderDirective(line, "#BPM") && line.Length > 4 && char.IsWhiteSpace(line[4]))
             {
                 // "#BPM 150" / "#BPM\t150" (공백·탭 모두) ➔ 초기 BPM
-                if (float.TryParse(ExtractHeaderValue(line, "#BPM"), NumberStyles.Any, CultureInfo.InvariantCulture, out float bpm) && float.IsFinite(bpm) && bpm > 0f)
+                if (TryParseBmsFloat(ExtractHeaderValue(line, "#BPM"), out float bpm) && float.IsFinite(bpm) && bpm > 0f)
                 {
                     chart.Header.InitialBpm = bpm;
                 }
@@ -340,7 +383,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             else if (MatchesHeaderDirective(line, "#TOTAL"))
             {
-                if (float.TryParse(ExtractHeaderValue(line, "#TOTAL"), NumberStyles.Any, CultureInfo.InvariantCulture, out float total) && float.IsFinite(total) && total > 0f)
+                if (TryParseBmsFloat(ExtractHeaderValue(line, "#TOTAL"), out float total) && float.IsFinite(total) && total > 0f)
                 {
                     chart.Header.Total = total;
                 }
@@ -374,7 +417,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 {
                     // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
                     if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr) &&
-                        double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double exStop) &&
+                        TryParseBmsDouble(stopStr, out double exStop) &&
                         double.IsFinite(exStop) && exStop > 0)
                     {
                         chart.Header.StopTable[stopKey] = exStop;
@@ -384,7 +427,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 {
                     // "#STOP 192" 단일 기본 정지값 (01 / 001 키로 등록)
                     string stopStr = ExtractHeaderValue(line, "#STOP").Trim('\"', '\'').Trim();
-                    if (double.TryParse(stopStr, NumberStyles.Any, CultureInfo.InvariantCulture, out double defStop) && double.IsFinite(defStop) && defStop > 0)
+                    if (TryParseBmsDouble(stopStr, out double defStop) && double.IsFinite(defStop) && defStop > 0)
                     {
                         chart.Header.StopTable["01".PadLeft(noteWidth, '0')] = defStop;
                     }
@@ -401,7 +444,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             {
                 // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
                 if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr) &&
-                    float.TryParse(bpmStr, NumberStyles.Any, CultureInfo.InvariantCulture, out float exBpm) &&
+                    TryParseBmsFloat(bpmStr, out float exBpm) &&
                     float.IsFinite(exBpm) && exBpm > 0f)
                 {
                     chart.Header.BpmTable[bpmKey] = exBpm;

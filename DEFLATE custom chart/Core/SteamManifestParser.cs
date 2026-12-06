@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace DEFLATE_custom_chart.Core
@@ -35,7 +36,8 @@ namespace DEFLATE_custom_chart.Core
             bool targetPending = !string.IsNullOrEmpty(targetBuildId) &&
                 targetBuildId != "0" &&
                 !string.Equals(targetBuildId, currentBuildId, StringComparison.OrdinalIgnoreCase);
-            bool flagPending = long.TryParse(ReadAcfValue(acfText, "StateFlags"), out long flags) && (flags & 2) != 0;
+            // StateFlags는 10진 정수. 시스템 문화권(예: 숫자 그룹 기호가 다른 로캘)과 무관하게 해석한다.
+            bool flagPending = long.TryParse(ReadAcfValue(acfText, "StateFlags"), NumberStyles.Integer, CultureInfo.InvariantCulture, out long flags) && (flags & 2) != 0;
             return targetPending || flagPending;
         }
 
