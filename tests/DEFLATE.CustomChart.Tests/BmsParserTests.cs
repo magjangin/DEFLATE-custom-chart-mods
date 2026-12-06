@@ -569,5 +569,67 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(chart.Notes[1].IsLongNote);
             Assert.Equal(1, chart.HoldPairedCount);
         }
+
+        [Fact]
+        public void 소수점_콤마_BPM은_천단위_구분자로_오해석하지_않는다()
+        {
+            // 예전 NumberStyles.Any는 "145,5"를 1455로 읽어 차트가 10배 빨라졌다(v1.1.29 수정).
+            var chart = Parse(
+                "#BPM 145,5",
+                "#BPM01 150,25",
+                "#STOP01 96,5",
+                "#TOTAL 300,5");
+
+            Assert.Equal(145.5f, chart.Header.InitialBpm);
+            Assert.Equal(150.25f, chart.Header.BpmTable["01"]);
+            Assert.Equal(96.5, chart.Header.StopTable["01"]);
+            Assert.Equal(300.5f, chart.Header.Total);
+        }
+
+        [Fact]
+        public void 소수점_콤마_마디배율을_반영한다()
+        {
+            // 0마디 길이 0.75 → 120 BPM에서 3박 = 1.5초 뒤에 1마디 첫 노트
+            var chart = Parse("#BPM 120", "#00002:0,75", "#00116:01");
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(1.5, note.TimeSeconds, 6);
+        }
+
+        [Theory]
+        [InlineData("150", 150.0)]
+        [InlineData("  +150.5  ", 150.5)]
+        [InlineData("\"180\"", 180.0)]
+        [InlineData("1.2e2", 120.0)]
+        [InlineData("145,5", 145.5)]
+        public void TryParseBmsDouble은_부동소수점과_소수점_콤마만_받는다(string text, double expected)
+        {
+            Assert.True(BmsParser.TryParseBmsDouble(text, out double value));
+            Assert.Equal(expected, value, 6);
+        }
+
+        [Theory]
+        [InlineData("1,000,000")]
+        [InlineData("1,234.5")]
+        [InlineData("$150")]
+        [InlineData("(150)")]
+        [InlineData("150 BPM")]
+        [InlineData("Infinity")]
+        [InlineData("NaN")]
+        [InlineData("")]
+        [InlineData(null)]
+        public void TryParseBmsDouble은_구분자_통화_괄호_비유한값을_거부한다(string text)
+        {
+            Assert.False(BmsParser.TryParseBmsDouble(text, out double value));
+            Assert.Equal(0.0, value);
+        }
+
+        [Fact]
+        public void TryParseBmsFloat은_float_범위를_넘으면_실패한다()
+        {
+            Assert.False(BmsParser.TryParseBmsFloat("1e300", out float overflow));
+            Assert.Equal(0f, overflow);
+            Assert.True(BmsParser.TryParseBmsFloat("0,5", out float half));
+            Assert.Equal(0.5f, half);
+        }
     }
 }

@@ -37,6 +37,7 @@
 > **v1.1.26 (2026-12-05, 25차 심층 감사):** `GameData.Difficulty`/`RhythmGameController.DrumMode` 열거형 직접 참조 제거(전수 비의존 완성) · `Il2CppReflectionHelper` 후보 미존재 시에만 네거티브 캐싱·`HasPatchTarget` 0-인자/시그니처 진단 보강 · `SafePatcher` Core 헬퍼 범위 확대 · `SteamManifestParser` 줄 경계·`TextDecoder` 스레드 안전 `ReadAllText`/UTF-32 BE 캐시·`SongInfoParser` 빈 따옴표 가드 · `BmsParser` 동일 틱 다중 이벤트 `while` 보정·`#TOTAL` 가드·`#WAV` 키음 홀드 사전 분류 캐싱 · `check_hook_targets.py` `Type.EmptyTypes`/배열/중첩 제네릭 정규화 · C# 133/133 + Python 7/7 통과. §34 참고.
 > **v1.1.27 (2026-12-06, 26차 심층 감사):** v1.1.19부터 무효였던 CI 워크플로(`setup-dotnet` 소유자 누락) 복구·`test_ci_workflow.py` 회귀 테스트 · `InGameRhythmHooks` `…AtSample` Postfix의 `try` 밖 IL2CPP 읽기 제거(`ResolveCurrentSample`) · `EnsureAudioSourceBound`/`SetSelected` `__args` 전환 · 버전 6곳 일괄 갱신·검사 `tools/bump_version.py` · C# 133/133 + Python 20/20 통과. §35 참고.
 > **v1.1.28 (2026-12-06, 27차 심층 감사):** `Il2CppReflectionHelper` `IgnoreCase` 조회의 `AmbiguousMatchException` 누출 차단(`MemberLookup` 분리·정확 일치 우선) · 복구된 CI(Linux)에서 드러난 `SongAssetRules.GetDirectoryName` 경로 구분자 플랫폼 의존 수정 · C# 138/138 + Python 20/20 통과. §36 참고.
+> **v1.1.29 (2026-12-06, 28차 심층 감사):** `BmsParser` 실수 값 6곳 `NumberStyles.Any` → 엄격 파서(`TryParseBmsDouble`/`Float`)로 소수점 콤마 `#BPM 145,5`가 1455로 읽히던 문제 수정 · `SteamManifestParser` `StateFlags` 문화권 고정 · C# 155/155 + Python 20/20 통과, CI 재녹색. §37 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -86,6 +87,7 @@
 | v1.1.26 | 25차 심층 감사·열거형/파서/툴링 | `GameData.Difficulty`/`DrumMode` 열거형 비의존 완성, `Il2CppReflectionHelper` 네거티브 캐시 오염 방지·0-인자 가드, `SafePatcher` Core 범위 확대, `BmsParser` 동일 틱 `while` 보정·홀드 사전 분류 캐싱, `SteamManifestParser` 줄 경계, `check_hook_targets.py` 제네릭/배열/`EmptyTypes`, C# 133+Python 7 통과. §34 참고 |
 | v1.1.27 | 26차 심층 감사·CI/훅 예외/버전 도구 | CI 워크플로 무효(v1.1.19~) 복구·`uses:` 형식 회귀 테스트, `…AtSample` Postfix IL2CPP 예외 누출 차단, `EnsureAudioSourceBound`/`SetSelected` `__args` 전환, `bump_version.py` 버전 6곳 갱신·`--check` 릴리즈 게이트, C# 133+Python 20 통과. §35 참고 |
 | v1.1.28 | 27차 심층 감사·리플렉션 조회/CI 정합 | `MemberLookup` 신설(대소문자 충돌 `AmbiguousMatchException` 차단·인덱서/오버로드 제외), `GetDirectoryName` `\`·`/` 동시 처리로 CI(Linux) 첫 실패 해소, C# 138+Python 20 통과. §36 참고 |
+| v1.1.29 | 28차 심층 감사·숫자 파싱 | BMS 실수 값 엄격 파싱(소수점 콤마 10배 BPM 오해석·마디 배율 상한 오작동 수정, 구분자/통화/괄호/비유한 거부), `StateFlags` `InvariantCulture`, C# 155+Python 20 통과. §37 참고 |
 
 ---
 
@@ -751,3 +753,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 138/138, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`). 인게임 실기 검증은 하지 않음(조회 결과는 기존 단일 일치 경우와 동일, 충돌·모호 경우만 달라짐).
+
+---
+
+## 37. 28차 심층 감사 기록 (2026-12-06, v1.1.29)
+
+범위: 저장소 전역의 문화권·형식 의존 숫자 파싱 전수 점검(`NumberStyles.Any`, `CultureInfo` 누락).
+
+**발견한 문제**
+- `BmsParser`의 실수 값 6곳(`#BPM`/`#BPMxx`/`#STOP`/`#STOPxx`/`#TOTAL`/`#xxx02`)이 `NumberStyles.Any`(= `AllowThousands | AllowCurrencySymbol | AllowParentheses | …`) 사용. `InvariantCulture`의 그룹 구분자가 `,`라서 소수점 콤마 표기(`145,5`)가 정수 1455로 해석됨 — 예외도 경고도 없이 차트 속도만 10배가 되는 조용한 오류. 마디 배율 `0,75`는 75 → 상한 64로 잘림.
+- `SteamManifestParser`의 `StateFlags` `long.TryParse`만 문화권 미지정(그 밖의 숫자 파싱은 전부 `InvariantCulture` 확인).
+
+**적용한 변경**
+- `BmsParser.TryParseBmsDouble`/`TryParseBmsFloat` 신설: `NumberStyles.Float` + `InvariantCulture`, 실패 시 "콤마 1개·마침표 없음"일 때만 소수점 콤마 재해석, 따옴표 허용, 비유한·float 오버플로 거부. 6곳 모두 교체.
+- `SteamManifestParser`: `NumberStyles.Integer` + `InvariantCulture`.
+- 테스트 17개 추가(138 → **155개**).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 155/155, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.28 커밋의 GitHub Actions `offline-tests` **성공**(v1.1.18 이후 처음). 인게임 실기 검증은 하지 않음(마침표 소수점·정수 값의 해석 결과는 기존과 동일).
