@@ -38,6 +38,7 @@
 > **v1.1.27 (2026-12-06, 26차 심층 감사):** v1.1.19부터 무효였던 CI 워크플로(`setup-dotnet` 소유자 누락) 복구·`test_ci_workflow.py` 회귀 테스트 · `InGameRhythmHooks` `…AtSample` Postfix의 `try` 밖 IL2CPP 읽기 제거(`ResolveCurrentSample`) · `EnsureAudioSourceBound`/`SetSelected` `__args` 전환 · 버전 6곳 일괄 갱신·검사 `tools/bump_version.py` · C# 133/133 + Python 20/20 통과. §35 참고.
 > **v1.1.28 (2026-12-06, 27차 심층 감사):** `Il2CppReflectionHelper` `IgnoreCase` 조회의 `AmbiguousMatchException` 누출 차단(`MemberLookup` 분리·정확 일치 우선) · 복구된 CI(Linux)에서 드러난 `SongAssetRules.GetDirectoryName` 경로 구분자 플랫폼 의존 수정 · C# 138/138 + Python 20/20 통과. §36 참고.
 > **v1.1.29 (2026-12-06, 28차 심층 감사):** `BmsParser` 실수 값 6곳 `NumberStyles.Any` → 엄격 파서(`TryParseBmsDouble`/`Float`)로 소수점 콤마 `#BPM 145,5`가 1455로 읽히던 문제 수정 · `SteamManifestParser` `StateFlags` 문화권 고정 · C# 155/155 + Python 20/20 통과, CI 재녹색. §37 참고.
+> **v1.1.30 (2026-12-06, 29차 심층 감사):** `config.txt` 설정 정의(키 목록·파싱·기본값·저장 템플릿·빠진 키 형식) 5곳 중복을 `ModConfigParser.Settings` 표 하나로 통합 · 범위 밖 값 조정(`LogLevel=99 → 2` 등) 경고 · C# 159/159 + Python 20/20 통과. §38 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -88,6 +89,7 @@
 | v1.1.27 | 26차 심층 감사·CI/훅 예외/버전 도구 | CI 워크플로 무효(v1.1.19~) 복구·`uses:` 형식 회귀 테스트, `…AtSample` Postfix IL2CPP 예외 누출 차단, `EnsureAudioSourceBound`/`SetSelected` `__args` 전환, `bump_version.py` 버전 6곳 갱신·`--check` 릴리즈 게이트, C# 133+Python 20 통과. §35 참고 |
 | v1.1.28 | 27차 심층 감사·리플렉션 조회/CI 정합 | `MemberLookup` 신설(대소문자 충돌 `AmbiguousMatchException` 차단·인덱서/오버로드 제외), `GetDirectoryName` `\`·`/` 동시 처리로 CI(Linux) 첫 실패 해소, C# 138+Python 20 통과. §36 참고 |
 | v1.1.29 | 28차 심층 감사·숫자 파싱 | BMS 실수 값 엄격 파싱(소수점 콤마 10배 BPM 오해석·마디 배율 상한 오작동 수정, 구분자/통화/괄호/비유한 거부), `StateFlags` `InvariantCulture`, C# 155+Python 20 통과. §37 참고 |
+| v1.1.30 | 29차 심층 감사·설정 단일화 | `ModConfigParser.Settings` 표로 키/파싱/기본값/템플릿/덧붙이기 형식 통합·O(1) 키 조회·`CanonicalKey`, `AdjustedValues` 범위 조정 경고, `ModConfig` setter 축소, C# 159+Python 20 통과. §38 참고 |
 
 ---
 
@@ -124,7 +126,7 @@
 **적용한 변경**
 - `BmsParser`: `#RANDOM`/`#SETRANDOM`/`#IF`/`#ELSEIF`/`#ELSE`/`#ENDIF`(`BranchState`) — 무작위 값 1 고정(`#SETRANDOM`은 그 값). 예전에는 모든 분기 노트를 읽어 노트가 겹쳤다. STOP(`#STOPxx`/09)·LN 채널(5x/6x)은 미지원이라 `[BMS 경고]`만 남긴다(값을 무시한다는 사실을 알리는 것이 목적).
 - `CustomSongEntry`: 커버는 이름에 `cover/jacket/thumbnail/thumb/커버/자켓`이 있는 PNG·JPG 우선, 없으면 첫 PNG. 커버 텍스처 밉맵 끔. info.txt에 아티스트가 없으면 BMS `#ARTIST`.
-- `ModConfig`: 옛 config.txt에 빠진 키를 끝에 덧붙임(`AppendMissingKeys`, 키 목록 `KnownKeys` — 새 설정을 추가하면 여기에도 추가). `Save`는 `.tmp` → `File.Move` 교체.
+- `ModConfig`: 옛 config.txt에 빠진 키를 끝에 덧붙임(`AppendMissingKeys`, 키 목록 `KnownKeys` — v1.1.30부터는 `ModConfigParser.Settings` 표에서 파생되므로 표에만 추가). `Save`는 `.tmp` → `File.Move` 교체.
 - 핫패스: `NoteSway`/`NoteSpeedChaos`에서 Unity `Mathf.*`(Il2CppInterop에서는 IL2CPP 호출) → `MathF`/`Math`/자체 `Clamp01`. `HUDControl.RefreshSongMetaUI` 로그 훅은 `LogLevel ≥ 1`일 때만 패치.
 - `[BMS 타이밍]` 샘플레이트 불일치 경고를 곡마다 리셋, 사본 판정 문자열 `"_Custom_"` 중복을 `SongInjectorHooks.IsCustomBlock`으로 통일.
 
@@ -771,3 +773,23 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 155/155, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.28 커밋의 GitHub Actions `offline-tests` **성공**(v1.1.18 이후 처음). 인게임 실기 검증은 하지 않음(마침표 소수점·정수 값의 해석 결과는 기존과 동일).
+
+---
+
+## 38. 29차 심층 감사 기록 (2026-12-06, v1.1.30)
+
+범위: `config.txt` 설정 처리(`ModConfig`/`ModConfigParser`)의 중복 정의·조용한 값 조정 점검.
+
+**발견한 문제**
+- 설정 하나를 추가하려면 5곳(`KnownKeys`, `ParseLines` 분기, `ModConfig` 프로퍼티 기본값, `ModConfig.FormatValue` switch, `ModConfig.Save` 템플릿)을 고쳐야 했고, 기본값이 `ConfigValues`와 `ModConfig`에 이중 기재되어 있었음. 하나라도 빠지면 키가 조용히 무시되거나 빠진 키 덧붙이기에서 빈 값(`key=`)으로 써짐.
+- 키 판정이 13단 `else if` 문자열 비교 체인(줄마다 최대 13회 비교) — 규모는 작지만 구조적으로 누락에 취약.
+- 범위를 벗어난 수치(`LogLevel=99` 등)는 `Sanitize`가 조용히 잘라 사용자가 설정이 다르게 동작하는 이유를 알 수 없었음.
+
+**적용한 변경**
+- `ModConfigParser.Settings` 표(`Bool`/`Float`/`Int` 팩토리, 옛 이름·템플릿 주석·빈 줄 여부 포함)와 대소문자 무시 `SettingsByKey` 사전, `KnownKeys`/`CanonicalKey`/`FormatValue`/`BuildConfigLines`를 모두 표에서 파생.
+- `ParseResult.AdjustedValues`(키, 원래 값, 적용 값)와 `ModConfig.WarnAdjustedValues` 경고 추가.
+- `ModConfig`: 프로퍼티 초기화식 제거·`private set`, `_values` 보관, `Save`/`AppendMissingKeys`는 파서 함수 사용.
+- 테스트 4개 추가(155 → **159개**): 템플릿 키 완전성·왕복, 비기본값 왕복, 범위 조정 보고, 정식 키 정규화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 159/159, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.29 커밋 CI 성공. 인게임 실기 검증은 하지 않음(템플릿 출력·파싱 결과는 이전과 동일함을 왕복 테스트로 확인, 경고 로그만 추가).
