@@ -578,6 +578,10 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(string.Empty, SongAssetRules.GetDirectoryName(null));
             Assert.Equal("MySong", SongAssetRules.GetDirectoryName(@"C:\hwa\Album\MySong\"));
             Assert.Equal("MySong", SongAssetRules.GetDirectoryName(@"C:\hwa\Album\MySong"));
+            // 플랫폼 무관: CI(Linux)에서도 \ 와 / 를 모두 구분자로 본다
+            Assert.Equal("MySong", SongAssetRules.GetDirectoryName("hwa/Album/MySong/"));
+            Assert.Equal("MySong", SongAssetRules.GetDirectoryName(@"hwa/Album\MySong"));
+            Assert.Equal("MySong", SongAssetRules.GetDirectoryName("MySong"));
         }
 
         [Fact]
