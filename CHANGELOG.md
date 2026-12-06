@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.30] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### config.txt 설정 정의 단일화 · 범위 조정 경고
+- **설정 키 정의 표 하나로 통합 (`ModConfigParser.Settings` / `ModConfig`):**
+  - 키 목록(`KnownKeys`)·파싱 분기(13개 `else if`)·저장 템플릿(`ModConfig.Save`의 주석 포함 40줄)·빠진 키 덧붙이기(`ModConfig.FormatValue` switch)·기본값(`ModConfig` 프로퍼티 초기화식)이 다섯 곳에 흩어져 있던 것을 키 정의 표(이름·옛 이름·파싱·저장 형식·템플릿 주석) 하나로 통합. 기본값·허용 범위는 `ConfigValues` 한 곳에만 둠.
+  - 키 조회를 13단 문자열 비교 체인에서 대소문자 무시 사전 O(1) 조회로 변경, 옛 이름(`AutoMode`)도 같은 사전에서 정식 키로 매핑(`CanonicalKey`) — 빠진 키 덧붙이기의 `AutoMode` 전용 분기 제거.
+  - `ModConfig` 프로퍼티 setter를 `private`으로 좁히고 저장 템플릿은 `ModConfigParser.BuildConfigLines`가 생성(출력 내용은 이전과 동일).
+- **범위 밖 설정 값 경고 (`ParseResult.AdjustedValues`):**
+  - `LogLevel=99`, `NoteSwayAmplitude=-5`, `NoteSpeedChaosMax`<`Min`처럼 형식은 맞지만 허용 범위를 벗어난 값이 조용히 잘리던 것을, 로드 시 `[ModConfig] … 허용 범위를 벗어나 조정했습니다: LogLevel=99 → 2` 경고로 알림.
+
+### 테스트 & 품질
+- C# 단위 테스트 **159개**(`159/159`, 155 → 159: 템플릿 전 키 포함·기본값 왕복, 비기본값 왕복, 범위 조정 보고, 옛 이름/대소문자 정규화) + Python 툴링 `unittest` **20개**(`20/20`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`), GitHub Actions `offline-tests` 통과.
+
 ## [1.1.29] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
