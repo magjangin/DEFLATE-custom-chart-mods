@@ -24,7 +24,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             if (typeof(T) == typeof(string))
             {
-                result = (T)(object)val.ToString();
+                result = (T)(object)ToInvariantString(val);
                 return true;
             }
 
@@ -48,6 +48,19 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 result = default;
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 값을 문화권과 무관한 문자열로 바꿉니다. 예전에는 <c>val.ToString()</c>이라 독일어 등 소수점 콤마 로캘에서
+        /// 게임 float 필드가 <c>"1,5"</c>로 바뀌어, 그 문자열을 다시 숫자로 읽는 쪽(InvariantCulture)과 어긋났습니다(v1.1.32 수정).
+        /// 열거형은 <see cref="IFormattable"/> 기본 형식("G")이라 이름이 그대로 나옵니다.
+        /// </summary>
+        internal static string ToInvariantString(object value)
+        {
+            if (value == null) return null;
+            return value is IFormattable formattable
+                ? formattable.ToString(null, CultureInfo.InvariantCulture)
+                : value.ToString();
         }
 
         internal static bool TryResolveDifficultyIndex(object rawDifficulty, out int difficultyIndex)
@@ -111,7 +124,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
             if (memberType == typeof(string))
             {
-                adapted = value.ToString();
+                adapted = ToInvariantString(value);
                 return true;
             }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using MelonLoader;
 using HarmonyLib;
 using Il2Cppdizzylab.castor;
@@ -232,7 +233,7 @@ namespace DEFLATE_custom_chart.Hooks
                 if (diffCtrl == null || !HwaAssetManager.IsTargetTrackActive) return;
 
                 int targetStar = GetTargetStarCount(diffCtrl, out int diffIdx);
-                string levelStr = targetStar.ToString();
+                string levelStr = targetStar.ToString(CultureInfo.InvariantCulture);
 
                 var starsCtrl = Il2CppReflectionHelper.GetValueResilient<DiffStarsCtrl>(diffCtrl, () => diffCtrl.starsCtrl, "starsCtrl", MemberFallbacks.DiffCtrl.StarsCtrl, null);
                 if (starsCtrl != null)

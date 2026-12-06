@@ -192,7 +192,10 @@ namespace DEFLATE_custom_chart.Core
                 if (Superseded(generation, list)) yield break;
             }
 
-            if (list == null || list.NowIndex != index)
+            // 반복기(코루틴) 안의 IL2CPP 읽기는 try 밖에서 예외가 나면 코루틴 전체가 PASS/FAIL 줄 없이 끝난다(v1.1.32 보호).
+            int finalIndex = int.MinValue;
+            try { if (list != null) finalIndex = list.NowIndex; } catch { }
+            if (finalIndex != index)
             {
                 MelonLogger.Warning($"[SmokeTest] FAIL: {steps}회 이동 후에도 커스텀 곡(인덱스 {index})에 도달하지 못했습니다.");
                 yield break;
