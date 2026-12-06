@@ -87,6 +87,80 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0.1f, result.Values.NoteSpeedChaosMin);
             Assert.Null(ModConfigParser.SuggestKey("CompletelyDifferentKeyName"));
         }
+
+        [Fact]
+        public void 저장_템플릿은_모든_키를_한번씩_담고_그대로_다시_읽힌다()
+        {
+            var defaults = new ModConfigParser.ConfigValues();
+            var lines = ModConfigParser.BuildConfigLines(defaults);
+            Assert.StartsWith("# ", lines[0]);
+
+            foreach (var key in ModConfigParser.KnownKeys)
+            {
+                Assert.Single(lines, l => l.StartsWith(key + "=", StringComparison.Ordinal));
+            }
+
+            var reparsed = ModConfigParser.ParseLines(lines);
+            Assert.Empty(reparsed.UnknownKeys);
+            Assert.Empty(reparsed.InvalidValues);
+            Assert.Empty(reparsed.AdjustedValues);
+            Assert.Equal(ModConfigParser.KnownKeys.Length, reparsed.SeenKeys.Count);
+            foreach (var key in ModConfigParser.KnownKeys)
+            {
+                Assert.Equal(ModConfigParser.FormatValue(defaults, key), ModConfigParser.FormatValue(reparsed.Values, key));
+            }
+        }
+
+        [Fact]
+        public void 기본값이_아닌_값도_저장_후_왕복한다()
+        {
+            var parsed = ModConfigParser.ParseLines(new[]
+            {
+                "AutoPlay=1", "BlockSave=0", "NoteSwayAmplitude=32.5", "NoteSpeedChaosMin=0.75",
+                "NoteSpeedChaosMax=2.25", "LogLevel=1", "NoteSpeedChaosPerLane=0"
+            });
+            var reparsed = ModConfigParser.ParseLines(ModConfigParser.BuildConfigLines(parsed.Values));
+
+            Assert.True(reparsed.Values.AutoPlay);
+            Assert.False(reparsed.Values.BlockSave);
+            Assert.Equal(32.5f, reparsed.Values.NoteSwayAmplitude);
+            Assert.Equal(0.75f, reparsed.Values.NoteSpeedChaosMin);
+            Assert.Equal(2.25f, reparsed.Values.NoteSpeedChaosMax);
+            Assert.Equal(1, reparsed.Values.LogLevel);
+            Assert.False(reparsed.Values.NoteSpeedChaosPerLane);
+            Assert.Equal("32.5", ModConfigParser.FormatValue(reparsed.Values, "NoteSwayAmplitude"));
+            Assert.Equal("1", ModConfigParser.FormatValue(reparsed.Values, "autoplay"));
+        }
+
+        [Fact]
+        public void 범위를_벗어난_수치는_조정되고_AdjustedValues로_보고된다()
+        {
+            var result = ModConfigParser.ParseLines(new[]
+            {
+                "LogLevel=99",
+                "NoteSwayAmplitude=-5",
+                "NoteSpeedChaosMin=1.5",
+                "NoteSpeedChaosMax=1.0",
+                "NoteSwaySpeed=0.5",
+            });
+
+            Assert.Contains(("LogLevel", "99", "2"), result.AdjustedValues);
+            Assert.Contains(("NoteSwayAmplitude", "-5", "0"), result.AdjustedValues);
+            Assert.Contains(("NoteSpeedChaosMax", "1.0", "1.5"), result.AdjustedValues);
+            Assert.DoesNotContain(result.AdjustedValues, a => a.Key == "NoteSwaySpeed" || a.Key == "NoteSpeedChaosMin");
+            Assert.Empty(result.InvalidValues);
+        }
+
+        [Fact]
+        public void 옛_이름과_대소문자는_정식_키로_바뀐다()
+        {
+            Assert.Equal("AutoPlay", ModConfigParser.CanonicalKey("automode"));
+            Assert.Equal("LogLevel", ModConfigParser.CanonicalKey("loglevel"));
+            Assert.Null(ModConfigParser.CanonicalKey("NoteSwy"));
+            Assert.Null(ModConfigParser.CanonicalKey(null));
+            Assert.Null(ModConfigParser.FormatValue(new ModConfigParser.ConfigValues(), "AutoMode2"));
+            Assert.DoesNotContain("AutoMode", ModConfigParser.KnownKeys);
+        }
     }
 
     public class ValueConversionHelperTests

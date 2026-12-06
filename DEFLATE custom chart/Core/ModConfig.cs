@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using MelonLoader;
 using MelonLoader.Utils;
@@ -9,33 +8,37 @@ namespace DEFLATE_custom_chart.Core
 {
     public class ModConfig
     {
+        // 기본값·허용 범위·config.txt 키/주석은 모두 ModConfigParser(ConfigValues·Settings 표)에 있다 — 여기에 다시 쓰지 않는다(v1.1.30).
         // 1. 기본 설정
-        public bool AutoPlay { get; set; } = false;
+        public bool AutoPlay { get; private set; }
         public bool AutoMode => AutoPlay; // 하위 호환용
 
-        public bool BlockSave { get; set; } = true;
+        public bool BlockSave { get; private set; }
 
         // 3. 눈송이 흔들림 노트 연출 (NoteSway)
-        public bool NoteSway { get; set; } = false;
-        public float NoteSwayAmplitude { get; set; } = 20.0f;
-        public float NoteSwaySpeed { get; set; } = 0.8f;
-        public bool NoteSwayDamping { get; set; } = true;
-        public float NoteSwayDampingTime { get; set; } = 0.4f;
+        public bool NoteSway { get; private set; }
+        public float NoteSwayAmplitude { get; private set; }
+        public float NoteSwaySpeed { get; private set; }
+        public bool NoteSwayDamping { get; private set; }
+        public float NoteSwayDampingTime { get; private set; }
 
         /// <summary>매 프레임 계산 병목 제거를 위해 사전 계산된 각주파수 (NoteSwaySpeed × 10π).</summary>
         public float NoteSwayAngularFreq { get; private set; }
 
         // 4. 카오스 노트 스피드 (NoteSpeedChaos)
-        public bool NoteSpeedChaos { get; set; } = false;
-        public float NoteSpeedChaosMin { get; set; } = 0.6f;
-        public float NoteSpeedChaosMax { get; set; } = 1.8f;
-        public bool NoteSpeedChaosPerLane { get; set; } = true;
+        public bool NoteSpeedChaos { get; private set; }
+        public float NoteSpeedChaosMin { get; private set; }
+        public float NoteSpeedChaosMax { get; private set; }
+        public bool NoteSpeedChaosPerLane { get; private set; }
 
         // 5. 무인 스모크 테스트 (게임 업데이트 후 검증용, 평소에는 0)
-        public bool SmokeTest { get; set; } = false;
+        public bool SmokeTest { get; private set; }
 
         // 6. 로그 상세도 (0 = 요약, 1 = 상세, 2 = 디버그) — ModLog 참고
-        public int LogLevel { get; set; } = 0;
+        public int LogLevel { get; private set; }
+
+        /// <summary>이 인스턴스를 만든 원본 값 (저장 템플릿·빠진 키 덧붙이기에서 같은 형식으로 쓰기 위함).</summary>
+        private ModConfigParser.ConfigValues _values;
 
         public ModConfig()
         {
@@ -50,6 +53,7 @@ namespace DEFLATE_custom_chart.Core
         private void ApplyValues(ModConfigParser.ConfigValues v)
         {
             v.Sanitize();
+            _values = v;
             AutoPlay = v.AutoPlay;
             BlockSave = v.BlockSave;
             NoteSway = v.NoteSway;
@@ -109,11 +113,16 @@ namespace DEFLATE_custom_chart.Core
         {
             try
             {
-                if (seenKeys.Contains("AutoMode")) seenKeys.Add("AutoPlay");
+                // 옛 이름(AutoMode 등)으로 적힌 키도 정식 키가 있는 것으로 본다.
+                var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var key in seenKeys)
+                {
+                    present.Add(ModConfigParser.CanonicalKey(key) ?? key);
+                }
                 var missing = new List<string>();
                 foreach (var key in ModConfigParser.KnownKeys)
                 {
-                    if (!seenKeys.Contains(key)) missing.Add(key);
+                    if (!present.Contains(key)) missing.Add(key);
                 }
                 if (missing.Count == 0) return;
 
@@ -134,24 +143,7 @@ namespace DEFLATE_custom_chart.Core
 
         private static string FormatValue(string key)
         {
-            var c = Instance;
-            switch (key)
-            {
-                case "AutoPlay": return c.AutoPlay ? "1" : "0";
-                case "BlockSave": return c.BlockSave ? "1" : "0";
-                case "NoteSway": return c.NoteSway ? "1" : "0";
-                case "NoteSwayAmplitude": return c.NoteSwayAmplitude.ToString(CultureInfo.InvariantCulture);
-                case "NoteSwaySpeed": return c.NoteSwaySpeed.ToString(CultureInfo.InvariantCulture);
-                case "NoteSwayDamping": return c.NoteSwayDamping ? "1" : "0";
-                case "NoteSwayDampingTime": return c.NoteSwayDampingTime.ToString(CultureInfo.InvariantCulture);
-                case "NoteSpeedChaos": return c.NoteSpeedChaos ? "1" : "0";
-                case "NoteSpeedChaosMin": return c.NoteSpeedChaosMin.ToString(CultureInfo.InvariantCulture);
-                case "NoteSpeedChaosMax": return c.NoteSpeedChaosMax.ToString(CultureInfo.InvariantCulture);
-                case "NoteSpeedChaosPerLane": return c.NoteSpeedChaosPerLane ? "1" : "0";
-                case "SmokeTest": return c.SmokeTest ? "1" : "0";
-                case "LogLevel": return c.LogLevel.ToString(CultureInfo.InvariantCulture);
-                default: return string.Empty;
-            }
+            return ModConfigParser.FormatValue(Instance._values, key) ?? string.Empty;
         }
 
         private static HashSet<string> LoadFromTxt()
@@ -162,6 +154,7 @@ namespace DEFLATE_custom_chart.Core
             Instance = new ModConfig(parsed.Values);
             WarnUnknownKeys(parsed.UnknownKeys);
             WarnInvalidValues(parsed.InvalidValues);
+            WarnAdjustedValues(parsed.AdjustedValues);
             return parsed.SeenKeys;
         }
 
@@ -192,57 +185,24 @@ namespace DEFLATE_custom_chart.Core
             MelonLogger.Warning($"[ModConfig] config.txt에 잘못된 설정 값이 있어 기본값을 사용합니다: {string.Join(", ", parts)}");
         }
 
+        /// <summary>형식은 맞지만 허용 범위를 벗어나 조정된 값을 알린다(예: LogLevel=5 → 2). 예전에는 조용히 잘랐다.</summary>
+        private static void WarnAdjustedValues(List<(string Key, string RawValue, string AppliedValue)> adjustedValues)
+        {
+            if (adjustedValues.Count == 0) return;
+            var parts = new List<string>(adjustedValues.Count);
+            foreach (var item in adjustedValues)
+            {
+                parts.Add($"{item.Key}={item.RawValue} → {item.AppliedValue}");
+            }
+            MelonLogger.Warning($"[ModConfig] config.txt 설정 값이 허용 범위를 벗어나 조정했습니다: {string.Join(", ", parts)}");
+        }
+
         public static void Save()
         {
             try
             {
-                var lines = new List<string>
-                {
-                    "# 설정 변경 후 저장하면 게임 실행 시 자동 적용됩니다.",
-                    "# 지원 형식: 1/0, true/false, 켜짐/꺼짐, on/off",
-                    "",
-                    "# 오토 플레이 (1 = 켜짐, 0 = 꺼짐)",
-                    $"AutoPlay={(Instance.AutoPlay ? 1 : 0)}",
-                    "",
-                    "# 베스트 스코어 / 랭킹 저장 차단 (1 = 전체 차단, 0 = 순정 곡만 허용 / 커스텀 곡은 항상 자동 차단)",
-                    $"BlockSave={(Instance.BlockSave ? 1 : 0)}",
-                    "",
-                    "# 노트가 눈송이처럼 좌우로 흔들리며 내려오는 연출 (1 = 켜짐, 0 = 꺼짐)",
-                    "# 판정에는 전혀 영향이 없는 순수 시각 효과입니다.",
-                    $"NoteSway={(Instance.NoteSway ? 1 : 0)}",
-                    "",
-                    "# 흔들림 폭 (픽셀). 너무 크면 레인 밖으로 나가 잘릴 수 있습니다.",
-                    $"NoteSwayAmplitude={Instance.NoteSwayAmplitude.ToString(CultureInfo.InvariantCulture)}",
-                    "",
-                    "# 흔들림 속도. 노트 하나가 판정선까지 내려오는 동안 (값 × 5)번 왕복합니다.",
-                    $"NoteSwaySpeed={Instance.NoteSwaySpeed.ToString(CultureInfo.InvariantCulture)}",
-                    "",
-                    "# 판정선에 가까워지면 흔들림을 잦아들게 함 (1 = 켜짐, 0 = 꺼짐)",
-                    "# 끄면 판정선에 닿는 순간까지 계속 흔들립니다.",
-                    $"NoteSwayDamping={(Instance.NoteSwayDamping ? 1 : 0)}",
-                    "",
-                    "# 판정선 도달 몇 초 전부터 흔들림이 잦아들지",
-                    $"NoteSwayDampingTime={Instance.NoteSwayDampingTime.ToString(CultureInfo.InvariantCulture)}",
-                    "",
-                    "# [챌린지] 노트마다 낙하 속도를 제각각으로 (1 = 켜짐, 0 = 꺼짐)",
-                    "# 노트끼리 서로 추월하므로 읽기가 매우 어려워집니다. 판정에는 영향이 없습니다.",
-                    $"NoteSpeedChaos={(Instance.NoteSpeedChaos ? 1 : 0)}",
-                    "",
-                    "# 속도 배율 범위 (1 = 원래 속도). 예: 0.6 ~ 1.8",
-                    $"NoteSpeedChaosMin={Instance.NoteSpeedChaosMin.ToString(CultureInfo.InvariantCulture)}",
-                    $"NoteSpeedChaosMax={Instance.NoteSpeedChaosMax.ToString(CultureInfo.InvariantCulture)}",
-                    "",
-                    "# 1 = 레인마다 속도가 다름(같은 레인 안에서는 순서 유지, 읽을 수는 있음)",
-                    "# 0 = 노트마다 속도가 다름(완전 카오스)",
-                    $"NoteSpeedChaosPerLane={(Instance.NoteSpeedChaosPerLane ? 1 : 0)}",
-                    "",
-                    "# [개발용] 무인 스모크 테스트: 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고",
-                    "# 로그에 [SmokeTest] PASS/FAIL을 남깁니다. 게임 업데이트 후 점검할 때만 1로 켜세요.",
-                    $"SmokeTest={(Instance.SmokeTest ? 1 : 0)}",
-                    "",
-                    "# 로그 상세도: 0 = 요약(기본, 곡당 한 줄), 1 = 상세(레인별 주입·에셋 교체), 2 = 디버그(커서 이동·진행률 등 전부)",
-                    $"LogLevel={Instance.LogLevel}"
-                };
+                // 템플릿(주석·키 순서·값 형식)은 ModConfigParser.BuildConfigLines 한 곳에서 만든다(단위 테스트로 왕복 검증).
+                var lines = ModConfigParser.BuildConfigLines(Instance._values);
                 // 쓰다가 게임이 꺼져도 반쯤 쓴 config.txt가 남지 않게 임시 파일에 다 쓴 뒤 바꿔 넣는다.
                 string tmp = ConfigFilePath + ".tmp";
                 File.WriteAllLines(tmp, lines);
