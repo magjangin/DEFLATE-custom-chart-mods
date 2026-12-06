@@ -668,6 +668,18 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        /// <summary>
+        /// <c>…AtSample(string, Lane, Koreography, int currentSample)</c>의 int 인자를, 없으면 <c>audioCom.timeSamples</c>를 돌려줍니다.
+        /// 예전에는 이 값을 Postfix의 try 바깥에서 <b>항상</b> 미리 읽어(인자가 있어도 IL2CPP 호출 1회),
+        /// 씬 전환으로 audioCom이 이미 파괴된 순간에는 예외가 훅 밖으로 새 원본 게임 코드까지 중단될 수 있었습니다(v1.1.27 수정).
+        /// </summary>
+        private static int ResolveCurrentSample(RhythmGameController instance, object[] args)
+        {
+            int fromArgs = HookArgs.FirstInt(args, int.MinValue);
+            if (fromArgs != int.MinValue) return fromArgs;
+            return instance != null && instance.audioCom != null ? instance.audioCom.timeSamples : 0;
+        }
+
         // 재시작/배속/드럼 모드 전환 등 레인 이벤트 재로드 경로에서 원본 차트로 되돌아가는 것을 방지한다.
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLaneEventsFromTrack))]
         public static class RhythmGameController_ReplaceLaneEventsFromTrack_Patch
@@ -698,13 +710,12 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LaneController>(__args);
-                int currentSample = HookArgs.FirstInt(__args, __instance != null && __instance.audioCom != null ? __instance.audioCom.timeSamples : 0);
                 try
                 {
                     var events = BuildBmsLaneEvents(__instance, trackID, lane, "ReplaceLaneEventsFromTrackAtSample");
                     if (events == null) return;
 
-                    lane.ReplaceEvents(events, currentSample);
+                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, __args));
                 }
                 catch (Exception ex)
                 {
@@ -890,13 +901,12 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LineBarController>(__args);
-                int currentSample = HookArgs.FirstInt(__args, __instance != null && __instance.audioCom != null ? __instance.audioCom.timeSamples : 0);
                 try
                 {
                     var events = BuildBmsLineBarEvents(__instance, lane, trackID, "ReplaceLineBarEventsFromTrackAtSample");
                     if (events == null) return;
 
-                    lane.ReplaceEvents(events, currentSample);
+                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, __args));
                 }
                 catch (Exception ex)
                 {
@@ -971,12 +981,13 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), "EnsureAudioSourceBound");
 
-            public static void Prefix(RhythmGameController __instance, Koreography kore)
+            // 파라미터 이름 비의존(__args 타입 바인딩): Koreography는 읽기만 하므로 원본 이름(kore)이 바뀌어도 BGM 가드가 빠지지 않게 한다.
+            public static void Prefix(RhythmGameController __instance, object[] __args)
             {
                 try
                 {
                     if (!HwaAssetManager.IsTargetTrackActive) return;
-                    ApplyCustomClipToKoreography(kore);
+                    ApplyCustomClipToKoreography(HookArgs.First<Koreography>(__args));
                     EnsureInGameCustomBgm(__instance, "EnsureAudioSourceBound.Pre");
                 }
                 catch (Exception ex)

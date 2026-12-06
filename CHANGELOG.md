@@ -2,6 +2,28 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.27] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### CI 복구 · 훅 예외 누출 차단 · 파라미터 이름 비의존 확대 · 버전 일괄 갱신 도구
+- **GitHub Actions CI 복구 (`.github/workflows/offline-tests.yml` / `tools/test_ci_workflow.py`):**
+  - v1.1.19 병합 이후 `uses: setup-dotnet@v4`(소유자 `actions/` 누락)로 워크플로 파일 자체가 무효가 되어 CI가 잡 없이 0초 만에 실패하던 문제를 `actions/setup-dotnet@v4`로 수정.
+  - `actions/setup-python@v5`(3.12)를 명시하고 Python 단계를 `py_compile tools/*.py` + `unittest discover -v`로 확장.
+  - 워크플로의 모든 `uses:` 값이 `owner/repo@ref`·`./로컬`·`docker://` 형식인지 검사하는 회귀 테스트 `tools/test_ci_workflow.py` 추가(같은 실수를 로컬 `unittest`·CI·`release.ps1`에서 잡음).
+- **인게임 레인/라인바 재로드 훅 예외 누출 차단 (`InGameRhythmHooks`):**
+  - `ReplaceLaneEventsFromTrackAtSample`/`ReplaceLineBarEventsFromTrackAtSample` Postfix가 `audioCom.timeSamples`를 `try` **바깥**에서 인자 유무와 상관없이 매번 읽어, 씬 전환으로 `audioCom`이 파괴된 순간 IL2CPP 예외가 훅 밖(원본 게임 코드)으로 새 나갈 수 있던 문제 수정.
+  - `ResolveCurrentSample` 헬퍼로 `currentSample` 인자를 우선 쓰고, 인자가 없을 때만 `try` 안에서 `audioCom.timeSamples`를 읽도록 변경(정상 경로 IL2CPP 호출 1회 절감).
+- **파라미터 이름 비의존(`object[] __args`) 확대 (`InGameRhythmHooks` / `SongListHooks`):**
+  - `RhythmGameController.EnsureAudioSourceBound(Koreography kore)` Prefix와 `TrackListBlockCtrl.SetSelected(bool isSelected)` Postfix를 타입 바인딩(`HookArgs.First<Koreography>` / `HookArgs.FirstValue(__args, false)`)으로 전환 — 원본 인자 이름이 바뀌어도 패치 단계 예외로 커스텀 BGM 바인딩·곡 선택 판정 전체가 빠지지 않음.
+- **릴리즈 버전 일괄 갱신·정합성 검사 도구 (`tools/bump_version.py` / `tools/test_bump_version.py` / `tools/release.ps1`):**
+  - `python tools/bump_version.py x.y.z`가 코드 3곳(`DeflateMod.Version`, `AssemblyVersion`/`AssemblyFileVersion`) + 문서 현행 마커 3곳(`AGENTS.md`, `docs/README.md` 감사 차수, `CUSTOM_CHART_FOUNDATION.md`)을 BOM·CRLF 보존 상태로 갱신하고 `CHANGELOG.md` 최상단에 빈 섹션을 추가.
+  - `--check`는 위 위치와 `audit-history.md` 마지막 감사 기록(버전·차수)까지 대조하며, `release.ps1`이 느린 테스트 전에 먼저 실행(같은 검사가 `test_bump_version.py`로 CI에서도 실행).
+
+### 테스트 & 품질
+- C# 단위 테스트 **133개**(`133/133`) + Python 툴링 `unittest` **20개**(`20/20`, 7 → 20: CI 워크플로 3 + 버전 도구 10) 전체 통과.
+- Release 빌드(`-warnaserror`)·`SignatureDumper` 멀티타깃 빌드 모두 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.26] - 2026-12-05
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
