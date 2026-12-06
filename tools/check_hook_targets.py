@@ -9,13 +9,17 @@
   OVERLOADED     같은 이름 메서드가 여럿 → Harmony 모호성 예외. [HarmonyPatch]에 인자 타입 배열을 지정해야 함
   PARAM          Prefix/Postfix가 '이름'으로 받는 파라미터가 대상 시그니처에 없음 → 패치 단계 예외
                  (object[] __args로 받는 훅은 이름에 의존하지 않으므로 검사하지 않음, docs/handover/rationale-and-design.md)
+  PARAM_TYPE     이름은 맞지만 타입이 다름(예: bool → int), 또는 __result 타입이 반환 타입과 다름
+                 → Harmony가 잘못된 IL을 만들거나 값이 깨짐 (object로 받는 파라미터는 호환으로 본다)
+  ARGS_AMBIGUOUS object[] __args에서 타입으로 고르는 인자(HookArgs.First<T>/FirstInt/FirstValue)의 타입이
+                 대상 시그니처에 둘 이상 있음 → 첫 번째가 골라져 순서에 의존(이름 바인딩을 쓸 것)
   GUARD_MISMATCH Prepare()의 HasPatchTarget(...) 대상이 [HarmonyPatch] 대상과 불일치
   SKIP           대상 타입이 덤프에 없음(Unity 엔진 타입 등) — 정보용
 
 사용:  python tools/check_hook_targets.py            (저장소 루트에서, Decompiled/ 필요)
-       python tools/check_hook_targets.py --verbose  (정상 훅의 대상 시그니처도 출력)
+       python tools/check_hook_targets.py --verbose  (정상 훅의 대상 시그니처 + 이름 바인딩 훅 목록도 출력)
        python tools/check_hook_targets.py --json     (구조화된 JSON 리포트 출력)
-종료 코드: 문제(MISSING/OVERLOADED/PARAM/GUARD_MISMATCH)가 있으면 1, Decompiled/ 없음이면 2.
+종료 코드: 문제(MISSING/OVERLOADED/PARAM/PARAM_TYPE/ARGS_AMBIGUOUS/GUARD_MISMATCH)가 있으면 1, Decompiled/ 없음이면 2.
 """
 import json
 import os
@@ -36,6 +40,10 @@ GUARD_RE = re.compile(
     r'HasPatchTarget\(\s*typeof\(([\w.]+)\),\s*(?:nameof\([\w.]+\.(\w+)\)|"(\w+)")(?:\s*,[^)]*)?\)'
 )
 TYPEOF_RE = re.compile(r'typeof\(\s*([^)]+?)\s*\)')
+# 훅 본문에서 __args를 타입으로 고르는 호출: First<T>(__args) / FirstInt(__args, …) / FirstValue[<T>](__args, 기본값)
+ARGS_FIRST_RE = re.compile(r'HookArgs\.First<\s*([\w.<>, ]+?)\s*>\(\s*__args\s*\)')
+ARGS_FIRST_INT_RE = re.compile(r'HookArgs\.FirstInt\(\s*__args\b')
+ARGS_FIRST_VALUE_RE = re.compile(r'HookArgs\.FirstValue(?:<\s*(\w+)\s*>)?\(\s*__args\s*,\s*([^),]+)\)')
 # Harmony가 이름과 무관하게 채우는 특수 파라미터
 SPECIAL_PARAM = re.compile(r'^(__\w+|___\w+)$')
 
@@ -153,8 +161,63 @@ def param_names(param_list):
     return names
 
 
+def param_types_by_name(param_list):
+    """파라미터 이름 → 정규화된 타입 (ref/out/in/params와 기본값은 뗀다)."""
+    result = {}
+    for p in split_params(param_list):
+        p = p.split("=")[0].strip()
+        parts = p.rsplit(None, 1)
+        if len(parts) == 2:
+            result[parts[1]] = normalize_type_name(parts[0])
+    return result
+
+
+def return_type_of(decl, method):
+    """덤프 선언 문자열에서 반환 타입(정규화)을 꺼낸다. 못 찾으면 None."""
+    head = decl.split("(", 1)[0]
+    tokens = head.replace(method, " ").split()
+    modifiers = {"public", "private", "protected", "internal", "static", "virtual", "override",
+                 "abstract", "sealed", "extern", "unsafe", "new", "async", "readonly"}
+    candidates = [tok for tok in tokens if tok not in modifiers]
+    return normalize_type_name(candidates[-1]) if candidates else None
+
+
+def literal_type(literal):
+    """FirstValue(__args, 기본값)의 기본값 리터럴로 값 타입을 추정한다."""
+    lit = literal.strip()
+    if lit in ("true", "false"):
+        return "bool"
+    if re.fullmatch(r'-?\d+(\.\d*)?[fF]', lit):
+        return "float"
+    if re.fullmatch(r'-?\d+\.\d*([dD])?', lit) or re.fullmatch(r'-?\d+[dD]', lit):
+        return "double"
+    if re.fullmatch(r'-?\d+', lit) or lit.startswith("int."):
+        return "int"
+    if lit.startswith("float."):
+        return "float"
+    return None
+
+
+def args_selected_types(body):
+    """훅 클래스 본문에서 __args로 타입 선택하는 인자 타입 목록(정규화)."""
+    types = [normalize_type_name(m.group(1)) for m in ARGS_FIRST_RE.finditer(body)]
+    types += ["int"] * len(ARGS_FIRST_INT_RE.findall(body))
+    for m in ARGS_FIRST_VALUE_RE.finditer(body):
+        inferred = normalize_type_name(m.group(1)) if m.group(1) else literal_type(m.group(2))
+        if inferred:
+            types.append(inferred)
+    return sorted(set(types))
+
+
+def types_compatible(hook_type, target_type):
+    """훅 파라미터 타입이 대상 타입을 받을 수 있는지(정규화 이름 비교, object는 무엇이든 받음)."""
+    if hook_type is None or target_type is None:
+        return True
+    return hook_type == target_type or hook_type == "object"
+
+
 def parse_hooks(hooks_dir=HOOKS_DIR):
-    """(파일, 대상 타입, 대상 메서드, 오버로드 타입 목록|None, [(Prefix|Postfix, [파라미터 이름])], [(가드 타입, 가드 메서드)]) 목록."""
+    """(파일, 대상 타입, 대상 메서드, 오버로드 타입 목록|None, [(Prefix|Postfix, [파라미터 이름], {이름: 타입})], [(가드 타입, 가드 메서드)]) 목록."""
     hooks = []
     for f in sorted(os.listdir(hooks_dir)):
         if not f.endswith(".cs"):
@@ -174,10 +237,10 @@ def parse_hooks(hooks_dir=HOOKS_DIR):
                     kind = m_name
                 else:
                     continue
-                methods.append((kind, param_names(m_params)))
+                methods.append((kind, param_names(m_params), param_types_by_name(m_params)))
             guards = [(gm.group(1), gm.group(2) or gm.group(3)) for gm in GUARD_RE.finditer(body)]
             overload_types = [] if m.group(5) is not None else extract_overload_types(m.group(4))
-            hooks.append((f, m.group(1), m.group(2) or m.group(3), overload_types, methods, guards))
+            hooks.append((f, m.group(1), m.group(2) or m.group(3), overload_types, methods, guards, args_selected_types(body)))
     return hooks
 
 
@@ -188,8 +251,9 @@ def analyze_hooks(hooks_dir=HOOKS_DIR, dump_dir=DUMP_DIR):
     ok_count = 0
     skip_count = 0
     items = []
+    name_bound = []  # 이름 바인딩 인벤토리 (게임이 파라미터 이름을 바꾸면 깨질 수 있는 훅)
 
-    for f, typ, method, overload_types, hook_methods, guards in hooks:
+    for f, typ, method, overload_types, hook_methods, guards, selected_types in hooks:
         where = f"{typ}.{method}  ({f})"
         hook_problem = False
         for g_type, g_method in guards:
@@ -262,23 +326,70 @@ def analyze_hooks(hooks_dir=HOOKS_DIR, dump_dir=DUMP_DIR):
         available = set()
         for p in params:
             available.update(param_names(p))
-        for kind, names in hook_methods:
+        # 타입 대조는 대상이 하나로 정해질 때만 (오버로드 모호성은 위에서 이미 보고)
+        target_types = param_types_by_name(params[0]) if len(params) == 1 else {}
+        target_return = return_type_of(decls[0], method) if len(decls) == 1 else None
+        if len(params) == 1 and selected_types:
+            target_type_list = dump_param_types(params[0])
+            for sel in selected_types:
+                count = target_type_list.count(sel)
+                if count > 1:
+                    items.append({
+                        "status": "ARGS_AMBIGUOUS",
+                        "file": f,
+                        "type": typ,
+                        "method": method,
+                        "where": where,
+                        "message": f"__args에서 {sel} 타입으로 고르지만 대상에 {sel} 인자가 {count}개(첫 번째가 선택됨): {decls[0]}",
+                        "decls": list(decls),
+                    })
+                    problems += 1
+                    hook_problem = True
+        for kind, names, hook_types in hook_methods:
+            if "__result" in hook_types and target_return is not None:
+                hook_result = hook_types["__result"]
+                if target_return == "void" or not types_compatible(hook_result, target_return):
+                    items.append({
+                        "status": "PARAM_TYPE",
+                        "file": f,
+                        "type": typ,
+                        "method": method,
+                        "where": where,
+                        "message": f"{kind}의 __result 타입 {hook_result} ≠ 반환 타입 {target_return}: {decls[0]}",
+                        "decls": list(decls),
+                    })
+                    problems += 1
+                    hook_problem = True
             if "__args" in names:
                 continue  # 타입 바인딩(HookArgs)이라 이름 변경에 영향 없음
-            for n in names:
-                if SPECIAL_PARAM.match(n) or n in available:
-                    continue
-                items.append({
-                    "status": "PARAM",
-                    "file": f,
-                    "type": typ,
-                    "method": method,
-                    "where": where,
-                    "message": f"{kind}의 '{n}'이 대상 시그니처에 없음: {decls[0]}",
-                    "decls": list(decls),
-                })
-                problems += 1
-                hook_problem = True
+            bound = [n for n in names if not SPECIAL_PARAM.match(n)]
+            if bound:
+                name_bound.append({"where": where, "kind": kind, "params": bound})
+            for n in bound:
+                if n not in available:
+                    items.append({
+                        "status": "PARAM",
+                        "file": f,
+                        "type": typ,
+                        "method": method,
+                        "where": where,
+                        "message": f"{kind}의 '{n}'이 대상 시그니처에 없음: {decls[0]}",
+                        "decls": list(decls),
+                    })
+                    problems += 1
+                    hook_problem = True
+                elif n in target_types and not types_compatible(hook_types.get(n), target_types[n]):
+                    items.append({
+                        "status": "PARAM_TYPE",
+                        "file": f,
+                        "type": typ,
+                        "method": method,
+                        "where": where,
+                        "message": f"{kind}의 '{n}' 타입 {hook_types.get(n)} ≠ 대상 타입 {target_types[n]}: {decls[0]}",
+                        "decls": list(decls),
+                    })
+                    problems += 1
+                    hook_problem = True
 
         if not hook_problem:
             ok_count += 1
@@ -298,6 +409,7 @@ def analyze_hooks(hooks_dir=HOOKS_DIR, dump_dir=DUMP_DIR):
         "skip": skip_count,
         "problems": problems,
         "items": items,
+        "name_bound": name_bound,
     }
 
 
@@ -332,8 +444,17 @@ def main(argv=None):
                 print(f"             {d}")
         elif status == "PARAM":
             print(f"PARAM      {where} — {item['message']}")
+        elif status == "PARAM_TYPE":
+            print(f"PARAM_TYPE {where} — {item['message']}")
+        elif status == "ARGS_AMBIGUOUS":
+            print(f"ARGS_AMBIGUOUS {where} — {item['message']}")
         elif status == "OK" and verbose and len(item["decls"]) == 1:
             print(f"OK         {where}: {item['decls'][0]}")
+
+    if verbose and report["name_bound"]:
+        print("\n이름 바인딩 훅 (게임이 파라미터 이름을 바꾸면 PARAM으로 깨짐 — ref 수정·매 프레임·같은 타입 인자 여럿인 훅 외에는 object[] __args 권장):")
+        for entry in report["name_bound"]:
+            print(f"  {entry['kind']:<9}{entry['where']}: {', '.join(entry['params'])}")
 
     problems = report["problems"]
     print(f"\n총 {report['total']}개 훅 (OK {report['ok']} / SKIP {report['skip']} / 문제 {problems}건)"
