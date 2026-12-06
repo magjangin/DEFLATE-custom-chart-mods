@@ -54,6 +54,12 @@ namespace DEFLATE_custom_chart.Core
             public HashSet<string> SeenKeys { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public List<string> UnknownKeys { get; } = new List<string>();
             public List<(string Key, string RawValue)> InvalidValues { get; } = new List<(string Key, string RawValue)>();
+
+            /// <summary>
+            /// 형식은 맞지만 허용 범위를 벗어나 조정된 값 (키, 원래 값, 실제 적용 값). 예: <c>LogLevel=5</c> → <c>2</c>.
+            /// 예전에는 조용히 잘라 사용자가 설정이 왜 다르게 동작하는지 알 수 없었다(v1.1.30~ 경고).
+            /// </summary>
+            public List<(string Key, string RawValue, string AppliedValue)> AdjustedValues { get; } = new List<(string Key, string RawValue, string AppliedValue)>();
         }
 
         private static readonly char[] KeyValueSeparators = { '=' };
@@ -68,12 +74,179 @@ namespace DEFLATE_custom_chart.Core
             "false", "폴스", "거짓", "끄기", "꺼짐", "비활성화", "off", "0", "disable", "disabled", "n", "no"
         };
 
-        /// <summary>config.txt에 쓰는 키 전체(새 버전에서 키가 늘면 여기에도 추가). AutoMode는 AutoPlay의 옛 이름이다.</summary>
-        internal static readonly string[] KnownKeys =
+        /// <summary>
+        /// config.txt 키 하나의 정의: 이름·옛 이름·파싱·저장 형식·저장 템플릿 주석.
+        /// 예전에는 키 목록(<c>KnownKeys</c>)·파싱 분기(13개 <c>else if</c>)·저장 템플릿(<c>ModConfig.Save</c>)·
+        /// 빠진 키 덧붙이기(<c>ModConfig.FormatValue</c> switch)·기본값(<c>ModConfig</c> 프로퍼티 초기화식)이 다섯 곳에 흩어져,
+        /// 키를 추가할 때 하나라도 빠뜨리면 조용히 무시되거나 템플릿에서 사라졌다(v1.1.30에서 이 표 하나로 통합).
+        /// 기본값은 <see cref="ConfigValues"/> 초기화식 한 곳에만 둔다.
+        /// </summary>
+        private sealed class Setting
         {
-            "AutoPlay", "BlockSave", "NoteSway", "NoteSwayAmplitude", "NoteSwaySpeed", "NoteSwayDamping", "NoteSwayDampingTime",
-            "NoteSpeedChaos", "NoteSpeedChaosMin", "NoteSpeedChaosMax", "NoteSpeedChaosPerLane", "SmokeTest", "LogLevel",
+            public string Key;
+            public string[] Aliases = Array.Empty<string>();
+            public Func<ConfigValues, string, bool> TryApply;
+            public Func<ConfigValues, string> Format;
+            /// <summary>수치 설정의 현재 값(범위 조정 감지용). 불리언은 null.</summary>
+            public Func<ConfigValues, double> Numeric;
+            public string[] Comment = Array.Empty<string>();
+            public bool BlankLineBefore = true;
+        }
+
+        private static Setting Bool(string key, Func<ConfigValues, bool> get, Action<ConfigValues, bool> set, params string[] comment)
+        {
+            return new Setting
+            {
+                Key = key,
+                TryApply = (v, raw) =>
+                {
+                    if (!TryParseFlexibleBool(raw, out bool b)) return false;
+                    set(v, b);
+                    return true;
+                },
+                Format = v => get(v) ? "1" : "0",
+                Comment = comment,
+            };
+        }
+
+        private static Setting Float(string key, Func<ConfigValues, float> get, Action<ConfigValues, float> set, params string[] comment)
+        {
+            return new Setting
+            {
+                Key = key,
+                TryApply = (v, raw) =>
+                {
+                    if (!TryParseFloat(raw, out float f)) return false;
+                    set(v, f);
+                    return true;
+                },
+                Format = v => get(v).ToString(CultureInfo.InvariantCulture),
+                Numeric = v => get(v),
+                Comment = comment,
+            };
+        }
+
+        private static Setting Int(string key, Func<ConfigValues, int> get, Action<ConfigValues, int> set, params string[] comment)
+        {
+            return new Setting
+            {
+                Key = key,
+                TryApply = (v, raw) =>
+                {
+                    if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i)) return false;
+                    set(v, i);
+                    return true;
+                },
+                Format = v => get(v).ToString(CultureInfo.InvariantCulture),
+                Numeric = v => get(v),
+                Comment = comment,
+            };
+        }
+
+        /// <summary>config.txt 머리 주석 (저장 템플릿 첫 줄들).</summary>
+        private static readonly string[] HeaderComment =
+        {
+            "# 설정 변경 후 저장하면 게임 실행 시 자동 적용됩니다.",
+            "# 지원 형식: 1/0, true/false, 켜짐/꺼짐, on/off",
         };
+
+        // 순서 = 저장 템플릿 순서. 새 키는 여기(+ ConfigValues 프로퍼티·기본값·Sanitize 범위)에만 추가하면
+        // 파싱·빠진 키 덧붙이기·저장 템플릿·오타 제안·ModConfig 노출이 모두 따라온다.
+        private static readonly Setting[] Settings =
+        {
+            WithAliases(Bool("AutoPlay", v => v.AutoPlay, (v, b) => v.AutoPlay = b,
+                "# 오토 플레이 (1 = 켜짐, 0 = 꺼짐)"), "AutoMode"),
+            Bool("BlockSave", v => v.BlockSave, (v, b) => v.BlockSave = b,
+                "# 베스트 스코어 / 랭킹 저장 차단 (1 = 전체 차단, 0 = 순정 곡만 허용 / 커스텀 곡은 항상 자동 차단)"),
+            Bool("NoteSway", v => v.NoteSway, (v, b) => v.NoteSway = b,
+                "# 노트가 눈송이처럼 좌우로 흔들리며 내려오는 연출 (1 = 켜짐, 0 = 꺼짐)",
+                "# 판정에는 전혀 영향이 없는 순수 시각 효과입니다."),
+            Float("NoteSwayAmplitude", v => v.NoteSwayAmplitude, (v, f) => v.NoteSwayAmplitude = f,
+                "# 흔들림 폭 (픽셀). 너무 크면 레인 밖으로 나가 잘릴 수 있습니다."),
+            Float("NoteSwaySpeed", v => v.NoteSwaySpeed, (v, f) => v.NoteSwaySpeed = f,
+                "# 흔들림 속도. 노트 하나가 판정선까지 내려오는 동안 (값 × 5)번 왕복합니다."),
+            Bool("NoteSwayDamping", v => v.NoteSwayDamping, (v, b) => v.NoteSwayDamping = b,
+                "# 판정선에 가까워지면 흔들림을 잦아들게 함 (1 = 켜짐, 0 = 꺼짐)",
+                "# 끄면 판정선에 닿는 순간까지 계속 흔들립니다."),
+            Float("NoteSwayDampingTime", v => v.NoteSwayDampingTime, (v, f) => v.NoteSwayDampingTime = f,
+                "# 판정선 도달 몇 초 전부터 흔들림이 잦아들지"),
+            Bool("NoteSpeedChaos", v => v.NoteSpeedChaos, (v, b) => v.NoteSpeedChaos = b,
+                "# [챌린지] 노트마다 낙하 속도를 제각각으로 (1 = 켜짐, 0 = 꺼짐)",
+                "# 노트끼리 서로 추월하므로 읽기가 매우 어려워집니다. 판정에는 영향이 없습니다."),
+            Float("NoteSpeedChaosMin", v => v.NoteSpeedChaosMin, (v, f) => v.NoteSpeedChaosMin = f,
+                "# 속도 배율 범위 (1 = 원래 속도). 예: 0.6 ~ 1.8"),
+            NoBlankLine(Float("NoteSpeedChaosMax", v => v.NoteSpeedChaosMax, (v, f) => v.NoteSpeedChaosMax = f)),
+            Bool("NoteSpeedChaosPerLane", v => v.NoteSpeedChaosPerLane, (v, b) => v.NoteSpeedChaosPerLane = b,
+                "# 1 = 레인마다 속도가 다름(같은 레인 안에서는 순서 유지, 읽을 수는 있음)",
+                "# 0 = 노트마다 속도가 다름(완전 카오스)"),
+            Bool("SmokeTest", v => v.SmokeTest, (v, b) => v.SmokeTest = b,
+                "# [개발용] 무인 스모크 테스트: 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고",
+                "# 로그에 [SmokeTest] PASS/FAIL을 남깁니다. 게임 업데이트 후 점검할 때만 1로 켜세요."),
+            Int("LogLevel", v => v.LogLevel, (v, i) => v.LogLevel = i,
+                "# 로그 상세도: 0 = 요약(기본, 곡당 한 줄), 1 = 상세(레인별 주입·에셋 교체), 2 = 디버그(커서 이동·진행률 등 전부)"),
+        };
+
+        private static Setting WithAliases(Setting setting, params string[] aliases)
+        {
+            setting.Aliases = aliases;
+            return setting;
+        }
+
+        private static Setting NoBlankLine(Setting setting)
+        {
+            setting.BlankLineBefore = false;
+            return setting;
+        }
+
+        private static readonly Dictionary<string, Setting> SettingsByKey = BuildKeyIndex();
+
+        private static Dictionary<string, Setting> BuildKeyIndex()
+        {
+            var index = new Dictionary<string, Setting>(StringComparer.OrdinalIgnoreCase);
+            foreach (var setting in Settings)
+            {
+                index.Add(setting.Key, setting);
+                foreach (var alias in setting.Aliases) index.Add(alias, setting);
+            }
+            return index;
+        }
+
+        /// <summary>config.txt에 쓰는 키 전체(<see cref="Settings"/> 순서). 옛 이름(AutoMode 등)은 포함하지 않는다.</summary>
+        internal static readonly string[] KnownKeys = BuildKnownKeys();
+
+        private static string[] BuildKnownKeys()
+        {
+            var keys = new string[Settings.Length];
+            for (int i = 0; i < Settings.Length; i++) keys[i] = Settings[i].Key;
+            return keys;
+        }
+
+        /// <summary>키(또는 옛 이름)를 정식 키 이름으로 바꿉니다. 모르는 키면 null.</summary>
+        public static string CanonicalKey(string key)
+        {
+            return key != null && SettingsByKey.TryGetValue(key, out var setting) ? setting.Key : null;
+        }
+
+        /// <summary>값을 config.txt 저장 형식으로 씁니다(불리언 1/0, 수치는 InvariantCulture). 모르는 키면 null.</summary>
+        public static string FormatValue(ConfigValues values, string key)
+        {
+            if (values == null || key == null || !SettingsByKey.TryGetValue(key, out var setting)) return null;
+            return setting.Format(values);
+        }
+
+        /// <summary>주석이 달린 config.txt 전체 줄을 만듭니다(파일이 없을 때 생성하는 템플릿).</summary>
+        public static List<string> BuildConfigLines(ConfigValues values)
+        {
+            values = values ?? new ConfigValues();
+            var lines = new List<string>(HeaderComment);
+            foreach (var setting in Settings)
+            {
+                if (setting.BlankLineBefore) lines.Add(string.Empty);
+                lines.AddRange(setting.Comment);
+                lines.Add(setting.Key + "=" + setting.Format(values));
+            }
+            return lines;
+        }
 
         public static ParseResult ParseLines(IEnumerable<string> lines)
         {
@@ -81,6 +254,8 @@ namespace DEFLATE_custom_chart.Core
             if (lines == null) return result;
 
             var values = result.Values;
+            // 수치 설정의 마지막 원래 값 (범위 조정 감지용, 중복 키는 마지막 값이 이긴다)
+            Dictionary<Setting, (string Key, string Raw, double Parsed)> numericInputs = null;
             foreach (var line in lines)
             {
                 if (line == null) continue;
@@ -94,78 +269,36 @@ namespace DEFLATE_custom_chart.Core
 
                 result.SeenKeys.Add(key);
 
-                if (key.Equals("AutoPlay", StringComparison.OrdinalIgnoreCase) || key.Equals("AutoMode", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.AutoPlay = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("BlockSave", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.BlockSave = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSway", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.NoteSway = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSwayAmplitude", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) values.NoteSwayAmplitude = f;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSwaySpeed", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) values.NoteSwaySpeed = f;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSwayDamping", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.NoteSwayDamping = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSwayDampingTime", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) values.NoteSwayDampingTime = f;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSpeedChaos", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.NoteSpeedChaos = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSpeedChaosMin", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) values.NoteSpeedChaosMin = f;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSpeedChaosMax", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFloat(val, out float f)) values.NoteSpeedChaosMax = f;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("NoteSpeedChaosPerLane", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.NoteSpeedChaosPerLane = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("SmokeTest", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (TryParseFlexibleBool(val, out bool b)) values.SmokeTest = b;
-                    else result.InvalidValues.Add((key, val));
-                }
-                else if (key.Equals("LogLevel", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int lv)) values.LogLevel = Math.Clamp(lv, 0, 2);
-                    else result.InvalidValues.Add((key, val));
-                }
-                else
+                if (!SettingsByKey.TryGetValue(key, out var setting))
                 {
                     result.UnknownKeys.Add(key);
+                    continue;
+                }
+                if (!setting.TryApply(values, val))
+                {
+                    result.InvalidValues.Add((key, val));
+                    continue;
+                }
+                if (setting.Numeric != null)
+                {
+                    numericInputs ??= new Dictionary<Setting, (string, string, double)>();
+                    numericInputs[setting] = (key, val, setting.Numeric(values));
                 }
             }
 
             values.Sanitize();
+
+            if (numericInputs != null)
+            {
+                foreach (var setting in Settings)
+                {
+                    if (!numericInputs.TryGetValue(setting, out var input)) continue;
+                    if (setting.Numeric(values) != input.Parsed)
+                    {
+                        result.AdjustedValues.Add((input.Key, input.Raw, setting.Format(values)));
+                    }
+                }
+            }
             return result;
         }
 
