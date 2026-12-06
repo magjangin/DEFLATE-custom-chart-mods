@@ -40,6 +40,7 @@
 > **v1.1.29 (2026-12-06, 28차 심층 감사):** `BmsParser` 실수 값 6곳 `NumberStyles.Any` → 엄격 파서(`TryParseBmsDouble`/`Float`)로 소수점 콤마 `#BPM 145,5`가 1455로 읽히던 문제 수정 · `SteamManifestParser` `StateFlags` 문화권 고정 · C# 155/155 + Python 20/20 통과, CI 재녹색. §37 참고.
 > **v1.1.30 (2026-12-06, 29차 심층 감사):** `config.txt` 설정 정의(키 목록·파싱·기본값·저장 템플릿·빠진 키 형식) 5곳 중복을 `ModConfigParser.Settings` 표 하나로 통합 · 범위 밖 값 조정(`LogLevel=99 → 2` 등) 경고 · C# 159/159 + Python 20/20 통과. §38 참고.
 > **v1.1.31 (2026-12-06, 30차 심층 감사):** 문서 상대 링크·GitHub 앵커 검사 `tools/check_docs.py`(+테스트 7개) 신설, CI에 문서 링크·버전 마커 검사 단계 추가, `release.ps1` 문서 게이트 · `docs/README.md` 함정 수 정정 · C# 159/159 + Python 27/27 통과. §39 참고.
+> **v1.1.32 (2026-12-06, 31차 심층 감사):** `CustomSongLibrary` 인덱스 미스 선형 탐색 제거(순정 곡 `IsTrackUnlockedOrFree`마다 O(곡 수))·동명 곡 목록 인덱스 · 로딩 씬 UI 주입 조기 반환 · `ValueConversionHelper.ToInvariantString`·별 표시 `InvariantCulture` · 스모크 코루틴 `NowIndex` 보호 · C# 160/160 + Python 27/27 통과. §40 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -92,6 +93,7 @@
 | v1.1.29 | 28차 심층 감사·숫자 파싱 | BMS 실수 값 엄격 파싱(소수점 콤마 10배 BPM 오해석·마디 배율 상한 오작동 수정, 구분자/통화/괄호/비유한 거부), `StateFlags` `InvariantCulture`, C# 155+Python 20 통과. §37 참고 |
 | v1.1.30 | 29차 심층 감사·설정 단일화 | `ModConfigParser.Settings` 표로 키/파싱/기본값/템플릿/덧붙이기 형식 통합·O(1) 키 조회·`CanonicalKey`, `AdjustedValues` 범위 조정 경고, `ModConfig` setter 축소, C# 159+Python 20 통과. §38 참고 |
 | v1.1.31 | 30차 심층 감사·문서 무결성 | `check_docs.py` 상대 링크/앵커 검사(한글 슬러그·중복·줄 번호), CI 문서·버전 게이트, `release.ps1` 문서 단계, 문서 수치 정정, C# 159+Python 27 통과. §39 참고 |
+| v1.1.32 | 31차 심층 감사·순정 곡 경로 병목/문화권 | `CustomSongLibrary` 선형 폴백 제거·제목→동명 곡 목록 인덱스(사본 재사용 O(N²)→O(N)), 로딩 씬 조기 반환, 문자열 변환/별 표시 `InvariantCulture`, `SmokeTest` 코루틴 보호, C# 160+Python 27 통과. §40 참고 |
 
 ---
 
@@ -813,3 +815,25 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 159/159, Python `unittest` 27/27, `check_docs.py` 59개 링크 유효, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.30 커밋 CI 성공. 게임 코드 변경 없음.
+
+---
+
+## 40. 31차 심층 감사 기록 (2026-12-06, v1.1.32)
+
+범위: 순정 곡 경로에서 매번 도는 조회·IL2CPP 읽기 병목, 숫자 → 문자열 변환의 문화권 의존, 스모크 코루틴의 보호되지 않은 IL2CPP 읽기.
+
+**발견한 문제**
+- `CustomSongLibrary.FindByTrackID`는 인덱스 미스 시 `Entries` 선형 탐색 — 순정 곡은 항상 미스라 `IsTrackUnlockedOrFree`(곡 목록 블록마다)·`ShouldBlockSave` 호출마다 O(곡 수). 인덱스(`_byTrackId`)는 `RegisterInjectedTrack`이 유일한 갱신 지점이라 폴백 탐색은 결과를 바꾸지 못하는 순수 비용이었음(`FindByTitle`도 동일, 제목은 `Scan`의 `ParseInfoTxt` 이후 불변).
+- `FindByTitleAndAlbum`은 기존 사본마다 전체 선형 탐색 → 곡 목록 재구성마다 O(사본 × 곡).
+- `LoadingSceneHooks.ApplyLoadingUiMetadata`가 `IsTargetTrackActive` 확인 전에 `gameData`를 읽음(순정 곡 로딩마다 3회 불필요 IL2CPP 호출).
+- `ValueConversionHelper`의 문자열 변환과 난이도 별 `int.ToString()`이 현재 문화권을 따름 — 소수점 콤마 로캘에서 float 문자열이 Invariant 파서와 불일치.
+- `SmokeTest.SelectAndPlay`의 최종 `list.NowIndex` 읽기가 `try` 밖(코루틴 예외 시 결과 로그 없이 종료).
+
+**적용한 변경**
+- `CustomSongLibrary`: `_byTitle`을 `Dictionary<string, List<CustomSongEntry>>`로 바꾸고 세 조회 함수를 인덱스 전용으로 정리.
+- `LoadingSceneHooks`: 조기 반환 순서 변경, 별 텍스트 `InvariantCulture`. `HwaAssetManager.ApplyMetaToGameData`·`SongListHooks.ApplyCustomDiffDisplay`도 `InvariantCulture`.
+- `ValueConversionHelper.ToInvariantString` 신설·두 변환 경로 적용, 테스트 1개 추가(159 → **160개**).
+- `SmokeTest`: 최종 인덱스 읽기를 `try`로 보호.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 160/160, Python `unittest` 27/27, `check_docs.py`·`bump_version.py --check` 통과, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.31 커밋 CI 성공. 인게임 실기 검증은 하지 않음(조회 결과는 인덱스가 유일한 출처라 동일, 순정 곡 경로의 불필요 호출만 제거).

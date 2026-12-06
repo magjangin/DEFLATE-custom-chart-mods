@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Globalization;
 using Il2Cppdizzylab.castor;
 using MelonLoader;
 using UnityEngine;
@@ -173,7 +174,7 @@ namespace DEFLATE_custom_chart.Core
 
             if (targetStar.HasValue)
             {
-                string levelStr = targetStar.Value.ToString();
+                string levelStr = targetStar.Value.ToString(CultureInfo.InvariantCulture);
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
             }
 
