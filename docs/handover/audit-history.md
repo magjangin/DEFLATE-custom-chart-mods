@@ -35,6 +35,7 @@
 > **v1.1.24 (2026-12-04, 23차 심층 감사):** `check_hook_targets.py` `analyze_hooks`/`--json` 추가 · `tools/test_check_hook_targets.py`(Python `unittest` 5개) 및 CI/릴리즈 Python 게이트 확장 · `SignatureDumper` `AnalyzeMultiplayer` 단일 통합 정규식 전환/LINQ 제거 · C# 124/124 + Python 5/5 통과. §32 참고.
 > **v1.1.25 (2026-12-04, 24차 심층 감사):** `BmsChart.DescribeLaneDistribution`/`GetNotesForLane` 단위 테스트 2개 보강 · `dead-ends.md`/`update-playbook.md` 상대 Markdown 링크 전환 · 저장소 전역 문서(`README`/`AGENTS`/`docs/`) v1.1.25 현행화 · C# 126/126 + Python 5/5 통과. §33 참고.
 > **v1.1.26 (2026-12-05, 25차 심층 감사):** `GameData.Difficulty`/`RhythmGameController.DrumMode` 열거형 직접 참조 제거(전수 비의존 완성) · `Il2CppReflectionHelper` 후보 미존재 시에만 네거티브 캐싱·`HasPatchTarget` 0-인자/시그니처 진단 보강 · `SafePatcher` Core 헬퍼 범위 확대 · `SteamManifestParser` 줄 경계·`TextDecoder` 스레드 안전 `ReadAllText`/UTF-32 BE 캐시·`SongInfoParser` 빈 따옴표 가드 · `BmsParser` 동일 틱 다중 이벤트 `while` 보정·`#TOTAL` 가드·`#WAV` 키음 홀드 사전 분류 캐싱 · `check_hook_targets.py` `Type.EmptyTypes`/배열/중첩 제네릭 정규화 · C# 133/133 + Python 7/7 통과. §34 참고.
+> **v1.1.27 (2026-12-06, 26차 심층 감사):** v1.1.19부터 무효였던 CI 워크플로(`setup-dotnet` 소유자 누락) 복구·`test_ci_workflow.py` 회귀 테스트 · `InGameRhythmHooks` `…AtSample` Postfix의 `try` 밖 IL2CPP 읽기 제거(`ResolveCurrentSample`) · `EnsureAudioSourceBound`/`SetSelected` `__args` 전환 · 버전 6곳 일괄 갱신·검사 `tools/bump_version.py` · C# 133/133 + Python 20/20 통과. §35 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -82,6 +83,7 @@
 | v1.1.24 | 23차 심층 감사·툴링/테스트/스캐너 | `check_hook_targets.py` `--json`/`analyze_hooks`, `test_check_hook_targets.py`(Python 5개) 및 CI/릴리즈 게이트, `SignatureDumper` `AnalyzeMultiplayer` 단일 정규식 전환, C# 124+Python 5 통과. §32 참고 |
 | v1.1.25 | 24차 심층 감사·문서/테스트 정합 | `BmsChart` 집계/지연인덱싱 테스트 2개 보강, `dead-ends`/`update-playbook` 상대 링크화, `README`/`AGENTS`/`docs` v1.1.25 현행화, C# 126+Python 5 통과. §33 참고 |
 | v1.1.26 | 25차 심층 감사·열거형/파서/툴링 | `GameData.Difficulty`/`DrumMode` 열거형 비의존 완성, `Il2CppReflectionHelper` 네거티브 캐시 오염 방지·0-인자 가드, `SafePatcher` Core 범위 확대, `BmsParser` 동일 틱 `while` 보정·홀드 사전 분류 캐싱, `SteamManifestParser` 줄 경계, `check_hook_targets.py` 제네릭/배열/`EmptyTypes`, C# 133+Python 7 통과. §34 참고 |
+| v1.1.27 | 26차 심층 감사·CI/훅 예외/버전 도구 | CI 워크플로 무효(v1.1.19~) 복구·`uses:` 형식 회귀 테스트, `…AtSample` Postfix IL2CPP 예외 누출 차단, `EnsureAudioSourceBound`/`SetSelected` `__args` 전환, `bump_version.py` 버전 6곳 갱신·`--check` 릴리즈 게이트, C# 133+Python 20 통과. §35 참고 |
 
 ---
 
@@ -707,3 +709,25 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), `SignatureDumper` 빌드 경고 0 / 오류 0, C# 단위 테스트 133/133, Python `unittest` 7/7, `check_hook_targets.py` 및 `--json` 문제 0건(총 65개 훅: `63 OK / 2 SKIP`).
+
+---
+
+## 35. 26차 심층 감사 기록 (2026-12-06, v1.1.27)
+
+범위: GitHub Actions CI 무효화 원인 수정·회귀 방지, 인게임 재로드 훅의 IL2CPP 예외 누출 차단, 이름 바인딩 훅의 `__args` 전환, 릴리즈 버전 표기 자동화.
+
+**발견한 문제**
+- CI(`offline-tests`)가 v1.1.19 병합(2ca1770) 이후 매 푸시마다 0초 만에 실패: `uses: setup-dotnet@v4`에 소유자(`actions/`)가 빠져 워크플로 파일이 무효(잡 생성 전 실패라 로그도 없음). 마지막 성공은 v1.1.18 시점(4e43f1b). v1.1.19~v1.1.26의 "CI 통과" 기록은 로컬 실행 결과였음.
+- `InGameRhythmHooks`의 `…AtSample` Postfix 2개가 `int currentSample = HookArgs.FirstInt(__args, __instance.audioCom.timeSamples)`를 `try` 바깥에서 실행 — C# 인자 평가 순서상 `audioCom.timeSamples`가 **인자가 있어도 항상** 먼저 읽히고, 파괴된 `audioCom`에서 예외가 나면 Harmony 래퍼를 통해 원본 게임 코드까지 중단.
+- `EnsureAudioSourceBound(Koreography kore)`·`SetSelected(bool isSelected)` 훅이 인자 이름으로 바인딩되어, 원본 인자 이름만 바뀌어도 패치 실패로 커스텀 BGM 바인딩/곡 선택 판정 전체가 빠질 수 있었음(같은 타입 인자가 하나뿐이라 타입 바인딩이 가능).
+- 버전 표기 6곳(코드 3 + 문서 마커 3)을 매 릴리즈 수동 갱신 — `release.ps1`은 코드 3곳만 검사해 문서 마커 누락은 잡지 못함.
+
+**적용한 변경**
+- `.github/workflows/offline-tests.yml`: `actions/setup-dotnet@v4`로 수정, `actions/setup-python@v5` 명시, `py_compile tools/*.py` + `unittest discover -v`.
+- `tools/test_ci_workflow.py`(3개): 워크플로 `uses:` 값 형식 검사(소유자 누락 검출·유효 형식 통과·실제 저장소 워크플로 검증).
+- `InGameRhythmHooks.ResolveCurrentSample`: 인자 우선, 없을 때만 `audioCom.timeSamples`(Postfix `try` 안에서 호출).
+- `EnsureAudioSourceBound` Prefix → `HookArgs.First<Koreography>(__args)`, `SetSelected` Postfix → `HookArgs.FirstValue(__args, false)`. 남은 이름 바인딩은 `ref` 수정 훅(`PlayAudioWhenReady`/`BindAudioClipWhenReady`/`UpdateSongDurationScrollbar`)뿐.
+- `tools/bump_version.py`(+ `test_bump_version.py` 10개): 버전 6곳 일괄 갱신(BOM·CRLF 보존, 하향 거부, 감사 차수 자동 추정, `--dry-run`), `--check`로 감사 기록까지 대조. `release.ps1` 1단계에 `--check` 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 133/133, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK / 2 SKIP`), `bump_version.py --check` 일치. 인게임 실기 검증은 이번 회차에서 하지 않음(훅 동작 변경은 예외 경로·인자 바인딩 방식뿐).
