@@ -23,6 +23,7 @@
     <Compile Include="..\..\DEFLATE custom chart\Core\Wrapper\MemberFallbacks.cs" Link="Linked\MemberFallbacks.cs" />
     <Compile Include="..\..\DEFLATE custom chart\Core\Wrapper\ValueConversionHelper.cs" Link="Linked\ValueConversionHelper.cs" />
     <Compile Include="..\..\DEFLATE custom chart\Core\Wrapper\HookArgs.cs" Link="Linked\HookArgs.cs" />
+    <Compile Include="..\..\DEFLATE custom chart\Core\Wrapper\MemberLookup.cs" Link="Linked\MemberLookup.cs" />
   </ItemGroup>
 
   <ItemGroup>

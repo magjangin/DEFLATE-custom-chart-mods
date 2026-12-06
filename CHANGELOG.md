@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.28] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 리플렉션 조회 예외 누출 차단 · 플랫폼 무관 경로 처리 (CI 복구 후 첫 실패 수정)
+- **대소문자 충돌 멤버의 `AmbiguousMatchException` 누출 차단 (`Il2CppReflectionHelper` → 신규 `Core/Wrapper/MemberLookup.cs`):**
+  - 예전 `FindPropertyResilient`/`FindFieldResilient`/`FindMethodResilient`는 `GetProperty`/`GetField`/`GetMethod`에 `BindingFlags.IgnoreCase`를 줘서, 한 타입에 대소문자만 다른 멤버(Il2CppInterop이 필드를 같은 이름 프로퍼티로 노출하므로 필드 `score` + 프로퍼티 `Score` 같은 조합)가 생기면 정확 일치가 있어도 예외를 던졌고, 이 예외가 캐시 팩토리(`GetOrAdd`) 밖으로 새어 `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`의 폴백 후보 탐색 전체가 실패할 수 있었음.
+  - 조회 규칙을 순수 .NET `MemberLookup`으로 분리: ① 상속 체인 전체에서 대소문자 **정확** 일치 우선 → ② 타입별 대소문자 무시 **유일** 일치(모호하면 건너뜀). 인덱서·파라미터 있는 메서드·제네릭 메서드는 제외하고, 로드 불가 타입은 건너뛰며 어떤 경우에도 예외를 던지지 않음.
+- **경로 구분자 플랫폼 의존 제거 (`SongAssetRules.GetDirectoryName`):**
+  - `Path.GetFileName`에 맡기던 마지막 폴더명 추출을 `\`·`/` 동시 처리로 변경 — v1.1.27에서 CI를 복구하자마자 Linux 러너에서 `C:\hwa\Album\MySong`이 통째로 반환되는 실패가 드러남(v1.1.19~v1.1.26 동안 CI가 꺼져 있어 숨어 있던 문제).
+
+### 테스트 & 품질
+- C# 단위 테스트 **138개**(`138/138`, 133 → 138: `MemberLookup` 5개 + 경로 구분자 케이스 보강) + Python 툴링 `unittest` **20개**(`20/20`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`).
+
 ## [1.1.27] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

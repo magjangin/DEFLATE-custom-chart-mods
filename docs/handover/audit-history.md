@@ -36,6 +36,7 @@
 > **v1.1.25 (2026-12-04, 24차 심층 감사):** `BmsChart.DescribeLaneDistribution`/`GetNotesForLane` 단위 테스트 2개 보강 · `dead-ends.md`/`update-playbook.md` 상대 Markdown 링크 전환 · 저장소 전역 문서(`README`/`AGENTS`/`docs/`) v1.1.25 현행화 · C# 126/126 + Python 5/5 통과. §33 참고.
 > **v1.1.26 (2026-12-05, 25차 심층 감사):** `GameData.Difficulty`/`RhythmGameController.DrumMode` 열거형 직접 참조 제거(전수 비의존 완성) · `Il2CppReflectionHelper` 후보 미존재 시에만 네거티브 캐싱·`HasPatchTarget` 0-인자/시그니처 진단 보강 · `SafePatcher` Core 헬퍼 범위 확대 · `SteamManifestParser` 줄 경계·`TextDecoder` 스레드 안전 `ReadAllText`/UTF-32 BE 캐시·`SongInfoParser` 빈 따옴표 가드 · `BmsParser` 동일 틱 다중 이벤트 `while` 보정·`#TOTAL` 가드·`#WAV` 키음 홀드 사전 분류 캐싱 · `check_hook_targets.py` `Type.EmptyTypes`/배열/중첩 제네릭 정규화 · C# 133/133 + Python 7/7 통과. §34 참고.
 > **v1.1.27 (2026-12-06, 26차 심층 감사):** v1.1.19부터 무효였던 CI 워크플로(`setup-dotnet` 소유자 누락) 복구·`test_ci_workflow.py` 회귀 테스트 · `InGameRhythmHooks` `…AtSample` Postfix의 `try` 밖 IL2CPP 읽기 제거(`ResolveCurrentSample`) · `EnsureAudioSourceBound`/`SetSelected` `__args` 전환 · 버전 6곳 일괄 갱신·검사 `tools/bump_version.py` · C# 133/133 + Python 20/20 통과. §35 참고.
+> **v1.1.28 (2026-12-06, 27차 심층 감사):** `Il2CppReflectionHelper` `IgnoreCase` 조회의 `AmbiguousMatchException` 누출 차단(`MemberLookup` 분리·정확 일치 우선) · 복구된 CI(Linux)에서 드러난 `SongAssetRules.GetDirectoryName` 경로 구분자 플랫폼 의존 수정 · C# 138/138 + Python 20/20 통과. §36 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -84,6 +85,7 @@
 | v1.1.25 | 24차 심층 감사·문서/테스트 정합 | `BmsChart` 집계/지연인덱싱 테스트 2개 보강, `dead-ends`/`update-playbook` 상대 링크화, `README`/`AGENTS`/`docs` v1.1.25 현행화, C# 126+Python 5 통과. §33 참고 |
 | v1.1.26 | 25차 심층 감사·열거형/파서/툴링 | `GameData.Difficulty`/`DrumMode` 열거형 비의존 완성, `Il2CppReflectionHelper` 네거티브 캐시 오염 방지·0-인자 가드, `SafePatcher` Core 범위 확대, `BmsParser` 동일 틱 `while` 보정·홀드 사전 분류 캐싱, `SteamManifestParser` 줄 경계, `check_hook_targets.py` 제네릭/배열/`EmptyTypes`, C# 133+Python 7 통과. §34 참고 |
 | v1.1.27 | 26차 심층 감사·CI/훅 예외/버전 도구 | CI 워크플로 무효(v1.1.19~) 복구·`uses:` 형식 회귀 테스트, `…AtSample` Postfix IL2CPP 예외 누출 차단, `EnsureAudioSourceBound`/`SetSelected` `__args` 전환, `bump_version.py` 버전 6곳 갱신·`--check` 릴리즈 게이트, C# 133+Python 20 통과. §35 참고 |
+| v1.1.28 | 27차 심층 감사·리플렉션 조회/CI 정합 | `MemberLookup` 신설(대소문자 충돌 `AmbiguousMatchException` 차단·인덱서/오버로드 제외), `GetDirectoryName` `\`·`/` 동시 처리로 CI(Linux) 첫 실패 해소, C# 138+Python 20 통과. §36 참고 |
 
 ---
 
@@ -731,3 +733,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 133/133, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(총 65개 훅: `63 OK / 2 SKIP`), `bump_version.py --check` 일치. 인게임 실기 검증은 이번 회차에서 하지 않음(훅 동작 변경은 예외 경로·인자 바인딩 방식뿐).
+
+---
+
+## 36. 27차 심층 감사 기록 (2026-12-06, v1.1.28)
+
+범위: v1.1.27에서 복구한 CI의 첫 실제 실행 결과 반영, `Il2CppReflectionHelper` 멤버 조회의 예외 경로 전수 점검.
+
+**발견한 문제**
+- CI(ubuntu) 첫 실행에서 `SongAssetRulesTests.GetDirectoryName…` 실패: `Path.GetFileName`은 Linux에서 `\`를 구분자로 보지 않음. 게임은 Windows 전용이라 실사용 영향은 없지만, 같은 순수 .NET 코드가 플랫폼마다 다르게 동작해 CI가 계속 빨간 상태였음.
+- `Il2CppReflectionHelper.Find*Resilient`의 `BindingFlags.IgnoreCase` 조회는 대소문자만 다른 멤버가 둘 이상이면 `AmbiguousMatchException`을 던짐(정확 일치가 있어도). Il2CppInterop은 원본 필드를 같은 이름 프로퍼티로 노출하므로, 게임 업데이트로 `score` 필드와 `Score` 프로퍼티가 공존하는 순간 발생 가능. 예외는 `ConcurrentDictionary.GetOrAdd` 팩토리 밖으로 전파되어 캐시에도 남지 않고 호출마다 반복.
+- 같은 이름의 인덱서(`Item`)·파라미터 있는 메서드 오버로드도 `GetProperty`/`GetMethod`에서 같은 예외를 낼 수 있었음.
+
+**적용한 변경**
+- `Core/Wrapper/MemberLookup.cs` 신설(테스트 프로젝트에 링크): 정확 일치 우선 → 대소문자 무시 유일 일치, 인덱서/파라미터/제네릭 제외, `GetProperties`/`GetFields`/`GetMethods` 실패 타입은 건너뜀, 예외 없음. `Il2CppReflectionHelper`의 세 `Find*Resilient`는 캐시 + `MemberLookup` 호출만 남김.
+- `SongAssetRules.GetDirectoryName`: `\`·`/` 동시 구분자 처리(`LastIndexOfAny`), 테스트에 `/`·혼합·구분자 없음 케이스 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 138/138, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`). 인게임 실기 검증은 하지 않음(조회 결과는 기존 단일 일치 경우와 동일, 충돌·모호 경우만 달라짐).

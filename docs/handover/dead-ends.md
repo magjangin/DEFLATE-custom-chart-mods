@@ -70,5 +70,11 @@
 21. **사용자 입력 파일의 키를 `Contains` 한 줄로 판정 (info.txt 덮어쓰기):**
    - `key.Contains("title")`은 `subtitle`을, `key.Contains("artist")`는 `album artist`를 함께 잡아, 뒤에 나온 줄이 제목·아티스트를 조용히 덮어썼습니다(v1.1.5까지).
    - **해결:** 더 구체적인 키(부제, 앨범 아티스트, BGA 제작자)를 먼저 판정하는 `SongInfoParser`(v1.1.6) + 단위 테스트. 키를 추가할 때는 기존 키와 부분 문자열이 겹치는지 테스트로 확인하세요.
+22. **리플렉션 조회에 `BindingFlags.IgnoreCase`를 그대로 사용 (`AmbiguousMatchException`):**
+   - `GetProperty(name, … | IgnoreCase)`는 대소문자만 다른 멤버가 둘 이상이면 정확 일치가 있어도 예외를 던집니다. Il2CppInterop은 필드를 같은 이름 프로퍼티로 노출하므로 `score`/`Score` 공존이 실제로 생길 수 있고, 예외가 `GetOrAdd` 팩토리 밖으로 새어 내성 리플렉션 전체가 실패했습니다(v1.1.27까지).
+   - **해결:** `MemberLookup`(v1.1.28) — 정확 일치 우선, 대소문자 무시는 유일할 때만, 예외 없음. 새 리플렉션 조회는 `Type.GetProperty`/`GetMethod`를 직접 부르지 말고 `MemberLookup`을 쓰세요.
+23. **순수 .NET 헬퍼가 `System.IO.Path`의 플랫폼 구분자에 의존 (CI만 실패):**
+   - `Path.GetFileName(@"C:\hwa\Album\MySong")`은 Windows에서 `MySong`, Linux에서 문자열 전체를 돌려줍니다. CI가 v1.1.19~v1.1.26 동안 꺼져 있어(워크플로 `uses:` 오타) 이 차이를 못 봤습니다.
+   - **해결:** 경로 문자열 가공은 `\`·`/`를 모두 구분자로 직접 처리(v1.1.28 `SongAssetRules.GetDirectoryName`). CI가 실제로 도는지(`gh run list`의 소요 시간이 0초가 아닌지)도 릴리즈 때 확인하세요.
 
 ---
