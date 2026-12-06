@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using MelonLoader;
 using HarmonyLib;
 using Il2Cppdizzylab.castor;
@@ -14,7 +15,9 @@ namespace DEFLATE_custom_chart.Hooks
         {
             try
             {
-                if (instance == null) return;
+                // 로딩 씬마다 3번(Start / InitializeAndPlayAnimations / HandleEmptyFields) 불리므로, 순정 곡이면
+                // gameData IL2CPP 읽기(실패 시 폴백 후보 순회)까지 가지 않고 바로 끝낸다(v1.1.32 순서 조정).
+                if (instance == null || !HwaAssetManager.IsTargetTrackActive) return;
                 var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
                     instance,
                     () => instance.gameData,
@@ -22,7 +25,6 @@ namespace DEFLATE_custom_chart.Hooks
                     MemberFallbacks.LoadingUi.GameData,
                     null);
                 if (gd == null) return;
-                if (!HwaAssetManager.IsTargetTrackActive) return;
 
                 var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
 
@@ -78,7 +80,7 @@ namespace DEFLATE_custom_chart.Hooks
                     "NowTrackDifficulty",
                     MemberFallbacks.LoadingUi.Difficulty,
                     null);
-                if (diffText != null) diffText.text = targetStar.ToString();
+                if (diffText != null) diffText.text = targetStar.ToString(CultureInfo.InvariantCulture);
 
                 var diffStarsCtrl = Il2CppReflectionHelper.GetValueResilient<DiffStarsCtrl>(
                     instance,

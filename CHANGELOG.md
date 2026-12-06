@@ -2,6 +2,26 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.32] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 순정 곡 경로 병목 제거 · 문화권 독립 문자열 변환 · 스모크 코루틴 보호
+- **커스텀 곡 조회 선형 탐색 제거 (`CustomSongLibrary`):**
+  - `FindByTrackID`/`FindByTitle`이 인덱스에 없으면 `Entries` 전체를 선형 탐색했는데, 순정 곡 ID(항상 미스)로 불리는 `GameData.IsTrackUnlockedOrFree` 훅(곡 목록 블록마다)·세이브 차단 판정에서 매번 O(곡 수) 순회가 일어났음. 주입 ID는 `RegisterInjectedTrack`에서만, 제목은 `Scan`에서만 바뀌므로 인덱스만 보도록 정리.
+  - 제목 인덱스를 "제목 → 동명 곡 목록"으로 바꿔 `FindByTitleAndAlbum`(곡 목록 재구성 시 기존 사본마다 호출)을 O(곡 수)에서 O(동명 곡 수)로 축소 — 사본 재사용 패스 전체가 O(N²) → O(N).
+- **로딩 씬 UI 주입 조기 반환 (`LoadingSceneHooks.ApplyLoadingUiMetadata`):**
+  - 로딩 씬마다 3번(`Start`/`InitializeAndPlayAnimations`/`HandleEmptyFields`) 불리는데, 순정 곡에서도 `gameData` IL2CPP 읽기(실패 시 폴백 후보 순회)를 먼저 한 뒤 커스텀 곡 여부를 확인하던 순서를 바로잡음.
+- **문화권 독립 문자열 변환 (`ValueConversionHelper.ToInvariantString` / 난이도 별 표시):**
+  - 내성 리플렉션의 문자열 변환(`TryConvertValue<string>`, `TryAdaptValueForTargetType(string)`)이 `val.ToString()`이라 소수점 콤마 로캘(독일어 등)에서 게임 float 값이 `"1,5"`가 되던 문제를 `IFormattable.ToString(null, InvariantCulture)`로 수정(열거형은 이름 그대로).
+  - 난이도 별 수(`NowTrackLevel`, 로딩 씬·곡 선택 난이도 텍스트)를 `ToString(CultureInfo.InvariantCulture)`로 통일.
+- **스모크 테스트 코루틴 보호 (`SmokeTest.SelectAndPlay`):**
+  - 이동 완료 판정의 `list.NowIndex`를 `try` 밖에서 읽어, 목록이 파괴된 순간 코루틴이 PASS/FAIL 줄 없이 끝날 수 있던 문제 수정.
+
+### 테스트 & 품질
+- C# 단위 테스트 **160개**(`160/160`, 159 → 160: 소수점 콤마 로캘 문자열 변환) + Python 툴링 `unittest` **27개**(`27/27`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`), `check_docs.py` 문서 링크 유효, GitHub Actions `offline-tests` 통과.
+
 ## [1.1.31] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -21,9 +21,12 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>스캔된 전체 커스텀 곡 (앨범 ➔ 곡 순으로 정렬된 주입 순서).</summary>
         public static List<CustomSongEntry> Entries { get; } = new List<CustomSongEntry>();
 
-        // O(1) 조회용 인덱스 (주입 ID 및 제목)
+        // O(1) 조회용 인덱스. 두 인덱스가 유일한 출처다: 주입 ID는 RegisterInjectedTrack에서만 바뀌고, 제목은 Scan에서만 채운다.
+        // 예전에는 인덱스에 없으면 Entries 전체를 선형 탐색했는데, 순정 곡 ID(항상 미스)로 불리는 훅
+        // (IsTrackUnlockedOrFree — 곡 목록 블록마다 / 세이브 차단 판정)에서 매번 O(곡 수) 순회가 됐다(v1.1.32 제거).
         private static readonly Dictionary<string, CustomSongEntry> _byTrackId = new Dictionary<string, CustomSongEntry>(StringComparer.OrdinalIgnoreCase);
-        private static readonly Dictionary<string, CustomSongEntry> _byTitle = new Dictionary<string, CustomSongEntry>(StringComparer.OrdinalIgnoreCase);
+        // 제목 → 같은 제목의 곡들(스캔 순서). 앨범이 다른 동명 곡이 있을 수 있어 목록으로 둔다(FindByTitleAndAlbum O(동명 곡 수)).
+        private static readonly Dictionary<string, List<CustomSongEntry>> _byTitle = new Dictionary<string, List<CustomSongEntry>>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// 원곡과 제목이 같은 커스텀 곡 제목. 이 제목으로는 <see cref="FindByTitle"/> 폴백을 하지 않는다.
@@ -158,10 +161,13 @@ namespace DEFLATE_custom_chart.Core
         {
             Entries.Add(entry);
             string title = entry.Meta?.Title;
-            if (!string.IsNullOrEmpty(title) && !_byTitle.ContainsKey(title))
+            if (string.IsNullOrEmpty(title)) return;
+            if (!_byTitle.TryGetValue(title, out var sameTitle))
             {
-                _byTitle[title] = entry;
+                sameTitle = new List<CustomSongEntry>(1);
+                _byTitle[title] = sameTitle;
             }
+            sameTitle.Add(entry);
         }
 
         /// <summary>주입된 사본 트랙의 ID와 키를 등록하고 O(1) 조회 인덱스를 갱신합니다.</summary>
@@ -240,51 +246,24 @@ namespace DEFLATE_custom_chart.Core
             if (string.IsNullOrEmpty(title)) return null;
             // 원곡과 같은 제목이면 제목만으로는 원곡/커스텀을 가를 수 없으므로 ID 판정에만 맡긴다.
             if (_originalTitleCollisions.Contains(title)) return null;
-            if (_byTitle.TryGetValue(title, out var indexed) &&
-                string.Equals(indexed.Meta?.Title, title, StringComparison.OrdinalIgnoreCase))
-            {
-                return indexed;
-            }
-
-            foreach (var entry in Entries)
-            {
-                if (string.Equals(entry.Meta?.Title, title, StringComparison.OrdinalIgnoreCase))
-                {
-                    _byTitle[title] = entry;
-                    return entry;
-                }
-            }
-            return null;
+            return _byTitle.TryGetValue(title, out var sameTitle) && sameTitle.Count > 0 ? sameTitle[0] : null;
         }
 
         public static CustomSongEntry FindByTrackID(string trackID)
         {
             if (string.IsNullOrEmpty(trackID)) return null;
-            if (_byTrackId.TryGetValue(trackID, out var indexed) &&
-                string.Equals(indexed.InjectedTrackID, trackID, StringComparison.OrdinalIgnoreCase))
-            {
-                return indexed;
-            }
-
-            foreach (var entry in Entries)
-            {
-                if (!string.IsNullOrEmpty(entry.InjectedTrackID) &&
-                    string.Equals(entry.InjectedTrackID, trackID, StringComparison.OrdinalIgnoreCase))
-                {
-                    _byTrackId[trackID] = entry;
-                    return entry;
-                }
-            }
-            return null;
+            return _byTrackId.TryGetValue(trackID, out var indexed) &&
+                string.Equals(indexed.InjectedTrackID, trackID, StringComparison.OrdinalIgnoreCase)
+                ? indexed
+                : null;
         }
 
-        /// <summary>제목 + 앨범 조합으로 엔트리를 찾습니다 (곡 목록 사본 중복 주입 방지용).</summary>
+        /// <summary>제목 + 앨범 조합으로 엔트리를 찾습니다 (곡 목록 사본 중복 주입 방지용). 앨범이 비면 제목만 봅니다.</summary>
         public static CustomSongEntry FindByTitleAndAlbum(string title, string album)
         {
-            if (string.IsNullOrEmpty(title)) return null;
-            foreach (var entry in Entries)
+            if (string.IsNullOrEmpty(title) || !_byTitle.TryGetValue(title, out var sameTitle)) return null;
+            foreach (var entry in sameTitle)
             {
-                if (!string.Equals(entry.Meta?.Title, title, StringComparison.OrdinalIgnoreCase)) continue;
                 if (string.IsNullOrEmpty(album) || string.Equals(entry.Meta?.Album, album, StringComparison.OrdinalIgnoreCase))
                 {
                     return entry;
