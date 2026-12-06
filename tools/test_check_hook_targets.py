@@ -179,5 +179,121 @@ public static class GenericOverloadHook
             self.assertEqual(report["problems"], 0)
 
 
+    def test_param_type_and_result_type_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks_dir = os.path.join(tmp, "Hooks")
+            dump_dir = os.path.join(tmp, "Decompiled")
+            os.makedirs(hooks_dir)
+            os.makedirs(dump_dir)
+            with open(os.path.join(dump_dir, "TypedTarget.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+public class TypedTarget
+{
+    public void Select(int isSelected) {}
+    public bool IsUnlocked(string id) {}
+    public void Tick(ref float time) {}
+    public System.Boolean Check(Game.Track track) {}
+}
+"""
+                )
+            with open(os.path.join(hooks_dir, "TypedHooks.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+[HarmonyPatch(typeof(TypedTarget), "Select")]
+public static class WrongTypeHook
+{
+    public static void Postfix(TypedTarget __instance, bool isSelected) {}
+}
+
+[HarmonyPatch(typeof(TypedTarget), "IsUnlocked")]
+public static class WrongResultHook
+{
+    public static bool Prefix(object[] __args, ref int __result) => true;
+}
+
+[HarmonyPatch(typeof(TypedTarget), "Tick")]
+public static class RefOkHook
+{
+    public static void Prefix(ref float time) {}
+}
+
+[HarmonyPatch(typeof(TypedTarget), "Check")]
+public static class ObjectAndResultOkHook
+{
+    public static void Postfix(object track, ref bool __result) {}
+}
+"""
+                )
+            report = cht.analyze_hooks(hooks_dir=hooks_dir, dump_dir=dump_dir)
+            statuses = sorted(item["status"] for item in report["items"])
+            self.assertEqual(statuses, ["OK", "OK", "PARAM_TYPE", "PARAM_TYPE"])
+            self.assertEqual(report["problems"], 2)
+            messages = " ".join(item["message"] for item in report["items"] if item["status"] == "PARAM_TYPE")
+            self.assertIn("'isSelected' 타입 bool ≠ 대상 타입 int", messages)
+            self.assertIn("__result 타입 int ≠ 반환 타입 bool", messages)
+            bound = {(entry["where"].split()[0], tuple(entry["params"])) for entry in report["name_bound"]}
+            self.assertIn(("TypedTarget.Select", ("isSelected",)), bound)
+            self.assertIn(("TypedTarget.Tick", ("time",)), bound)
+
+    def test_args_ambiguous_when_selected_type_repeats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks_dir = os.path.join(tmp, "Hooks")
+            dump_dir = os.path.join(tmp, "Decompiled")
+            os.makedirs(hooks_dir)
+            os.makedirs(dump_dir)
+            with open(os.path.join(dump_dir, "BlockCtrl.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+public class BlockCtrl
+{
+    public void SetSelected(bool isSelected, bool animated = true) {}
+    public void Load(string trackId, LaneController lane, int sample) {}
+}
+"""
+                )
+            with open(os.path.join(hooks_dir, "BlockHooks.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+[HarmonyPatch(typeof(BlockCtrl), "SetSelected")]
+public static class AmbiguousArgsHook
+{
+    public static void Postfix(BlockCtrl __instance, object[] __args)
+    {
+        if (!HookArgs.FirstValue(__args, false)) return;
+    }
+}
+
+[HarmonyPatch(typeof(BlockCtrl), "Load")]
+public static class UniqueArgsHook
+{
+    public static void Postfix(object[] __args)
+    {
+        var id = HookArgs.First<string>(__args);
+        var lane = HookArgs.First<LaneController>(__args);
+        int sample = HookArgs.FirstInt(__args, -1);
+    }
+}
+"""
+                )
+            report = cht.analyze_hooks(hooks_dir=hooks_dir, dump_dir=dump_dir)
+            statuses = {item["where"].split()[0]: item["status"] for item in report["items"]}
+            self.assertEqual(statuses["BlockCtrl.SetSelected"], "ARGS_AMBIGUOUS")
+            self.assertEqual(statuses["BlockCtrl.Load"], "OK")
+            self.assertEqual(report["problems"], 1)
+            self.assertEqual(report["name_bound"], [])
+
+    def test_args_selected_types_and_literal_inference(self):
+        body = (
+            "HookArgs.First<Il2CppSystem.String>(__args); HookArgs.FirstValue(__args, true); "
+            "HookArgs.FirstValue(__args, 0f); HookArgs.FirstInt(__args, -1); HookArgs.FirstValue<double>(__args, x); "
+            "HookArgs.DescribeStrings(__args)"
+        )
+        self.assertEqual(cht.args_selected_types(body), ["bool", "double", "float", "int", "string"])
+        self.assertEqual(cht.literal_type("1.5"), "double")
+        self.assertIsNone(cht.literal_type("someVariable"))
+        self.assertEqual(cht.return_type_of("public static System.Collections.Generic.List<int> Get(int a)", "Get"), "List<int>")
+
+
 if __name__ == "__main__":
     unittest.main()
