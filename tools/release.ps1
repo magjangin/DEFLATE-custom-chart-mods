@@ -5,7 +5,7 @@
 .DESCRIPTION
   1) 버전 일치 확인: DeflateMod.Version = CHANGELOG.md 최상단 ## [버전] = AssemblyInfo AssemblyVersion(앞 3자리)
      + 문서 현행 마커·감사 기록 (python tools/bump_version.py --check; 버전 올리기는 python tools/bump_version.py x.y.z)
-  2) dotnet test (tests/, 게임 불필요) → python unittest (tools/) → check_hook_targets.py → SignatureDumper 빌드 → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
+  2) dotnet test (tests/, 게임 불필요) → python unittest (tools/) → check_docs.py(문서 링크) → check_hook_targets.py → SignatureDumper 빌드 → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
   3) dist\DEFLATE custom chart.dll 복사 + SHA256 + 릴리즈 노트 초안 생성
   -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 
@@ -65,6 +65,11 @@ if ($pythonCmd) {
     $ErrorActionPreference = $prevEap
     $pyTestOut | Write-Host
     if ($pyTestExit -ne 0) { throw "Python 툴링 단위 테스트 실패" }
+
+    # 문서 상대 링크·앵커 검사 (docs/handover 분리 이후 반복된 링크 깨짐 방지)
+    $docsOut = & $pythonCmd.Source (Join-Path $root "tools\check_docs.py") 2>&1
+    $docsOut | Write-Host
+    if ($LASTEXITCODE -ne 0) { throw "문서 링크 검사 실패 (python tools/check_docs.py)" }
 
     if (Test-Path $decompiledDir) {
         $hookCheckOut = & $pythonCmd.Source (Join-Path $root "tools\check_hook_targets.py") 2>&1
