@@ -4,6 +4,7 @@
 
 .DESCRIPTION
   1) 버전 일치 확인: DeflateMod.Version = CHANGELOG.md 최상단 ## [버전] = AssemblyInfo AssemblyVersion(앞 3자리)
+     + 문서 현행 마커·감사 기록 (python tools/bump_version.py --check; 버전 올리기는 python tools/bump_version.py x.y.z)
   2) dotnet test (tests/, 게임 불필요) → python unittest (tools/) → check_hook_targets.py → SignatureDumper 빌드 → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
   3) dist\DEFLATE custom chart.dll 복사 + SHA256 + 릴리즈 노트 초안 생성
   -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
@@ -37,6 +38,14 @@ if (-not $modVer -or $modVer -ne $logVer -or $modVer -ne $asmVer -or $modVer -ne
 }
 $tag = "v$modVer"
 Write-Host "버전 $modVer 확인 (DeflateMod / CHANGELOG / AssemblyInfo 일치)"
+
+# 문서 현행 마커(AGENTS.md / docs/README.md / CUSTOM_CHART_FOUNDATION.md)와 audit-history.md 마지막 감사 기록까지 같은 버전인지
+# 느린 dotnet test 전에 빠르게 실패시킨다 (같은 검사가 tools/test_bump_version.py로 CI에서도 돈다).
+$pyVersionCheck = Get-Command python -ErrorAction SilentlyContinue
+if ($pyVersionCheck) {
+    & $pyVersionCheck.Source (Join-Path $root "tools\bump_version.py") --check
+    if ($LASTEXITCODE -ne 0) { throw "버전 표기/문서 마커 불일치 (python tools/bump_version.py --check)" }
+}
 
 # ── 2a. 오프라인 단위 테스트 (게임 불필요, CI와 같은 테스트) ──
 $testProj = Join-Path $root "tests\DEFLATE.CustomChart.Tests\DEFLATE.CustomChart.Tests.csproj"
