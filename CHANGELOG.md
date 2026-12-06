@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.33] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 훅 대조기 타입 검사(PARAM_TYPE·ARGS_AMBIGUOUS) · v1.1.27 이름 바인딩 전환 되돌림 · 제어 문자 위생 검사
+- **훅 대조기 확장 (`tools/check_hook_targets.py`):**
+  - `PARAM_TYPE`: 이름으로 받는 파라미터의 타입이 대상과 다르거나(`bool` ↔ `int`), `__result` 타입이 반환 타입과 다르면 보고(`object`는 호환).
+  - `ARGS_AMBIGUOUS`: `object[] __args`에서 `HookArgs.First<T>`/`FirstInt`/`FirstValue`로 고르는 타입이 대상 시그니처에 둘 이상이면 보고(첫 번째가 골라져 순서에 의존).
+  - `--verbose`/`--json`에 이름 바인딩 훅 목록(`name_bound`) 추가.
+- **v1.1.27 두 훅 되돌림 (`SongListHooks` / `InGameRhythmHooks`):**
+  - `TrackListBlockCtrl.SetSelected(bool isSelected, bool animated = true)`는 bool 인자가 둘이라 `__args` 타입 선택이 모호하고, `EnsureAudioSourceBound`는 매 프레임일 수 있어 `__args` 배열 할당을 피해야 함 — 둘 다 `rationale-and-design.md` ⑧에 의도적 이름 바인딩으로 명시돼 있었으나 v1.1.27에서 잘못 전환했던 것을 원래대로 복원. 새 `ARGS_AMBIGUOUS` 검사가 같은 실수를 잡음.
+- **저장소 위생 테스트 (`tools/test_repo_hygiene.py`):** 추적 텍스트 파일에 탭·개행 외 제어 문자(U+0008 등)가 있으면 실패 — 셸 이스케이프로 `\b`가 백스페이스로 바뀐 사고가 작업 중 두 번 있었음.
+
+### 테스트 & 품질
+- C# 단위 테스트 **160개**(`160/160`) + Python 툴링 `unittest` **32개**(`32/32`, 27 → 32) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`, 이름 바인딩 5개).
+
 ## [1.1.32] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
