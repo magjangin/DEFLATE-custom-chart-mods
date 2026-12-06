@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.31] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 문서 링크·앵커 자동 검사 · CI 문서/버전 게이트
+- **Markdown 상대 링크·앵커 검사 도구 (`tools/check_docs.py` / `tools/test_check_docs.py`):**
+  - 저장소의 모든 추적 `*.md`에서 `[텍스트](대상)`·`[id]: 대상` 링크를 모아 대상 파일/폴더 존재를 확인하고, `#앵커`는 대상 문서 제목에서 만든 GitHub 앵커(한글 유지·중복 제목 `-1` 접미사)와 대조. 같은 문서 앵커(`#...`), 루트 기준(`/…`), `%20` 디코딩, `Foo.cs:42` 줄 번호 링크 지원, 외부 링크·코드 블록·인라인 코드는 제외.
+  - 문서를 `docs/handover/`로 나누고 옮기는 동안 반복된 링크 깨짐(v1.1.25 등 수동 정리)을 자동으로 잡음. 현재 59개 링크 모두 유효.
+- **CI·릴리즈 게이트 확장 (`.github/workflows/offline-tests.yml` / `tools/release.ps1`):**
+  - CI에 `python tools/check_docs.py` + `python tools/bump_version.py --check` 단계 추가, `release.ps1`도 Python 단위 테스트 직후 문서 링크 검사를 실행.
+- **문서 정합:** `docs/README.md`의 `dead-ends.md` 항목 수(21 → 23가지), `AGENTS.md` 명령 목록에 `check_docs.py` 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **159개**(`159/159`) + Python 툴링 `unittest` **27개**(`27/27`, 20 → 27: 문서 링크 검사 7개) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`), GitHub Actions `offline-tests` 통과.
+
 ## [1.1.30] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
