@@ -26,3 +26,7 @@ jobs:
         run: |
           python -m py_compile tools/*.py
           python -m unittest discover -s tools -p "test_*.py" -v
+      - name: check markdown relative links and version markers
+        run: |
+          python tools/check_docs.py
+          python tools/bump_version.py --check

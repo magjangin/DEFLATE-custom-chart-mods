@@ -39,6 +39,7 @@
 > **v1.1.28 (2026-12-06, 27차 심층 감사):** `Il2CppReflectionHelper` `IgnoreCase` 조회의 `AmbiguousMatchException` 누출 차단(`MemberLookup` 분리·정확 일치 우선) · 복구된 CI(Linux)에서 드러난 `SongAssetRules.GetDirectoryName` 경로 구분자 플랫폼 의존 수정 · C# 138/138 + Python 20/20 통과. §36 참고.
 > **v1.1.29 (2026-12-06, 28차 심층 감사):** `BmsParser` 실수 값 6곳 `NumberStyles.Any` → 엄격 파서(`TryParseBmsDouble`/`Float`)로 소수점 콤마 `#BPM 145,5`가 1455로 읽히던 문제 수정 · `SteamManifestParser` `StateFlags` 문화권 고정 · C# 155/155 + Python 20/20 통과, CI 재녹색. §37 참고.
 > **v1.1.30 (2026-12-06, 29차 심층 감사):** `config.txt` 설정 정의(키 목록·파싱·기본값·저장 템플릿·빠진 키 형식) 5곳 중복을 `ModConfigParser.Settings` 표 하나로 통합 · 범위 밖 값 조정(`LogLevel=99 → 2` 등) 경고 · C# 159/159 + Python 20/20 통과. §38 참고.
+> **v1.1.31 (2026-12-06, 30차 심층 감사):** 문서 상대 링크·GitHub 앵커 검사 `tools/check_docs.py`(+테스트 7개) 신설, CI에 문서 링크·버전 마커 검사 단계 추가, `release.ps1` 문서 게이트 · `docs/README.md` 함정 수 정정 · C# 159/159 + Python 27/27 통과. §39 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -90,6 +91,7 @@
 | v1.1.28 | 27차 심층 감사·리플렉션 조회/CI 정합 | `MemberLookup` 신설(대소문자 충돌 `AmbiguousMatchException` 차단·인덱서/오버로드 제외), `GetDirectoryName` `\`·`/` 동시 처리로 CI(Linux) 첫 실패 해소, C# 138+Python 20 통과. §36 참고 |
 | v1.1.29 | 28차 심층 감사·숫자 파싱 | BMS 실수 값 엄격 파싱(소수점 콤마 10배 BPM 오해석·마디 배율 상한 오작동 수정, 구분자/통화/괄호/비유한 거부), `StateFlags` `InvariantCulture`, C# 155+Python 20 통과. §37 참고 |
 | v1.1.30 | 29차 심층 감사·설정 단일화 | `ModConfigParser.Settings` 표로 키/파싱/기본값/템플릿/덧붙이기 형식 통합·O(1) 키 조회·`CanonicalKey`, `AdjustedValues` 범위 조정 경고, `ModConfig` setter 축소, C# 159+Python 20 통과. §38 참고 |
+| v1.1.31 | 30차 심층 감사·문서 무결성 | `check_docs.py` 상대 링크/앵커 검사(한글 슬러그·중복·줄 번호), CI 문서·버전 게이트, `release.ps1` 문서 단계, 문서 수치 정정, C# 159+Python 27 통과. §39 참고 |
 
 ---
 
@@ -793,3 +795,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 159/159, Python `unittest` 20/20, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.29 커밋 CI 성공. 인게임 실기 검증은 하지 않음(템플릿 출력·파싱 결과는 이전과 동일함을 왕복 테스트로 확인, 경고 로그만 추가).
+
+---
+
+## 39. 30차 심층 감사 기록 (2026-12-06, v1.1.31)
+
+범위: 문서 링크 무결성 자동화, CI/릴리즈 게이트에 문서·버전 검사 편입, 문서 내 수치 정합.
+
+**발견한 문제**
+- 문서 상대 링크 검사가 사람 눈에만 의존(v1.1.25 `dead-ends`/`update-playbook` 링크 수동 정리 등). 문서 이동·개명 시 깨진 링크가 릴리즈까지 남을 수 있음.
+- `docs/README.md`가 `dead-ends.md` 함정 수를 21가지로 표기(v1.1.28에서 22·23번 추가 후 미갱신) — 숫자로 적은 문서 요약은 원본 변경을 따라가지 못함.
+
+**적용한 변경**
+- `tools/check_docs.py`: git 추적 `*.md`(git 없으면 `.gitignore` 대상 폴더를 뺀 순회)의 인라인/참조 링크 검사, GitHub 앵커 슬러그 재현(소문자화·글자/숫자/`_`/`-`/공백 외 제거·공백→`-`·중복 `-N`), 같은 문서 앵커·루트 기준·URL 디코딩·줄 번호 접미사 처리, 스킴은 `://`·`mailto:`·`tel:`·`data:`만 인정(`Foo.cs:42`를 스킴으로 오인하지 않음).
+- `tools/test_check_docs.py`(7개): 존재/누락/외부·코드 제외/중복 앵커/같은 문서 앵커/줄 번호/실제 저장소 문서.
+- CI: `check_docs.py`·`bump_version.py --check` 단계, `release.ps1`: 문서 링크 검사 단계.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 159/159, Python `unittest` 27/27, `check_docs.py` 59개 링크 유효, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.30 커밋 CI 성공. 게임 코드 변경 없음.
