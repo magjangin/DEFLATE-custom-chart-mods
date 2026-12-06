@@ -235,6 +235,33 @@ namespace DEFLATE_custom_chart.Tests
         }
     }
 
+    public class ValueConversionCultureTests
+    {
+        private enum Mode { Drum = 1 }
+
+        [Fact]
+        public void 문자열_변환은_소수점_콤마_로캘에서도_InvariantCulture를_쓴다()
+        {
+            var previous = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                // 독일어 로캘: 1.5.ToString() == "1,5" (예전 동작)
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                Assert.True(ValueConversionHelper.TryConvertValue(1.5f, out string text));
+                Assert.Equal("1.5", text);
+                Assert.True(ValueConversionHelper.TryAdaptValueForTargetType(-2.25, typeof(string), out object adapted));
+                Assert.Equal("-2.25", adapted);
+                Assert.Equal("Drum", ValueConversionHelper.ToInvariantString(Mode.Drum));
+                Assert.Equal("abc", ValueConversionHelper.ToInvariantString("abc"));
+                Assert.Null(ValueConversionHelper.ToInvariantString(null));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = previous;
+            }
+        }
+    }
+
     public class HookArgsTests
     {
         [Fact]
