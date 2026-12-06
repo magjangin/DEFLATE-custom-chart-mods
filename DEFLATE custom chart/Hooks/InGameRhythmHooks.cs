@@ -981,13 +981,14 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), "EnsureAudioSourceBound");
 
-            // 파라미터 이름 비의존(__args 타입 바인딩): Koreography는 읽기만 하므로 원본 이름(kore)이 바뀌어도 BGM 가드가 빠지지 않게 한다.
-            public static void Prefix(RhythmGameController __instance, object[] __args)
+            // 의도적 이름 바인딩(rationale-and-design.md ⑧): 호출 빈도가 확인되지 않았고 매 프레임일 수 있어 __args(호출마다 배열 할당)를 쓰지 않는다.
+            // v1.1.27에서 __args로 바꿨다가 설계 의도와 어긋나 v1.1.33에서 되돌림. 이름(kore)이 바뀌면 check_hook_targets.py가 PARAM으로 알린다.
+            public static void Prefix(RhythmGameController __instance, Koreography kore)
             {
                 try
                 {
                     if (!HwaAssetManager.IsTargetTrackActive) return;
-                    ApplyCustomClipToKoreography(HookArgs.First<Koreography>(__args));
+                    ApplyCustomClipToKoreography(kore);
                     EnsureInGameCustomBgm(__instance, "EnsureAudioSourceBound.Pre");
                 }
                 catch (Exception ex)

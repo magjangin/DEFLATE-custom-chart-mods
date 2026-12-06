@@ -90,13 +90,14 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(TrackListBlockCtrl), nameof(TrackListBlockCtrl.SetSelected))]
         public static class TrackListBlockCtrl_SetSelected_Patch
         {
-            // 파라미터 이름 비의존(__args 타입 바인딩): 커서 이동마다 불리는 훅이라 원본 bool 인자 이름(isSelected)이 바뀌면
-            // 패치 단계 예외로 곡 선택 판정(커스텀 BGM/BGA/커버 활성화) 전체가 빠진다. 같은 타입 인자가 하나뿐이라 타입으로 고른다.
-            public static void Postfix(TrackListBlockCtrl __instance, object[] __args)
+            // 의도적 이름 바인딩(rationale-and-design.md ⑧): 원본은 SetSelected(bool isSelected, bool animated = true)로
+            // bool 인자가 둘이라 __args 타입 선택(첫 번째 bool)은 순서에 기대는 모호한 선택이 된다. v1.1.27에서 __args로 바꿨다가
+            // v1.1.33에서 되돌림. 이름이 바뀌면 check_hook_targets.py가 PARAM으로, 타입이 바뀌면 PARAM_TYPE으로 알린다.
+            public static void Postfix(TrackListBlockCtrl __instance, bool isSelected)
             {
                 try
                 {
-                    if (__instance == null || !HookArgs.FirstValue(__args, false)) return;
+                    if (__instance == null || !isSelected) return;
 
                     // 곡 목록에서 커서가 옮겨갈 때마다 hwa/ 커스텀 에셋(사본 전용) 활성 상태를 갱신
                     // → 목록 PV 프리뷰(BGA)에서도 사본에서만 커스텀 비디오/오디오가 적용되도록 함

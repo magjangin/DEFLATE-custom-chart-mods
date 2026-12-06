@@ -41,6 +41,7 @@
 > **v1.1.30 (2026-12-06, 29차 심층 감사):** `config.txt` 설정 정의(키 목록·파싱·기본값·저장 템플릿·빠진 키 형식) 5곳 중복을 `ModConfigParser.Settings` 표 하나로 통합 · 범위 밖 값 조정(`LogLevel=99 → 2` 등) 경고 · C# 159/159 + Python 20/20 통과. §38 참고.
 > **v1.1.31 (2026-12-06, 30차 심층 감사):** 문서 상대 링크·GitHub 앵커 검사 `tools/check_docs.py`(+테스트 7개) 신설, CI에 문서 링크·버전 마커 검사 단계 추가, `release.ps1` 문서 게이트 · `docs/README.md` 함정 수 정정 · C# 159/159 + Python 27/27 통과. §39 참고.
 > **v1.1.32 (2026-12-06, 31차 심층 감사):** `CustomSongLibrary` 인덱스 미스 선형 탐색 제거(순정 곡 `IsTrackUnlockedOrFree`마다 O(곡 수))·동명 곡 목록 인덱스 · 로딩 씬 UI 주입 조기 반환 · `ValueConversionHelper.ToInvariantString`·별 표시 `InvariantCulture` · 스모크 코루틴 `NowIndex` 보호 · C# 160/160 + Python 27/27 통과. §40 참고.
+> **v1.1.33 (2026-12-06, 32차 심층 감사):** `check_hook_targets.py` `PARAM_TYPE`/`ARGS_AMBIGUOUS`/이름 바인딩 목록 · v1.1.27의 `SetSelected`/`EnsureAudioSourceBound` `__args` 전환 되돌림(설계 ⑧ 의도적 예외) · 제어 문자 위생 테스트 · C# 160/160 + Python 32/32 통과. §41 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -94,6 +95,7 @@
 | v1.1.30 | 29차 심층 감사·설정 단일화 | `ModConfigParser.Settings` 표로 키/파싱/기본값/템플릿/덧붙이기 형식 통합·O(1) 키 조회·`CanonicalKey`, `AdjustedValues` 범위 조정 경고, `ModConfig` setter 축소, C# 159+Python 20 통과. §38 참고 |
 | v1.1.31 | 30차 심층 감사·문서 무결성 | `check_docs.py` 상대 링크/앵커 검사(한글 슬러그·중복·줄 번호), CI 문서·버전 게이트, `release.ps1` 문서 단계, 문서 수치 정정, C# 159+Python 27 통과. §39 참고 |
 | v1.1.32 | 31차 심층 감사·순정 곡 경로 병목/문화권 | `CustomSongLibrary` 선형 폴백 제거·제목→동명 곡 목록 인덱스(사본 재사용 O(N²)→O(N)), 로딩 씬 조기 반환, 문자열 변환/별 표시 `InvariantCulture`, `SmokeTest` 코루틴 보호, C# 160+Python 27 통과. §40 참고 |
+| v1.1.33 | 32차 심층 감사·훅 타입 검사 | `PARAM_TYPE`/`ARGS_AMBIGUOUS`/`name_bound`, v1.1.27 두 훅 이름 바인딩 복원, `test_repo_hygiene.py`, C# 160+Python 32 통과. §41 참고 |
 
 ---
 
@@ -837,3 +839,22 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 단위 테스트 160/160, Python `unittest` 27/27, `check_docs.py`·`bump_version.py --check` 통과, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`), v1.1.31 커밋 CI 성공. 인게임 실기 검증은 하지 않음(조회 결과는 인덱스가 유일한 출처라 동일, 순정 곡 경로의 불필요 호출만 제거).
+
+---
+
+## 41. 32차 심층 감사 기록 (2026-12-06, v1.1.33)
+
+범위: 훅 대조기의 타입 수준 검사, v1.1.27 변경의 설계 의도 재검토, 저장소 텍스트 위생.
+
+**발견한 문제**
+- `check_hook_targets.py`는 이름 바인딩 파라미터의 **이름**만 대조해, 타입이 바뀐 경우(`bool` → `int`)·`__result` 타입 불일치를 놓침.
+- v1.1.27에서 `SetSelected`·`EnsureAudioSourceBound`를 `__args`로 바꾼 것은 `rationale-and-design.md` ⑧의 의도적 예외(같은 타입 인자 2개 / 매 프레임 가능성)와 충돌. `SetSelected`는 실제로 `bool` 인자가 2개.
+- 작업 중 셸 이스케이프로 백스페이스(U+0008)가 두 번 파일에 들어감(커밋 전 발견).
+
+**적용한 변경**
+- `PARAM_TYPE`·`ARGS_AMBIGUOUS` 상태와 `name_bound` 인벤토리 추가, 테스트 3개.
+- 두 훅을 이름 바인딩으로 복원(주석에 되돌림 사유 명시).
+- `tools/test_repo_hygiene.py`(2개): 추적 텍스트 파일 제어 문자 검사.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0, C# 160/160, Python 32/32, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개). 인게임 실기 검증은 하지 않음(두 훅은 v1.1.26까지 실기 검증된 형태로 복원).
