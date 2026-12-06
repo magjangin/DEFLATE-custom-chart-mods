@@ -61,8 +61,9 @@ Start-Process "steam://rungameid/3921360"
 .\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 ```
 - **버전 동기화 3곳:** `Core/DeflateMod.cs`의 `DeflateMod.Version`(MelonInfo·시작 배너가 사용), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 최상단 `## [버전]`. 하나라도 다르거나 태그가 이미 있으면 스크립트가 멈춥니다.
+- **버전 올리기 (`tools/bump_version.py`, v1.1.27~):** `python tools/bump_version.py x.y.z`가 위 3곳과 문서 현행 마커(`AGENTS.md` `v1.1.0~vX`, `docs/README.md` `1~N차`, `CUSTOM_CHART_FOUNDATION.md` `vX 현행`)를 BOM·CRLF를 보존한 채 갱신하고 `CHANGELOG.md`에 빈 섹션을 넣습니다. 본문과 `audit-history.md` 감사 기록을 쓴 뒤 `--check`로 확인하세요(`release.ps1` 1단계와 CI의 `test_bump_version.py`가 같은 검사를 합니다).
 - **릴리즈 에셋:** `DEFLATE custom chart.dll` 하나만 직접 올립니다(게임 파일·디컴파일 산출물 금지). `dist/`는 gitignore 대상입니다.
-- **CI 제약:** 빌드는 게임 interop DLL이 필요해 클라우드/CI에서는 불가합니다(GitHub Actions는 오프라인 C# 단위 테스트 + `SignatureDumper` net8.0 빌드 + `check_hook_targets.py` 문법 검사 및 `python -m unittest discover -s tools -p "test_*.py"` 실행).
+- **CI 제약:** 빌드는 게임 interop DLL이 필요해 클라우드/CI에서는 불가합니다(GitHub Actions는 오프라인 C# 단위 테스트 + `SignatureDumper` net8.0 빌드 + `tools/*.py` 문법 검사(`py_compile`) 및 `python -m unittest discover -s tools -p "test_*.py"` 실행). 워크플로 `uses:`는 반드시 `owner/repo@ref` 형식이어야 하며(v1.1.19~v1.1.26 `setup-dotnet@v4` 소유자 누락으로 CI 전체가 0초 실패), `tools/test_ci_workflow.py`가 이를 검사합니다.
 - **구조화 훅 리포트:** `python tools/check_hook_targets.py --json`으로 CI/스크립트 파싱용 JSON 요약 및 항목 목록을 얻을 수 있습니다.
 
 ### 배포 경로
