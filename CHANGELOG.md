@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.29] - 2026-12-06
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### BMS 숫자 값 엄격 파싱 (소수점 콤마 BPM 10배 오해석 수정) · Steam 매니페스트 문화권 독립
+- **BMS 숫자 헤더/채널 값 파서 교체 (`BmsParser.TryParseBmsDouble`/`TryParseBmsFloat`):**
+  - `#BPM`, `#BPMxx`, `#STOP`, `#STOPxx`, `#TOTAL`, `#xxx02`(마디 배율)가 `NumberStyles.Any`로 해석돼 천 단위 구분자·통화 기호·괄호 음수까지 받아들였고, 유럽식 소수점 콤마로 쓴 `#BPM 145,5`가 **1455 BPM**(10배 빠른 차트), `#00002:0,75`가 마디 배율 **64(상한)**로 조용히 해석되던 문제 수정.
+  - 이제 부동소수점 형식(앞뒤 공백·부호·소수점·지수)만 받고, 콤마가 정확히 하나이며 마침표가 없을 때만 소수점 콤마로 다시 읽음. 값 양끝 따옴표 허용, `1,000,000`·`1,234.5`·`$150`·`(150)`·`150 BPM`·`Infinity`/`NaN`은 거부(기존 값 유지). float 범위를 넘는 값도 거부.
+- **Steam 매니페스트 `StateFlags` 문화권 독립 (`SteamManifestParser`):**
+  - `long.TryParse`를 `NumberStyles.Integer` + `InvariantCulture`로 고정해 시스템 로캘과 무관하게 업데이트 대기 플래그를 판정.
+
+### 테스트 & 품질
+- C# 단위 테스트 **155개**(`155/155`, 138 → 155: 소수점 콤마 헤더·마디 배율 2개 + 허용/거부 형식 14케이스 + float 범위 1개) + Python 툴링 `unittest` **20개**(`20/20`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`). v1.1.28부터 GitHub Actions CI도 다시 통과.
+
 ## [1.1.28] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
