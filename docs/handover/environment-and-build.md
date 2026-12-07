@@ -58,8 +58,10 @@ Start-Process "steam://rungameid/3921360"
 ### 릴리즈 (`tools/release.ps1`, 게임이 설치된 PC에서 실행)
 ```powershell
 .\tools\release.ps1            # 버전 일치 확인 + C#·Python 단위 테스트 + 훅 대조 + SignatureDumper 빌드 + Release 빌드(-warnaserror) → dist\DEFLATE custom chart.dll + 노트 초안
-.\tools\release.ps1 -Publish   # 위 + main=origin/main·깨끗한 트리 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
+.\tools\release.ps1 -Publish   # 위 + gh 로그인·main=origin/main·깨끗한 트리·태그/릴리스 미존재(로컬·원격) 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
 ```
+- **게시 사전 점검 (v1.1.36~):** 되돌릴 수 없는 태그 푸시 전에 `gh` 설치·`gh auth status`·원격 태그(`git ls-remote --tags origin`)·기존 릴리스(`gh release view`)를 확인합니다. 그래도 태그 푸시 뒤 `gh release create`만 실패했다면 태그를 지우지 말고 `gh release create v<버전> "dist\DEFLATE custom chart.dll" --title "DEFLATE Custom Chart v<버전>" --notes-file dist\release-notes-v<버전>.md`로 마저 올리세요. 이전 버전 노트 초안(`dist/release-notes-v*.md`)은 스크립트가 지웁니다.
+- **CI에서 못 돌리는 스크립트의 보호:** `tools/test_release_script.py`가 `release.ps1`의 단계 순서(품질 관문 → 빌드, 사전 점검 → 태그 → 푸시 → 릴리스, DLL만 첨부)를, `tools/test_repo_hygiene.py`가 비 ASCII `.ps1`의 UTF-8 BOM(없으면 PS 5.1이 CP949로 읽어 한글이 깨짐)을 검사합니다.
 - **버전 동기화 3곳:** `Core/DeflateMod.cs`의 `DeflateMod.Version`(MelonInfo·시작 배너가 사용), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 최상단 `## [버전]`. 하나라도 다르거나 태그가 이미 있으면 스크립트가 멈춥니다.
 - **버전 올리기 (`tools/bump_version.py`, v1.1.27~):** `python tools/bump_version.py x.y.z`가 위 3곳과 문서 현행 마커(`AGENTS.md` `v1.1.0~vX`, `docs/README.md` `1~N차`, `CUSTOM_CHART_FOUNDATION.md` `vX 현행`)를 BOM·CRLF를 보존한 채 갱신하고 `CHANGELOG.md`에 빈 섹션을 넣습니다. 본문과 `audit-history.md` 감사 기록을 쓴 뒤 `--check`로 확인하세요(`release.ps1` 1단계와 CI의 `test_bump_version.py`가 같은 검사를 합니다).
 - **릴리즈 에셋:** `DEFLATE custom chart.dll` 하나만 직접 올립니다(게임 파일·디컴파일 산출물 금지). `dist/`는 gitignore 대상입니다.
