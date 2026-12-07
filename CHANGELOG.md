@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.34] - 2026-12-07
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 예외 없는 엄격 UTF-8 판정 · info.txt 문자열 값 따옴표 정제 · 줄 단위 읽기 공유 상태 제거
+- **엄격 UTF-8 판정에서 예외 제거 (`TextDecoder.TryDecodeStrictUtf8`):**
+  - 예전에는 `UTF8Encoding(throwOnInvalid: true).GetString`의 `DecoderFallbackException`으로 UTF-8 여부를 가려, UTF-8이 아닌 파일(Shift-JIS/CP949 BMS·메모장 ANSI info.txt)마다 예외가 한 번씩 던져졌음(게임 시작 시 `hwa/` 스캔에서 곡 수만큼, 차트 로드 때마다). `System.Text.Unicode.Utf8.ToUtf16`의 상태 코드(`OperationStatus.Done`)로 판정해 예외 비용 없이 같은 결과를 냄(잘린 멀티바이트·서로게이트 인코딩·과잉 길이 인코딩 모두 거부).
+- **`ReadAllLines`가 공유 정적 상태를 바꾸지 않음 (`TextDecoder.ReadAllLines(path, pref, out encodingName)`):**
+  - config.txt·info.txt 로더가 쓰는 `ReadAllLines`가 내부에서 `LastEncodingName`(하위 호환용 공유 정적 값)을 덮어써, 곡 스캔 중 BMS 로드 로그의 인코딩 이름이 섞일 수 있던 경로를 끊음. 인코딩 이름이 필요하면 새 `out` 오버로드를 씀.
+- **info.txt 문자열 값의 양끝 따옴표 정제 (`SongInfoParser.SetText`):**
+  - 차트 경로(`chart_easy` 등)만 따옴표를 벗겨, `제목 : "My Song"`이 따옴표째 곡 목록·로딩 화면에 표시되던 문제. 제목·부제·아티스트·앨범·BGA 제작자·매퍼도 같은 규칙(양끝 `"…"`/`'…'` 한 쌍)으로 정제하고, 벗긴 뒤 빈 값(`제목 : ""`)은 앞의 유효 값을 지우지 않음. 짝이 맞지 않는 따옴표는 그대로 둠.
+
+### 테스트 & 품질
+- C# 단위 테스트 **164개**(`164/164`, 160 → 164: 엄격 UTF-8 판정 경계값·`ReadAllLines` 공유 상태 불변·문자열 값 따옴표 정제·빈 따옴표/짝 없는 따옴표) + Python 툴링 `unittest` **32개**(`32/32`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`, 이름 바인딩 5개).
+
 ## [1.1.33] - 2026-12-06
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

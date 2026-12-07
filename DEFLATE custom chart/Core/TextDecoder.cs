@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
+using System.Text.Unicode;
 
 namespace DEFLATE_custom_chart.Core
 {
@@ -28,12 +29,15 @@ namespace DEFLATE_custom_chart.Core
         private static readonly int[] ChartCodePages = { 932, 949, 54936 };
         private static readonly int[] KoreanCodePages = { 949, 932, 54936 };
 
-        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
         private static readonly UTF32Encoding Utf32Be = new UTF32Encoding(true, false);
         private static readonly ConcurrentDictionary<int, Encoding> StrictEncodingCache = new ConcurrentDictionary<int, Encoding>();
         private static volatile bool _providerRegistered;
 
-        /// <summary>마지막 호출에서 고른 인코딩 이름 (로그용).</summary>
+        /// <summary>
+        /// 마지막 <see cref="Decode(byte[], Preference)"/>/<see cref="ReadAllText(string, Preference)"/> 호출에서 고른 인코딩 이름 (로그용, 하위 호환).
+        /// 공유 정적 상태라 여러 곳에서 읽으면 섞인다 — 새 코드는 <c>out string encodingName</c> 오버로드를 쓴다.
+        /// <see cref="ReadAllLines(string, Preference)"/>는 v1.1.34부터 이 값을 바꾸지 않는다.
+        /// </summary>
         public static string LastEncodingName { get; private set; } = "utf-8";
 
         public static string ReadAllText(string path, Preference preference)
@@ -51,7 +55,13 @@ namespace DEFLATE_custom_chart.Core
 
         public static string[] ReadAllLines(string path, Preference preference)
         {
-            string text = ReadAllText(path, preference);
+            return ReadAllLines(path, preference, out _);
+        }
+
+        /// <summary>공유 정적 상태를 바꾸지 않고 줄 단위로 읽는 오버로드 (config.txt·info.txt 로더용).</summary>
+        public static string[] ReadAllLines(string path, Preference preference, out string encodingName)
+        {
+            string text = ReadAllText(path, preference, out encodingName);
             var lines = new System.Collections.Generic.List<string>();
             using (var reader = new StringReader(text))
             {
@@ -108,15 +118,10 @@ namespace DEFLATE_custom_chart.Core
             }
 
             // 엄격 UTF-8 (ASCII 전용 파일도 여기서 끝난다)
-            try
+            if (TryDecodeStrictUtf8(bytes, out string utf8))
             {
-                string utf8 = StrictUtf8.GetString(bytes);
                 encodingName = "utf-8";
                 return utf8;
-            }
-            catch (DecoderFallbackException)
-            {
-                // 다음 후보로
             }
 
             EnsureCodePagesProvider();
@@ -153,6 +158,28 @@ namespace DEFLATE_custom_chart.Core
             // 최후: Latin-1은 모든 바이트를 문자로 대응시키므로 실패하지 않는다(ASCII 부분은 그대로 보존).
             encodingName = "iso-8859-1 (fallback)";
             return Encoding.Latin1.GetString(bytes);
+        }
+
+        /// <summary>
+        /// 예외 없이 엄격 UTF-8 판정·디코딩. 예전에는 <c>UTF8Encoding(throwOnInvalid)</c>의 <see cref="DecoderFallbackException"/>으로
+        /// 판정해, UTF-8이 아닌 파일(Shift-JIS/CP949 BMS·메모장 ANSI info.txt)마다 예외가 한 번씩 던져졌다(게임 시작 시 hwa/ 스캔에서 곡 수만큼).
+        /// <see cref="Utf8.ToUtf16(ReadOnlySpan{byte}, Span{char}, out int, out int, bool, bool)"/>로 상태 코드만 본다(v1.1.34).
+        /// </summary>
+        internal static bool TryDecodeStrictUtf8(byte[] bytes, out string text)
+        {
+            text = null;
+            if (bytes == null) return false;
+            if (bytes.Length == 0)
+            {
+                text = string.Empty;
+                return true;
+            }
+            // UTF-16 코드 단위 수는 UTF-8 바이트 수를 넘지 않는다.
+            char[] buffer = new char[bytes.Length];
+            var status = Utf8.ToUtf16(bytes, buffer, out int read, out int written, replaceInvalidSequences: false, isFinalBlock: true);
+            if (status != System.Buffers.OperationStatus.Done || read != bytes.Length) return false;
+            text = new string(buffer, 0, written);
+            return true;
         }
 
         private static Encoding GetStrictEncoding(int codePage)
