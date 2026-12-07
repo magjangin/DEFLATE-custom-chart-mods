@@ -88,13 +88,32 @@ namespace DEFLATE_custom_chart.Core
             return false;
         }
 
-        public static bool IsOggExtension(string ext) =>
-            string.Equals(ext, ".ogg", StringComparison.OrdinalIgnoreCase);
+        /// <summary>BGM으로 읽을 수 있는 음원 형식. Unity <c>AudioType</c>으로의 변환은 <c>CustomSongEntry</c>가 한다(이 파일은 Unity 미참조).</summary>
+        public enum AudioFormat
+        {
+            Unsupported = 0,
+            OggVorbis,
+            Wav,
+            Mpeg,
+        }
 
-        public static bool IsSupportedAudioExtension(string ext) =>
-            IsOggExtension(ext) ||
-            string.Equals(ext, ".wav", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(ext, ".mp3", StringComparison.OrdinalIgnoreCase);
+        /// <summary>
+        /// 확장자 → 음원 형식의 단일 출처. BGM 후보 선별(<see cref="IsSupportedAudioExtension"/>)과 로드 시 <c>AudioType</c> 결정이 모두 이 표를 본다.
+        /// 예전에는 로더 쪽 <c>GetAudioType</c>에 <c>.oga</c>/<c>.aif</c>/<c>.aiff</c>가 따로 있었지만 선별 규칙이 받지 않아 도달할 수 없는 분기였다(v1.1.35 통일).
+        /// <c>.flac</c>은 <c>UnityWebRequestMultimedia</c>가 읽지 못하고, <c>.oga</c>는 Vorbis가 아닌 코덱(Opus/FLAC)일 수 있어 넣지 않는다.
+        /// </summary>
+        public static AudioFormat GetAudioFormat(string ext)
+        {
+            if (string.IsNullOrEmpty(ext)) return AudioFormat.Unsupported;
+            if (string.Equals(ext, ".ogg", StringComparison.OrdinalIgnoreCase)) return AudioFormat.OggVorbis;
+            if (string.Equals(ext, ".wav", StringComparison.OrdinalIgnoreCase)) return AudioFormat.Wav;
+            if (string.Equals(ext, ".mp3", StringComparison.OrdinalIgnoreCase)) return AudioFormat.Mpeg;
+            return AudioFormat.Unsupported;
+        }
+
+        public static bool IsOggExtension(string ext) => GetAudioFormat(ext) == AudioFormat.OggVorbis;
+
+        public static bool IsSupportedAudioExtension(string ext) => GetAudioFormat(ext) != AudioFormat.Unsupported;
 
         public static bool IsSupportedImageExtension(string ext) =>
             string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) ||

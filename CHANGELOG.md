@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.35] - 2026-12-07
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 음원 확장자 규칙 단일화 · 스모크 테스트 결과에 훅 실패 목록
+- **음원 확장자 → 형식 표를 한 곳으로 (`SongAssetRules.GetAudioFormat` / `AudioFormat`):**
+  - BGM 후보 선별(`IsSupportedAudioExtension`: `.ogg`/`.wav`/`.mp3`)과 로드 시 `AudioType` 결정(`CustomSongEntry.GetAudioType`: 여기에만 `.oga`/`.aif`/`.aiff`)이 따로 놀아, 로더의 세 분기는 도달할 수 없었고 한쪽만 고치면 "선별은 되는데 로드 형식이 UNKNOWN"이 될 수 있었음. 순수 .NET 표 하나로 합치고 로더는 Unity 열거형으로 옮기기만 함(지원 형식은 그대로 `.ogg`/`.wav`/`.mp3`, `.oga`는 Opus/FLAC 코덱일 수 있어 제외).
+- **스모크 테스트 결과 줄에 SafePatcher 실패 훅 (`SmokeTest.DescribeHookFailures`):**
+  - 게임 업데이트 뒤 `[SmokeTest] PASS`여도 일부 훅(드롭·세이브 차단 등)이 빠졌을 수 있는데, 지금까지는 로그 첫머리의 `[SafePatcher] 훅 적용 요약`을 따로 찾아야 했음. 결과 줄 끝에 `훅 실패 0 (적용 N)` 또는 `훅 실패 K개: 이름…`을 붙임(판정에는 영향 없음).
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`, 164 → 173: 음원 확장자 표 9케이스 — 대소문자·미지원 `.flac`/`.oga`/`.aiff`·빈 값/`null`, 선별·ogg 판정과의 일치) + Python 툴링 `unittest` **32개**(`32/32`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`, 이름 바인딩 5개).
+
 ## [1.1.34] - 2026-12-07
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
