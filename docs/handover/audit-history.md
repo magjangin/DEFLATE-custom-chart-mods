@@ -44,6 +44,7 @@
 > **v1.1.33 (2026-12-06, 32차 심층 감사):** `check_hook_targets.py` `PARAM_TYPE`/`ARGS_AMBIGUOUS`/이름 바인딩 목록 · v1.1.27의 `SetSelected`/`EnsureAudioSourceBound` `__args` 전환 되돌림(설계 ⑧ 의도적 예외) · 제어 문자 위생 테스트 · C# 160/160 + Python 32/32 통과. §41 참고.
 > **v1.1.34 (2026-12-07, 33차 심층 감사):** `TextDecoder` 엄격 UTF-8 판정을 예외 기반 → `Utf8.ToUtf16` 상태 코드로 · `ReadAllLines`의 공유 `LastEncodingName` 변경 제거(`out` 오버로드) · info.txt 문자열 값 따옴표 정제 통일 · C# 164/164 + Python 32/32 통과. §42 참고.
 > **v1.1.35 (2026-12-07, 34차 심층 감사):** 음원 확장자 → 형식 표 단일화(`SongAssetRules.GetAudioFormat`, 로더의 죽은 `.oga`/`.aif`/`.aiff` 분기 제거) · 스모크 결과 줄에 SafePatcher 실패 훅 · C# 173/173 + Python 32/32 통과. §43 참고.
+> **v1.1.36 (2026-12-07, 35차 심층 감사):** `release.ps1` 태그 전 사전 점검(gh 로그인·원격 태그·기존 릴리스)·이전 노트 자동 정리·stderr 출력 정리 · `test_release_script.py` · 위생 검사에 짝 없는 CR·`.ps1` BOM · 인수인계 필수 항목 최종 점검 · C# 173/173 + Python 41/41 통과. §44 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -100,6 +101,7 @@
 | v1.1.33 | 32차 심층 감사·훅 타입 검사 | `PARAM_TYPE`/`ARGS_AMBIGUOUS`/`name_bound`, v1.1.27 두 훅 이름 바인딩 복원, `test_repo_hygiene.py`, C# 160+Python 32 통과. §41 참고 |
 | v1.1.34 | 33차 심층 감사·디코딩 예외 비용/값 정제 | `TryDecodeStrictUtf8`(예외 없는 UTF-8 판정), `ReadAllLines` 공유 상태 불변, `SongInfoParser.SetText` 따옴표 규칙 통일, C# 164+Python 32 통과. §42 참고 |
 | v1.1.35 | 34차 심층 감사·규칙 단일화/스모크 진단 | `SongAssetRules.AudioFormat`/`GetAudioFormat`, `GetAudioType` 위임, `SmokeTest.DescribeHookFailures`, C# 173+Python 32 통과. §43 참고 |
+| v1.1.36 | 35차 심층 감사·릴리스 안전장치/위생/인수인계 | `release.ps1` 사전 점검·노트 정리·`ConvertTo-OutputLine`, `test_release_script.py`, 짝 없는 CR·`.ps1` BOM 검사, `AGENTS.md` 규칙 6, C# 173+Python 41 통과. §44 참고 |
 
 ---
 
@@ -898,3 +900,31 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 32/32, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개). 훅 변경 없음. 인게임 실기 검증은 하지 않음(지원 확장자 집합 동일 — 로드 형식 결정만 같은 표로 옮김, 스모크 줄은 문자열 추가만).
+
+---
+
+## 44. 35차 심층 감사 기록 (2026-12-07, v1.1.36)
+
+범위: CI에서 돌릴 수 없는 릴리스 스크립트의 실패 모드, 이번 10회 연속 감사(v1.1.27~v1.1.36) 중 실제로 겪은 편집 사고의 재발 방지, 인수인계 문서 최종 점검.
+
+**발견한 문제**
+- `release.ps1 -Publish`는 태그를 만들고 푸시한 **뒤에** `gh release create`를 불러, gh 미설치·로그아웃·동명 릴리스가 있으면 태그만 남고 재실행은 "태그가 이미 있음"으로 막힘. 원격 태그(다른 PC에서 게시)도 확인하지 않았음.
+- PS 5.1에서 네이티브 stderr를 `"$_"`로 문자열화해 빈 줄이 `System.Management.Automation.RemoteException`으로 찍힘(v1.1.34·v1.1.35 릴리스 출력에서 확인). `bump_version.py --check` 출력은 Write-Host를 거치지 않아 스크립트 끝에 찍힘.
+- `dist/release-notes-v*.md`가 릴리스마다 쌓여 손으로 지워 왔음.
+- 기존 제어 문자 검사는 `splitlines()` 기반이라 단독 CR을 줄 끝으로 보고 놓침 — v1.1.34 작업 중 CRLF 테스트 파일에 `\r\r\n`이 실제로 생겼다(컴파일 오류로 발견). `.ps1` BOM 누락은 검사 수단이 없었음.
+
+**적용한 변경**
+- `release.ps1`: 태그 생성 전 `gh`·`gh auth status`·`git ls-remote --tags origin`·`gh release view` 확인, 이전 노트 자동 정리, `ConvertTo-OutputLine`, 버전 검사 출력 순서·`Continue` 구간 처리, 도움말에 반쪽 게시 복구 명령.
+- `tools/test_release_script.py`(5개), `tools/test_repo_hygiene.py` 짝 없는 CR·`.ps1` BOM 검사(4개 추가) — Python 32 → **41개**.
+- `AGENTS.md` 상시 규칙 6(텍스트 편집 위생), `environment-and-build.md` 릴리스 절 갱신.
+
+**인수인계 필수 항목 점검 (전역 규칙 ①~⑥)**
+- ① 게임 버전·고정: `AGENTS.md` 첫머리(1.2 / Build `26402105`)·`environment-and-build.md`(`.acf` `AutoUpdateBehavior` 한계, DepotDownloader 롤백) — 유지.
+- ② 런타임 백엔드·디컴파일 경로: Il2Cpp x64, `SignatureDumper` → `Decompiled/Il2Cpp*/` — 유지.
+- ③ 설계 의도: `rationale-and-design.md`(⑥ 스모크 결과 줄 훅 실패 목록 v1.1.35 반영) — 최신.
+- ④ 훅 시그니처·주입 파이프라인: `hook-targets.md` 16그룹 65패치, `check_hook_targets.py` 63 OK / 2 SKIP — 일치.
+- ⑤ 실패 사례: `dead-ends.md` + 본 기록 §32~§44의 "발견한 문제" — 유지.
+- ⑥ 빌드·배포 경로: `AGENTS.md` 명령 블록·`Mods\DEFLATE custom chart.dll` — 유지.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개), `release.ps1` 파서 오류 0. 모드 코드 변경 없음. v1.1.27~v1.1.36 10회 모두 인게임 실기 검증은 하지 않음 — 다음 게임 실행 때 `SmokeTest=1`로 `[SmokeTest] PASS … | 훅 실패 0`을 확인할 것.
