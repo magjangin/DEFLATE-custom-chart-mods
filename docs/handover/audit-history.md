@@ -43,6 +43,7 @@
 > **v1.1.32 (2026-12-06, 31차 심층 감사):** `CustomSongLibrary` 인덱스 미스 선형 탐색 제거(순정 곡 `IsTrackUnlockedOrFree`마다 O(곡 수))·동명 곡 목록 인덱스 · 로딩 씬 UI 주입 조기 반환 · `ValueConversionHelper.ToInvariantString`·별 표시 `InvariantCulture` · 스모크 코루틴 `NowIndex` 보호 · C# 160/160 + Python 27/27 통과. §40 참고.
 > **v1.1.33 (2026-12-06, 32차 심층 감사):** `check_hook_targets.py` `PARAM_TYPE`/`ARGS_AMBIGUOUS`/이름 바인딩 목록 · v1.1.27의 `SetSelected`/`EnsureAudioSourceBound` `__args` 전환 되돌림(설계 ⑧ 의도적 예외) · 제어 문자 위생 테스트 · C# 160/160 + Python 32/32 통과. §41 참고.
 > **v1.1.34 (2026-12-07, 33차 심층 감사):** `TextDecoder` 엄격 UTF-8 판정을 예외 기반 → `Utf8.ToUtf16` 상태 코드로 · `ReadAllLines`의 공유 `LastEncodingName` 변경 제거(`out` 오버로드) · info.txt 문자열 값 따옴표 정제 통일 · C# 164/164 + Python 32/32 통과. §42 참고.
+> **v1.1.35 (2026-12-07, 34차 심층 감사):** 음원 확장자 → 형식 표 단일화(`SongAssetRules.GetAudioFormat`, 로더의 죽은 `.oga`/`.aif`/`.aiff` 분기 제거) · 스모크 결과 줄에 SafePatcher 실패 훅 · C# 173/173 + Python 32/32 통과. §43 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -98,6 +99,7 @@
 | v1.1.32 | 31차 심층 감사·순정 곡 경로 병목/문화권 | `CustomSongLibrary` 선형 폴백 제거·제목→동명 곡 목록 인덱스(사본 재사용 O(N²)→O(N)), 로딩 씬 조기 반환, 문자열 변환/별 표시 `InvariantCulture`, `SmokeTest` 코루틴 보호, C# 160+Python 27 통과. §40 참고 |
 | v1.1.33 | 32차 심층 감사·훅 타입 검사 | `PARAM_TYPE`/`ARGS_AMBIGUOUS`/`name_bound`, v1.1.27 두 훅 이름 바인딩 복원, `test_repo_hygiene.py`, C# 160+Python 32 통과. §41 참고 |
 | v1.1.34 | 33차 심층 감사·디코딩 예외 비용/값 정제 | `TryDecodeStrictUtf8`(예외 없는 UTF-8 판정), `ReadAllLines` 공유 상태 불변, `SongInfoParser.SetText` 따옴표 규칙 통일, C# 164+Python 32 통과. §42 참고 |
+| v1.1.35 | 34차 심층 감사·규칙 단일화/스모크 진단 | `SongAssetRules.AudioFormat`/`GetAudioFormat`, `GetAudioType` 위임, `SmokeTest.DescribeHookFailures`, C# 173+Python 32 통과. §43 참고 |
 
 ---
 
@@ -879,3 +881,20 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 164/164, Python 32/32, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개). 게임 코드·훅 변경 없음. 인게임 실기 검증은 하지 않음(디코딩 결과는 기존 테스트 전부와 동일, 따옴표 정제는 순수 파서 단위 테스트로 확인).
+
+---
+
+## 43. 34차 심층 감사 기록 (2026-12-07, v1.1.35)
+
+범위: 같은 규칙이 두 파일에 나뉘어 있는 곳(에셋 확장자), 게임 업데이트 직후 진단 경로(스모크 테스트 결과 줄).
+
+**발견한 문제**
+- 음원 확장자 규칙이 `SongAssetRules.IsSupportedAudioExtension`(선별)과 `CustomSongEntry.GetAudioType`(로드)에 따로 있었음 — 로더의 `.oga`/`.aif`/`.aiff` 분기는 선별이 받지 않아 죽은 코드였고, 반대로 선별에만 확장자를 추가하면 `AudioType.UNKNOWN`으로 로드되는 불일치가 생길 구조.
+- 스모크 테스트는 핵심 파이프라인(노트·BGM·BGA·컨텍스트)만 판정 — 보조 훅이 `SafePatcher`에서 빠져도 결과 줄에는 드러나지 않음.
+
+**적용한 변경**
+- `SongAssetRules.AudioFormat` + `GetAudioFormat(ext)`를 단일 출처로, `IsOggExtension`/`IsSupportedAudioExtension`은 이를 위임, `GetAudioType`은 열거형 변환만. 테스트 9케이스(164 → **173개**).
+- `SmokeTest.DescribeHookFailures()`: `SafePatcher.LastReport`의 실패 목록을 결과 줄에 덧붙임. `rationale-and-design.md` ⑥·`update-playbook.md` 스모크 단계에 반영.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 32/32, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개). 훅 변경 없음. 인게임 실기 검증은 하지 않음(지원 확장자 집합 동일 — 로드 형식 결정만 같은 표로 옮김, 스모크 줄은 문자열 추가만).
