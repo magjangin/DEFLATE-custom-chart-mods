@@ -276,7 +276,8 @@ namespace DEFLATE_custom_chart.Core
                 string detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{clipName}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
                     + $" | BMS 노트 주입 {_injectedLaneEvents}개/{_injectedLanes}레인 (차트 {chartNotes}개{(notesOk ? "" : " ≠ 중복/누락!")}) · 라인바 {_injectedLineBars}개 · 드롭 {_injectedDropEvents}개 | 게임 AllNoteCount {allNoteCount} | 활성 노트 {activeNotes}"
                     + $" | BGA={(bgaOk ? "OK" : $"불일치('{videoUrl}')")} 영상오디오={videoAudio}"
-                    + $" | 컨텍스트={(contextOk ? "인게임" : "곡선택 잔류!")}";
+                    + $" | 컨텍스트={(contextOk ? "인게임" : "곡선택 잔류!")}"
+                    + DescribeHookFailures();
 
                 if (pass) MelonLogger.Msg($"[SmokeTest] PASS — {detail}");
                 else MelonLogger.Warning($"[SmokeTest] FAIL — {detail}");
@@ -285,6 +286,18 @@ namespace DEFLATE_custom_chart.Core
             {
                 MelonLogger.Warning($"[SmokeTest] FAIL: 인게임 점검 중 예외: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// SafePatcher가 적용하지 못한 훅을 결과 줄에 붙인다. 게임 업데이트 뒤 PASS여도 일부 기능(예: 드롭·세이브 차단)이 빠졌을 수 있어
+        /// 로그 첫머리의 요약을 따로 찾지 않고 한 줄에서 판단하게 한다(판정에는 영향 없음, v1.1.35).
+        /// </summary>
+        private static string DescribeHookFailures()
+        {
+            var report = SafePatcher.LastReport;
+            if (report == null) return string.Empty;
+            if (report.Failed.Count == 0) return $" | 훅 실패 0 (적용 {report.Applied})";
+            return $" | 훅 실패 {report.Failed.Count}개: {string.Join(", ", report.Failed)}";
         }
     }
 }

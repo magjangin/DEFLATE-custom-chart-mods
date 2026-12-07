@@ -589,6 +589,24 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(expected, SongAssetRules.BgaRank(fileName));
         }
 
+        [Theory]
+        [InlineData(".ogg", SongAssetRules.AudioFormat.OggVorbis)]
+        [InlineData(".OGG", SongAssetRules.AudioFormat.OggVorbis)]
+        [InlineData(".wav", SongAssetRules.AudioFormat.Wav)]
+        [InlineData(".Mp3", SongAssetRules.AudioFormat.Mpeg)]
+        [InlineData(".flac", SongAssetRules.AudioFormat.Unsupported)]
+        [InlineData(".oga", SongAssetRules.AudioFormat.Unsupported)]
+        [InlineData(".aiff", SongAssetRules.AudioFormat.Unsupported)]
+        [InlineData("", SongAssetRules.AudioFormat.Unsupported)]
+        [InlineData(null, SongAssetRules.AudioFormat.Unsupported)]
+        public void 음원_확장자_표는_선별과_로드_판정의_단일_출처다(string ext, SongAssetRules.AudioFormat expected)
+        {
+            Assert.Equal(expected, SongAssetRules.GetAudioFormat(ext));
+            // 선별 규칙이 받는 확장자 = 로드 시 형식이 정해지는 확장자 (예전엔 로더만 .oga/.aif/.aiff를 알았다)
+            Assert.Equal(expected != SongAssetRules.AudioFormat.Unsupported, SongAssetRules.IsSupportedAudioExtension(ext));
+            Assert.Equal(expected == SongAssetRules.AudioFormat.OggVorbis, SongAssetRules.IsOggExtension(ext));
+        }
+
         [Fact]
         public void HasBgmKeyword와_IsBetterBgmCandidate는_ogg_키워드_용량_우선순위를_지킨다()
         {
