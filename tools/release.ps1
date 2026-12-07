@@ -7,7 +7,10 @@
      + 문서 현행 마커·감사 기록 (python tools/bump_version.py --check; 버전 올리기는 python tools/bump_version.py x.y.z)
   2) dotnet test (tests/, 게임 불필요) → python unittest (tools/) → check_docs.py(문서 링크) → check_hook_targets.py → SignatureDumper 빌드 → dotnet build -c Release (경고 0 / 오류 0이어야 통과)
   3) dist\DEFLATE custom chart.dll 복사 + SHA256 + 릴리즈 노트 초안 생성
-  -Publish: main이 origin/main과 같고 작업 트리가 깨끗한지 확인 → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
+     (dist\의 이전 버전 release-notes-v*.md는 지운다 — 매 릴리스마다 손으로 지우던 것)
+  -Publish: gh 설치·로그인, main이 origin/main과 같고 작업 트리가 깨끗한지, 태그·릴리스가 로컬/원격에 없는지 확인
+            → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
+            (태그 푸시 후 gh release create만 실패했다면: gh release create v<버전> "dist\DEFLATE custom chart.dll" --notes-file dist\release-notes-v<버전>.md)
 
 .EXAMPLE
   .\tools\release.ps1
@@ -28,6 +31,14 @@ $modCs = Join-Path $root "DEFLATE custom chart\Core\DeflateMod.cs"
 $asmInfo = Join-Path $root "DEFLATE custom chart\Properties\AssemblyInfo.cs"
 $changelog = Join-Path $root "CHANGELOG.md"
 
+# 네이티브 명령의 stderr 줄은 PS 5.1에서 ErrorRecord로 감싸지고, 빈 줄은 "System.Management.Automation.RemoteException"으로
+# 찍힌다(unittest 출력 사이에 보이던 줄). 메시지 문자열로 풀어서 출력한다.
+function ConvertTo-OutputLine {
+    process {
+        if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+    }
+}
+
 # ── 1. 버전 일치 ──
 $modVer = ([regex]::Match((Get-Content $modCs -Raw), 'const string Version = "([0-9.]+)"')).Groups[1].Value
 $logVer = ([regex]::Match((Get-Content $changelog -Raw), '(?m)^## \[([0-9.]+)\]')).Groups[1].Value
@@ -43,8 +54,14 @@ Write-Host "버전 $modVer 확인 (DeflateMod / CHANGELOG / AssemblyInfo 일치)
 # 느린 dotnet test 전에 빠르게 실패시킨다 (같은 검사가 tools/test_bump_version.py로 CI에서도 돈다).
 $pyVersionCheck = Get-Command python -ErrorAction SilentlyContinue
 if ($pyVersionCheck) {
-    & $pyVersionCheck.Source (Join-Path $root "tools\bump_version.py") --check
-    if ($LASTEXITCODE -ne 0) { throw "버전 표기/문서 마커 불일치 (python tools/bump_version.py --check)" }
+    # Write-Host로 흘려 출력 순서를 다른 단계와 맞춘다(직접 쓰면 버퍼링 때문에 스크립트 끝에 찍혔다).
+    # stderr 줄이 Stop 예외가 되지 않도록 이 호출만 Continue로 두고 종료 코드로 판정한다(2b와 같은 이유).
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & $pyVersionCheck.Source (Join-Path $root "tools\bump_version.py") --check 2>&1 | ConvertTo-OutputLine | Write-Host
+    $versionCheckExit = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    if ($versionCheckExit -ne 0) { throw "버전 표기/문서 마커 불일치 (python tools/bump_version.py --check)" }
 }
 
 # ── 2a. 오프라인 단위 테스트 (게임 불필요, CI와 같은 테스트) ──
@@ -60,7 +77,7 @@ if ($pythonCmd) {
     # unittest는 진행/요약 결과를 stderr로 출력하므로 PS 5.1에서 ErrorActionPreference=Stop 예외로 취급되지 않도록 Continue 구간에서 종료 코드만 판정
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    $pyTestOut = & $pythonCmd.Source -m unittest discover -s (Join-Path $root "tools") -p "test_*.py" 2>&1 | ForEach-Object { "$_" }
+    $pyTestOut = & $pythonCmd.Source -m unittest discover -s (Join-Path $root "tools") -p "test_*.py" 2>&1 | ConvertTo-OutputLine
     $pyTestExit = $LASTEXITCODE
     $ErrorActionPreference = $prevEap
     $pyTestOut | Write-Host
@@ -118,6 +135,10 @@ $section
 "@
 $notesFile = Join-Path $dist "release-notes-$tag.md"
 Set-Content -Path $notesFile -Value $notes -Encoding utf8
+# 이전 버전 노트 초안 정리 (dist/는 gitignore 대상이라 쌓이기만 했다)
+Get-ChildItem -Path $dist -Filter "release-notes-v*.md" |
+    Where-Object { $_.Name -ne "release-notes-$tag.md" } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "정리: $($_.Name)" }
 Write-Host "생성: $distDll"
 Write-Host "생성: $notesFile"
 
@@ -129,9 +150,14 @@ if (-not $Publish) { return }
 # 이 구간은 Continue로 두고 성공 여부는 종료 코드로만 판정한다.
 $ErrorActionPreference = "Continue"
 function Invoke-Native([string]$what, [scriptblock]$cmd) {
-    & $cmd 2>&1 | ForEach-Object { "$_" } | Write-Host
+    & $cmd 2>&1 | ConvertTo-OutputLine | Write-Host
     if ($LASTEXITCODE -ne 0) { throw "$what 실패 (종료 코드 $LASTEXITCODE)" }
 }
+
+# 태그를 푸시한 뒤에 gh가 없거나 로그아웃 상태로 드러나면 "태그만 있고 릴리스는 없는" 반쪽 상태가 남는다.
+# 되돌릴 수 없는 단계(태그 푸시) 전에 gh를 먼저 확인한다.
+if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "gh(GitHub CLI)가 없습니다. 설치 후 gh auth login을 하세요." }
+Invoke-Native "gh auth status" { gh auth status }
 
 Invoke-Native "git fetch" { git fetch origin main }
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
@@ -139,6 +165,9 @@ if ($branch -ne "main") { throw "main 브랜치에서 실행하세요 (현재 $b
 if ((git rev-parse HEAD).Trim() -ne (git rev-parse origin/main).Trim()) { throw "main이 origin/main과 다릅니다. pull/push 후 다시 실행하세요." }
 if (git status --porcelain --untracked-files=no) { throw "작업 트리가 깨끗하지 않습니다." }
 if (git tag --list $tag) { throw "태그 $tag 가 이미 있습니다. 세 곳의 버전을 먼저 올리세요." }
+if (git ls-remote --tags origin "refs/tags/$tag") { throw "원격에 태그 $tag 가 이미 있습니다(다른 PC에서 게시됨?). 버전을 올리세요." }
+gh release view $tag 2>&1 | Out-Null
+if ($LASTEXITCODE -eq 0) { throw "GitHub 릴리스 $tag 가 이미 있습니다." }
 
 Invoke-Native "git tag" { git tag -a $tag -m "DEFLATE Custom Chart $tag" }
 Invoke-Native "git push (태그)" { git push origin $tag }
