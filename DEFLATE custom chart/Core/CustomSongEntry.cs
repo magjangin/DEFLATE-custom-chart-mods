@@ -418,22 +418,18 @@ namespace DEFLATE_custom_chart.Core
             MelonLogger.Warning($"[커스텀 곡] '{FolderName}' 커버가 {width}x{height}로 큽니다(메모리 약 {mb}MB, 곡 목록 진입 때 디코딩 지연). 1024x1024 이하로 줄이는 것을 권장합니다.");
         }
 
+        /// <summary>확장자 판정은 <see cref="SongAssetRules.GetAudioFormat"/>(BGM 선별과 같은 표)에 맡기고 Unity 열거형으로만 옮긴다.</summary>
         private static AudioType GetAudioType(string filePath)
         {
             if (string.IsNullOrEmpty(filePath)) return AudioType.UNKNOWN;
-            string ext = Path.GetExtension(filePath).ToLowerInvariant();
-            switch (ext)
+            switch (SongAssetRules.GetAudioFormat(Path.GetExtension(filePath)))
             {
-                case ".ogg":
-                case ".oga":
+                case SongAssetRules.AudioFormat.OggVorbis:
                     return AudioType.OGGVORBIS;
-                case ".wav":
+                case SongAssetRules.AudioFormat.Wav:
                     return AudioType.WAV;
-                case ".mp3":
+                case SongAssetRules.AudioFormat.Mpeg:
                     return AudioType.MPEG;
-                case ".aif":
-                case ".aiff":
-                    return AudioType.AIFF;
                 default:
                     return AudioType.UNKNOWN;
             }
