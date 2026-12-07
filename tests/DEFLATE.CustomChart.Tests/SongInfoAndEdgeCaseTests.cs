@@ -155,6 +155,36 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("ez.bms", info.EasyChart);
             Assert.Null(info.NormalChart);
         }
+
+        [Fact]
+        public void 제목_아티스트_등_문자열_값도_양끝_따옴표를_벗긴다()
+        {
+            // v1.1.33까지는 차트 경로만 벗겨 `제목 : "My Song"`이 따옴표째 곡 목록에 표시됐다.
+            var info = Parse(
+                "title = \"My Song\"",
+                "subtitle : 'Remix'",
+                "artist = \"  화영왕  \"",
+                "album : 'Vol.1'",
+                "BGA 아티스트 = \"영상팀\"",
+                "mapper : \"m2\"");
+
+            Assert.Equal("My Song", info.Title);
+            Assert.Equal("Remix", info.SubTitle);
+            Assert.Equal("화영왕", info.Artist);
+            Assert.Equal("Vol.1", info.Album);
+            Assert.Equal("영상팀", info.BgaAuthor);
+            Assert.Equal("m2", info.ChartAuthor);
+        }
+
+        [Fact]
+        public void 빈_따옴표_문자열_값은_앞의_값을_지우지_않고_짝없는_따옴표는_유지한다()
+        {
+            var info = Parse("title = 본제", "title = \"\"", "artist = \"A", "album = 'B\"");
+
+            Assert.Equal("본제", info.Title);
+            Assert.Equal("\"A", info.Artist);
+            Assert.Equal("'B\"", info.Album);
+        }
     }
 
     /// <summary>기존 테스트가 다루지 않던 BMS 파서 경로.</summary>
