@@ -31,6 +31,8 @@ namespace DEFLATE_custom_chart.Core
     /// <item>제목 / 아티스트·작곡 / 앨범 / 매퍼·채보·제작자 / 난이도(easy·ez·이지, normal·nm·노멀·노말, hard·hd·하드).</item>
     /// </list>
     /// 같은 항목이 여러 번 나오면 마지막 값을 씁니다. 값이 빈 줄과 알 수 없는 키(예: <c>난이도 : easy, normal, hard</c>)는 무시합니다.
+    /// 문자열 값(제목·부제·아티스트·앨범·BGA 제작자·매퍼·차트 경로)은 양끝을 감싼 따옴표 한 쌍을 벗깁니다(v1.1.34부터 차트 경로 외 항목도).
+    /// 벗긴 뒤 비면(<c>제목 : ""</c>) 그 줄은 무시해 앞의 값을 지우지 않습니다.
     /// </summary>
     public static class SongInfoParser
     {
@@ -75,13 +77,20 @@ namespace DEFLATE_custom_chart.Core
             return val;
         }
 
+        /// <summary>따옴표를 벗긴 값이 비어 있지 않을 때만 대상에 넣는다(빈 따옴표가 앞의 유효 값을 지우지 않게).</summary>
+        private static void SetText(ref string target, string val)
+        {
+            string cleaned = TrimQuotes(val);
+            if (!string.IsNullOrEmpty(cleaned)) target = cleaned;
+        }
+
         private static bool Has(string key, string word) => key.IndexOf(word, StringComparison.Ordinal) >= 0;
 
         private static void Apply(SongInfo info, string key, string val)
         {
             if (Has(key, "subtitle") || Has(key, "sub title") || Has(key, "부제"))
             {
-                info.SubTitle = val;
+                SetText(ref info.SubTitle, val);
                 return;
             }
 
@@ -99,26 +108,15 @@ namespace DEFLATE_custom_chart.Core
             bool isNormalChart = isChartKeyword && HasDifficultyKeyword(key, NormalDifficultyKeywords);
             bool isHardChart = isChartKeyword && HasDifficultyKeyword(key, HardDifficultyKeywords);
 
-            if (isEasyChart)
-            {
-                string cleaned = TrimQuotes(val);
-                if (cleaned.Length > 0) info.EasyChart = cleaned;
-            }
-            else if (isNormalChart)
-            {
-                string cleaned = TrimQuotes(val);
-                if (cleaned.Length > 0) info.NormalChart = cleaned;
-            }
-            else if (isHardChart)
-            {
-                string cleaned = TrimQuotes(val);
-                if (cleaned.Length > 0) info.HardChart = cleaned;
-            }
-            else if (Has(key, "제목") || Has(key, "title")) info.Title = val;
-            else if (isBgaKey) info.BgaAuthor = val;
-            else if (Has(key, "아티스트") || Has(key, "artist") || Has(key, "작곡") || Has(key, "composer")) info.Artist = val;
-            else if (Has(key, "앨범") || Has(key, "album")) info.Album = val;
-            else if (Has(key, "매퍼") || Has(key, "mapper") || Has(key, "채보") || Has(key, "charter") || Has(key, "제작자") || Has(key, "maker")) info.ChartAuthor = val;
+            if (isEasyChart) SetText(ref info.EasyChart, val);
+            else if (isNormalChart) SetText(ref info.NormalChart, val);
+            else if (isHardChart) SetText(ref info.HardChart, val);
+            // 예전에는 차트 경로만 따옴표를 벗겨 `제목 : "My Song"`이 따옴표째 곡 목록에 표시됐다(v1.1.34 통일).
+            else if (Has(key, "제목") || Has(key, "title")) SetText(ref info.Title, val);
+            else if (isBgaKey) SetText(ref info.BgaAuthor, val);
+            else if (Has(key, "아티스트") || Has(key, "artist") || Has(key, "작곡") || Has(key, "composer")) SetText(ref info.Artist, val);
+            else if (Has(key, "앨범") || Has(key, "album")) SetText(ref info.Album, val);
+            else if (Has(key, "매퍼") || Has(key, "mapper") || Has(key, "채보") || Has(key, "charter") || Has(key, "제작자") || Has(key, "maker")) SetText(ref info.ChartAuthor, val);
             else if (EasyKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.EasyLevel = v; }
             else if (NormalKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.NormalLevel = v; }
             else if (HardKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.HardLevel = v; }

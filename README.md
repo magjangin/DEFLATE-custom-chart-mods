@@ -73,6 +73,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 
 - `앨범 아티스트`(album artist)는 무시합니다(곡 아티스트를 덮어쓰지 않게).
 - `#` 또는 `//`로 시작하는 주석 줄은 무시합니다.
+- 값을 따옴표로 감싸도 됩니다(`제목 : "My Song"` → `My Song`, 작은따옴표도 동일). 빈 따옴표(`""`)는 무시해 앞에 적은 값을 지우지 않습니다.
 - 메모장 ANSI(CP949)·UTF-8 모두 읽습니다.
 
 3. 첫 실행 시 `savecustomkey/config.txt`가 만들어집니다. 아래 [설정](#설정-savecustomkeyconfigtxt)을 참고하세요.
@@ -106,7 +107,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 게임 설치 경로는 `.csproj`의 `GameDir` 속성 하나로 지정합니다 (기본값 `H:\steam\steamapps\common\DEFLATE\`). 다른 경로면 `dotnet build -p:GameDir=<게임 폴더>\`로 덮어쓰세요.
 - 참조 DLL은 `MelonLoader/Il2CppAssemblies/`에서 가져옵니다. 이 폴더는 MelonLoader 설치(또는 버전 업그레이드) 후 게임을 **한 번 실행해야** 생성됩니다.
 - 빌드가 끝나면 `DeployToMods` 타깃이 `<GameDir>Mods\`로 DLL을 복사합니다.
-- 단위 테스트(게임 불필요): `dotnet test tests/DEFLATE.CustomChart.Tests` (**160개**) 및 Python 툴링 단위 테스트(`python -m unittest discover -s tools -p "test_*.py"`, **32개**). GitHub Actions가 PR마다 두 테스트 스위트·`SignatureDumper` 빌드·`tools/*.py` 문법 검사·문서 링크(`check_docs.py`)·버전 마커 검사를 돌리며, `tools/release.ps1`은 빌드 전에 버전·문서 마커 일치(`python tools/bump_version.py --check`)·C#/Python 단위 테스트·`check_hook_targets.py` 대조(`Decompiled/` 존재 시)·`SignatureDumper` 빌드를 함께 실행합니다.
+- 단위 테스트(게임 불필요): `dotnet test tests/DEFLATE.CustomChart.Tests` (**164개**) 및 Python 툴링 단위 테스트(`python -m unittest discover -s tools -p "test_*.py"`, **32개**). GitHub Actions가 PR마다 두 테스트 스위트·`SignatureDumper` 빌드·`tools/*.py` 문법 검사·문서 링크(`check_docs.py`)·버전 마커 검사를 돌리며, `tools/release.ps1`은 빌드 전에 버전·문서 마커 일치(`python tools/bump_version.py --check`)·C#/Python 단위 테스트·`check_hook_targets.py` 대조(`Decompiled/` 존재 시)·`SignatureDumper` 빌드를 함께 실행합니다.
 - 게임 업데이트 후 훅이 깨질지 미리 보기: SignatureDumper로 `Decompiled/`를 다시 만든 뒤 `python tools/check_hook_targets.py`.
 
 ## 릴리즈
