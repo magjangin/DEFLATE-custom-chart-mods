@@ -115,6 +115,47 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void 엄격_UTF8_판정은_예외_없이_유효성을_가린다()
+        {
+            Assert.True(TextDecoder.TryDecodeStrictUtf8(Encoding.UTF8.GetBytes("홀드 ♪ 曲"), out string ok));
+            Assert.Equal("홀드 ♪ 曲", ok);
+
+            Assert.True(TextDecoder.TryDecodeStrictUtf8(new byte[0], out string empty));
+            Assert.Equal(string.Empty, empty);
+
+            // CP949 한글·잘린 멀티바이트·서로게이트 인코딩(CESU)·과잉 길이 인코딩은 모두 거부
+            Assert.False(TextDecoder.TryDecodeStrictUtf8(Encoding.GetEncoding(949).GetBytes("화영왕"), out _));
+            Assert.False(TextDecoder.TryDecodeStrictUtf8(new byte[] { 0x41, 0xED, 0x95 }, out _));
+            Assert.False(TextDecoder.TryDecodeStrictUtf8(new byte[] { 0xED, 0xA0, 0x80 }, out _));
+            Assert.False(TextDecoder.TryDecodeStrictUtf8(new byte[] { 0xC0, 0xAF }, out _));
+            Assert.False(TextDecoder.TryDecodeStrictUtf8(null, out _));
+        }
+
+        [Fact]
+        public void ReadAllLines_out_오버로드는_공유_LastEncodingName을_바꾸지_않는다()
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "deflate_textdecoder_" + System.Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                System.IO.File.WriteAllBytes(path, Encoding.GetEncoding(949).GetBytes("제목=테스트\r\n아티스트=화영왕\r\n"));
+                TextDecoder.Decode(Encoding.GetEncoding(932).GetBytes("#TITLE 曲名"), TextDecoder.Preference.Chart);
+                Assert.Equal("shift_jis", TextDecoder.LastEncodingName);
+
+                string[] lines = TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean, out string enc);
+                Assert.Equal(new[] { "제목=테스트", "아티스트=화영왕" }, lines);
+                Assert.Equal("ks_c_5601-1987", enc);
+                Assert.Equal("shift_jis", TextDecoder.LastEncodingName);
+
+                Assert.Equal(lines, TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
+                Assert.Equal("shift_jis", TextDecoder.LastEncodingName);
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+
+        [Fact]
         public void 스레드_안전_Decode_오버로드가_인코딩_이름을_정확히_반환한다()
         {
             byte[] utf8 = Encoding.UTF8.GetBytes("#TITLE 테스트");

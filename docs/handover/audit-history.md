@@ -42,6 +42,7 @@
 > **v1.1.31 (2026-12-06, 30차 심층 감사):** 문서 상대 링크·GitHub 앵커 검사 `tools/check_docs.py`(+테스트 7개) 신설, CI에 문서 링크·버전 마커 검사 단계 추가, `release.ps1` 문서 게이트 · `docs/README.md` 함정 수 정정 · C# 159/159 + Python 27/27 통과. §39 참고.
 > **v1.1.32 (2026-12-06, 31차 심층 감사):** `CustomSongLibrary` 인덱스 미스 선형 탐색 제거(순정 곡 `IsTrackUnlockedOrFree`마다 O(곡 수))·동명 곡 목록 인덱스 · 로딩 씬 UI 주입 조기 반환 · `ValueConversionHelper.ToInvariantString`·별 표시 `InvariantCulture` · 스모크 코루틴 `NowIndex` 보호 · C# 160/160 + Python 27/27 통과. §40 참고.
 > **v1.1.33 (2026-12-06, 32차 심층 감사):** `check_hook_targets.py` `PARAM_TYPE`/`ARGS_AMBIGUOUS`/이름 바인딩 목록 · v1.1.27의 `SetSelected`/`EnsureAudioSourceBound` `__args` 전환 되돌림(설계 ⑧ 의도적 예외) · 제어 문자 위생 테스트 · C# 160/160 + Python 32/32 통과. §41 참고.
+> **v1.1.34 (2026-12-07, 33차 심층 감사):** `TextDecoder` 엄격 UTF-8 판정을 예외 기반 → `Utf8.ToUtf16` 상태 코드로 · `ReadAllLines`의 공유 `LastEncodingName` 변경 제거(`out` 오버로드) · info.txt 문자열 값 따옴표 정제 통일 · C# 164/164 + Python 32/32 통과. §42 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -96,6 +97,7 @@
 | v1.1.31 | 30차 심층 감사·문서 무결성 | `check_docs.py` 상대 링크/앵커 검사(한글 슬러그·중복·줄 번호), CI 문서·버전 게이트, `release.ps1` 문서 단계, 문서 수치 정정, C# 159+Python 27 통과. §39 참고 |
 | v1.1.32 | 31차 심층 감사·순정 곡 경로 병목/문화권 | `CustomSongLibrary` 선형 폴백 제거·제목→동명 곡 목록 인덱스(사본 재사용 O(N²)→O(N)), 로딩 씬 조기 반환, 문자열 변환/별 표시 `InvariantCulture`, `SmokeTest` 코루틴 보호, C# 160+Python 27 통과. §40 참고 |
 | v1.1.33 | 32차 심층 감사·훅 타입 검사 | `PARAM_TYPE`/`ARGS_AMBIGUOUS`/`name_bound`, v1.1.27 두 훅 이름 바인딩 복원, `test_repo_hygiene.py`, C# 160+Python 32 통과. §41 참고 |
+| v1.1.34 | 33차 심층 감사·디코딩 예외 비용/값 정제 | `TryDecodeStrictUtf8`(예외 없는 UTF-8 판정), `ReadAllLines` 공유 상태 불변, `SongInfoParser.SetText` 따옴표 규칙 통일, C# 164+Python 32 통과. §42 참고 |
 
 ---
 
@@ -858,3 +860,22 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0, C# 160/160, Python 32/32, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개). 인게임 실기 검증은 하지 않음(두 훅은 v1.1.26까지 실기 검증된 형태로 복원).
+
+---
+
+## 42. 33차 심층 감사 기록 (2026-12-07, v1.1.34)
+
+범위: 곡 스캔·차트 로드마다 도는 텍스트 디코딩 경로의 예외 비용, 공유 정적 상태, info.txt 값 정제 규칙의 일관성.
+
+**발견한 문제**
+- `TextDecoder.Decode`의 엄격 UTF-8 판정이 예외 기반 — Shift-JIS/CP949 파일마다 `DecoderFallbackException`이 던져지고 잡힘(일본어 BMS가 많은 `hwa/`에서 스캔 시간에 비례하는 불필요한 비용, 디버거 첫 예외 중단도 유발).
+- `ReadAllLines`가 `Decode(bytes, pref)`를 거쳐 공유 정적 `LastEncodingName`을 덮어씀 — v1.1.2x에서 `out` 오버로드로 옮긴 BMS 로더와 달리 info.txt·config.txt 로더는 여전히 공유 상태를 건드렸음.
+- `SongInfoParser`가 차트 경로에만 `TrimQuotes`를 적용 — 같은 파일 안에서 값 정제 규칙이 키마다 달랐음.
+
+**적용한 변경**
+- `TextDecoder.TryDecodeStrictUtf8`(`Utf8.ToUtf16`, `replaceInvalidSequences: false`) 신설, 미사용 `StrictUtf8` 필드 제거.
+- `ReadAllLines(path, pref, out encodingName)` 추가, 기존 오버로드는 이를 위임(공유 상태 불변).
+- `SongInfoParser.SetText`로 문자열 키 9개(제목·부제·아티스트·앨범·BGA·매퍼·차트 3개) 정제 규칙 통일, 테스트 4개 추가(160 → **164개**). README info.txt 형식에 따옴표 규칙 명시.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 164/164, Python 32/32, `check_hook_targets.py` 문제 0건(65훅: `63 OK / 2 SKIP`, 이름 바인딩 5개). 게임 코드·훅 변경 없음. 인게임 실기 검증은 하지 않음(디코딩 결과는 기존 테스트 전부와 동일, 따옴표 정제는 순수 파서 단위 테스트로 확인).
