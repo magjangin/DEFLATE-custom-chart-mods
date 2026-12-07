@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.36] - 2026-12-07
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 릴리스 스크립트 사전 점검 · 저장소 위생 검사 확장 · 인수인계 문서 최종 정리
+- **`tools/release.ps1` 되돌릴 수 없는 단계 전 사전 점검:**
+  - 태그를 푸시한 뒤에야 gh 미설치·로그아웃·같은 이름의 릴리스가 드러나면 "태그만 있고 릴리스는 없는" 반쪽 상태가 남았음. `-Publish`는 이제 태그 생성 전에 `gh` 존재·`gh auth status`·원격 태그(`git ls-remote --tags`)·기존 GitHub 릴리스(`gh release view`)를 확인. 태그 푸시 뒤 `gh release create`만 실패했을 때의 수동 복구 명령을 도움말에 적음.
+  - `dist/`의 이전 버전 `release-notes-v*.md`를 자동 정리(매 릴리스마다 손으로 지우던 것).
+  - 네이티브 명령 stderr를 `ConvertTo-OutputLine`으로 풀어 출력 — PS 5.1에서 빈 stderr 줄이 `System.Management.Automation.RemoteException`으로 찍히던 문제와, `bump_version.py --check` 결과가 버퍼링 때문에 스크립트 맨 끝에 찍히던 순서 문제 수정.
+- **릴리스 스크립트 정적 검사 (`tools/test_release_script.py`, 5개):** CI에서 실행할 수 없는 `release.ps1`의 핵심 순서(사전 점검 → 태그 생성 → 태그 푸시 → 릴리스 생성, 품질 관문 → `-warnaserror` 빌드, DLL만 첨부)를 주석을 뺀 코드 줄 기준으로 고정.
+- **저장소 위생 검사 확장 (`tools/test_repo_hygiene.py`, 2 → 6개):** 짝 없는 CR(`\r\r\n` — CRLF 파일에 LF 기준 치환을 하다 v1.1.34 작업 중 실제로 생김, `splitlines` 기반 기존 검사로는 안 잡힘)과 BOM 없는 비 ASCII `.ps1`(Windows PowerShell 5.1이 CP949로 읽어 한글이 깨짐)을 검사.
+- **인수인계 문서:** `AGENTS.md`에 텍스트 편집 위생 규칙(셸 heredoc 이스케이프 함정과 검사 도구), `environment-and-build.md` 릴리스 절에 사전 점검·복구 절차 반영.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`, 32 → 41: 릴리스 스크립트 5·위생 4) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건 (총 **65개** 훅: `63 OK / 2 SKIP`, 이름 바인딩 5개), `release.ps1` PowerShell 파서 오류 0.
+
 ## [1.1.35] - 2026-12-07
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
