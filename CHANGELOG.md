@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.54] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SmokeTest`·`SteamManifestParser` null 가드 및 IL2CPP 속성 조회 캐싱
+- **`Core/SmokeTest.cs` 안전성 보강:**
+  - `ProbeInGame`에서 `activeChart.Notes != null` 가드를 추가하고, `controller.videoPlayer`를 로컬 변수로 한 번만 조회해 중복 IL2CPP 마샬링을 제거.
+- **`Core/SteamManifestParser.cs` 경계 방어:**
+  - `IsUpdatePending`에서 `currentBuildId`가 비어 있을 때 오탐이 나지 않도록 `!string.IsNullOrEmpty(currentBuildId)` 가드를 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.53] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
