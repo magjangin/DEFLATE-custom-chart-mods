@@ -1066,3 +1066,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 174/174, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 55. 46차 심층 감사 기록 (2026-12-10, v1.1.47)
+
+범위: `Core/Bms/BmsParser.cs` 샘플레이트·경로·소문자 채널 경계 방어.
+
+**적용한 변경**
+- `Parse`에서 `targetSampleRate <= 0` 입력 시 `44100`으로 보정.
+- `ParseFile`의 `string.IsNullOrWhiteSpace` 가드 및 `ParseLine` 채널 코드 대문자 정규화(`ToUpperInvariantIfNeeded`) 추가.
+- `BmsParserTests`에 단위 테스트 1건 추가(총 175개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
