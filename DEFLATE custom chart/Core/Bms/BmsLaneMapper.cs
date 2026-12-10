@@ -97,14 +97,21 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>킥·스네어 키음 이름 키워드. 홀드 키음("홀드 시작")처럼 한글 이름도 받는다(v1.1.3~).</summary>
         private static readonly string[] KickSnareKeywords = { "kick", "snare", "킥", "스네어" };
 
+        private static ReadOnlySpan<char> GetFileNameWithoutExtensionSpan(string path)
+        {
+            ReadOnlySpan<char> fileName = Path.GetFileName(path.AsSpan());
+            int dot = fileName.LastIndexOf('.');
+            return dot >= 0 ? fileName.Slice(0, dot) : fileName;
+        }
+
         /// <summary>키음 파일명이 킥·스네어 계열인지 (이름에 kick/snare/킥/스네어 포함, 대소문자 무시).</summary>
         public static bool IsKickSnareKeysound(string keysoundFile)
         {
             if (string.IsNullOrEmpty(keysoundFile)) return false;
-            string name = Path.GetFileNameWithoutExtension(keysoundFile);
+            ReadOnlySpan<char> name = GetFileNameWithoutExtensionSpan(keysoundFile);
             foreach (var kw in KickSnareKeywords)
             {
-                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                if (name.IndexOf(kw.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0) return true;
             }
             return false;
         }
@@ -127,10 +134,10 @@ namespace DEFLATE_custom_chart.Core.Bms
         public static string FindKickSnareLaneHint(string keysoundFile)
         {
             if (string.IsNullOrEmpty(keysoundFile)) return null;
-            string name = Path.GetFileNameWithoutExtension(keysoundFile);
+            ReadOnlySpan<char> name = GetFileNameWithoutExtensionSpan(keysoundFile);
             foreach (var lane in KickSnareByColumn)
             {
-                if (name.IndexOf(lane, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (name.IndexOf(lane.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     return lane;
                 }

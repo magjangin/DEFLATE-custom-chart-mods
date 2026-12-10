@@ -169,7 +169,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         {
             if (string.IsNullOrEmpty(laneId)) return EmptyNotes;
 
-            if (_notesByLane.Count == 0 && Notes.Count > 0)
+            if (_notesByLane.Count == 0 && Notes != null && Notes.Count > 0)
             {
                 RebuildLaneIndex();
             }
@@ -181,6 +181,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         public void RebuildLaneIndex()
         {
             _notesByLane.Clear();
+            if (Notes == null) return;
             foreach (var note in Notes)
             {
                 if (note == null) continue;
