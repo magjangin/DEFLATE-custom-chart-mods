@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.47] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `BmsParser` 샘플레이트·채널 정규화·경로 경계 가드 보강
+- **`Core/Bms/BmsParser.cs` 경계 방어:**
+  - `Parse(content, targetSampleRate)`에서 `targetSampleRate <= 0`이 들어오면 기본 `44100`으로 안전 보정해 0 샘플/나눗셈 이상을 차단.
+  - `ParseFile`에 `string.IsNullOrWhiteSpace(filePath)` 명시적 가드 추가.
+  - `ParseLine`의 채널 코드 추출(`line.Substring(4, 2)`)에 `ToUpperInvariantIfNeeded`를 적용해 소문자 16진 채널(`1a`, `5a` 등) 정규화 일관성 확보.
+- **`tests/DEFLATE.CustomChart.Tests`:** 0/음수 샘플레이트 폴백 및 빈 파일 경로 예외 검증 테스트 1건 추가(총 **175개**).
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.46] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
