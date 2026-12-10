@@ -1280,3 +1280,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 71. 62차 심층 감사 기록 (2026-12-11, v1.1.63)
+
+범위: `Hooks/SongInjectorHooks.cs`, `Hooks/SongListHooks.cs` 복제 null 가드 및 `DiffCtrl`/`GameData` 직접 경로 점검.
+
+**적용한 변경**
+- `SongInjectorHooks`: `CreateTrackBlock`에 `sourceGo`/`sourceTr`/`entry` null 가드 및 `entry.Meta?.Title` 예외 로그 방어, `ScanOriginalTracks` `Ordinal` 비교 통일.
+- `SongListHooks`: `ReadDiffCtrlDifficulty`에 `() => diffCtrl.myDifficulty` 직접 경로 복구, `GotoSceneData` Prefix `gameData` 단일 조회.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

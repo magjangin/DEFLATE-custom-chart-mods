@@ -177,7 +177,7 @@ namespace DEFLATE_custom_chart.Hooks
                 foreach (var track in tracks)
                 {
                     if (track == null || track.gameObject == null) continue;
-                    if (track.gameObject.name.Contains(CloneNameMarker)) continue;
+                    if (track.gameObject.name.IndexOf(CloneNameMarker, StringComparison.Ordinal) >= 0) continue;
 
                     string title = Il2CppReflectionHelper.GetValueResilient(track, () => track.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
                     if (CustomSongLibrary.HasCustomTitle(title))
@@ -219,12 +219,17 @@ namespace DEFLATE_custom_chart.Hooks
         /// <summary>원본 블록을 복제해 커스텀 곡 하나의 메타데이터/커버를 입힌 새 MainTrackListBlock을 만듭니다.</summary>
         private static MainTrackListBlock CreateTrackBlock(MainTrackListBlock sourceBlock, CustomTrackWrapper sourceWrapper, CustomSongEntry entry)
         {
+            if (sourceBlock == null || sourceWrapper == null || entry == null) return null;
+            var sourceGo = sourceBlock.gameObject;
+            var sourceTr = sourceBlock.transform;
+            if (sourceGo == null || sourceTr == null) return null;
+
             GameObject cloneGO = null;
             try
             {
                 // 1) 원본 GameObject 복제
-                cloneGO = UnityEngine.Object.Instantiate(sourceBlock.gameObject, sourceBlock.transform.parent);
-                cloneGO.name = $"{sourceBlock.gameObject.name}{CloneNameMarker}{entry.FolderName}";
+                cloneGO = UnityEngine.Object.Instantiate(sourceGo, sourceTr.parent);
+                cloneGO.name = $"{sourceGo.name}{CloneNameMarker}{entry.FolderName}";
 
                 var cloneBlock = Il2CppReflectionHelper.SafeCast<MainTrackListBlock>(cloneGO.GetComponent<MainTrackListBlock>());
                 if (cloneBlock == null)
@@ -295,7 +300,7 @@ namespace DEFLATE_custom_chart.Hooks
             }
             catch (Exception ex)
             {
-                MelonLogger.Error($"[곡 목록 주입] '{entry.Meta.Title}' 사본 생성 중 예외: {ex.Message}");
+                MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본 생성 중 예외: {ex.Message}");
                 // 반쯤 만들어진 사본이 곡 목록 UI에 남지 않도록 지운다.
                 if (cloneGO != null) UnityEngine.Object.Destroy(cloneGO);
                 return null;
