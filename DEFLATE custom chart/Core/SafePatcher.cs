@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
@@ -51,9 +50,7 @@ namespace DEFLATE_custom_chart.Core
             List<Type> patchTypes;
             try
             {
-                patchTypes = AccessTools.GetTypesFromAssembly(assembly)
-                    .Where(t => t != null && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0)
-                    .ToList();
+                patchTypes = FilterHarmonyPatchTypes(AccessTools.GetTypesFromAssembly(assembly));
             }
             catch (ReflectionTypeLoadException rtlex)
             {
@@ -65,9 +62,7 @@ namespace DEFLATE_custom_chart.Core
                         if (lex != null) MelonLogger.Error($"  - {lex.GetType().Name}: {lex.Message}");
                     }
                 }
-                patchTypes = (rtlex.Types ?? Array.Empty<Type>())
-                    .Where(t => t != null && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0)
-                    .ToList();
+                patchTypes = FilterHarmonyPatchTypes(rtlex.Types);
             }
             catch (Exception ex)
             {
@@ -202,6 +197,21 @@ namespace DEFLATE_custom_chart.Core
             {
                 MelonLogger.Warning($"[SafePatcher] 헬퍼 사전 검사 중 예외: {ex.Message}");
             }
+        }
+
+        private static List<Type> FilterHarmonyPatchTypes(Type[] types)
+        {
+            var result = new List<Type>();
+            if (types == null) return result;
+            for (int i = 0; i < types.Length; i++)
+            {
+                var t = types[i];
+                if (t != null && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0)
+                {
+                    result.Add(t);
+                }
+            }
+            return result;
         }
 
         private static string DescribeType(Type type)
