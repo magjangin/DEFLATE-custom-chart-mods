@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.37] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 훅 사전 가드 보강 · 샘플 역전 방어 · 커버 텍스처 생존 검사
+- **Harmony `Prepare()` 사전 대상 검사 보강 (`InGameRhythmHooks`, `SongListHooks`):**
+  - `RhythmGameController_ChangeDrumMode_Patch`·`RhythmGameController_ChangeDrumModeScore_Patch`·`MainTrackList_GoToTrack_Patch`·`TrackListBlockCtrl_OnPointerClick_Patch`에 `Il2CppReflectionHelper.HasPatchTarget(...)`를 추가해 `LogLevel=3`에서도 대상 메서드 소실 시 사전 경고를 남기고 안전하게 건너뛰도록 보강.
+  - `CoverArtController_Initialize_Patch`에 `Prepare()` 가드를 추가하고, `TrackListBlockCtrl_OnPointerClick_Patch`의 `UniqueID` 직접 읽기를 `Il2CppReflectionHelper.GetValueResilient`로 통일.
+- **BMS 레인 샘플 역전·음수 방어 & 커버 텍스처 생존 검사 (`InGameRhythmHooks`, `CustomSongEntry`):**
+  - `BuildBmsLaneEvents`에서 계산된 `startSample < 0` 및 `endSample < startSample` 역전 케이스를 클램프하여 손상된 롱노트/음수 타이밍에서도 게임 이벤트가 깨지지 않도록 방어.
+  - `CustomSongEntry.LoadCoverSprite()`에서 캐시된 `CoverSprite`의 `texture` 파괴 여부(`CoverSprite.texture != null`)까지 검사해 씬 전환 후 빈 텍스처가 재사용되는 현상을 방지.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.36] - 2026-12-07
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

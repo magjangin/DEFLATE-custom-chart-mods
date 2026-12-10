@@ -367,7 +367,8 @@ namespace DEFLATE_custom_chart.Core
 
         public Sprite LoadCoverSprite()
         {
-            if (CoverSprite != null) return CoverSprite;
+            if (CoverSprite != null && CoverSprite.texture != null) return CoverSprite;
+            CoverSprite = null;
             if (string.IsNullOrEmpty(CoverFilePath) || !File.Exists(CoverFilePath)) return null;
 
             Texture2D tex = null;
