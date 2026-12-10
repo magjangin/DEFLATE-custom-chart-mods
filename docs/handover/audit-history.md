@@ -1185,3 +1185,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 176/176, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 64. 55차 심층 감사 기록 (2026-12-11, v1.1.56)
+
+범위: `Core/Bms/BmsData.cs`, `Core/Bms/BmsLaneMapper.cs` 레인 인덱싱 캐시 무효화 및 `ResolveLaneId` 우선순위 점검.
+
+**적용한 변경**
+- `BmsChart.GetNotesForLane`: `_indexedNotesRef`·`_indexedNotesCount` 추적으로 유효 레인 노트가 0개일 때 매 호출 `RebuildLaneIndex()` 반복 실행 제거 및 `Notes` 교체·변경 시 자동 재인덱싱 적용.
+- `BmsLaneMapper.ResolveLaneId(string, string)`: 단일 루프에서 `laneTypeName`이 `trackID`를 덮어쓰던 문제를 `trackID` 우선 검사로 교정.
+- `LaneAndEncodingTests`: `ResolveLaneId` 우선순위 및 `GetNotesForLane` 재인덱싱 회귀 테스트 2건 추가(총 177개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 177/177, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
