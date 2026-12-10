@@ -11,20 +11,20 @@ namespace DEFLATE_custom_chart.Hooks
 {
     public static class LoadingSceneHooks
     {
-        private static void ApplyLoadingUiMetadata(LoadingGamePlay instance)
+        private static GameData ApplyLoadingUiMetadata(LoadingGamePlay instance)
         {
             try
             {
                 // 로딩 씬마다 3번(Start / InitializeAndPlayAnimations / HandleEmptyFields) 불리므로, 순정 곡이면
                 // gameData IL2CPP 읽기(실패 시 폴백 후보 순회)까지 가지 않고 바로 끝낸다(v1.1.32 순서 조정).
-                if (instance == null || !HwaAssetManager.IsTargetTrackActive) return;
+                if (instance == null || !HwaAssetManager.IsTargetTrackActive) return null;
                 var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
                     instance,
                     () => instance.gameData,
                     "gameData",
                     MemberFallbacks.LoadingUi.GameData,
                     null);
-                if (gd == null) return;
+                if (gd == null) return null;
 
                 var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
 
@@ -40,7 +40,7 @@ namespace DEFLATE_custom_chart.Hooks
                     "NowTrackTitle",
                     MemberFallbacks.LoadingUi.Title,
                     null);
-                if (titleText != null) titleText.text = meta.Title;
+                if (titleText != null) titleText.text = meta.Title ?? string.Empty;
 
                 var authorText = Il2CppReflectionHelper.GetValueResilient<Text>(
                     instance,
@@ -48,7 +48,7 @@ namespace DEFLATE_custom_chart.Hooks
                     "NowTrackAurthor",
                     MemberFallbacks.LoadingUi.Author,
                     null);
-                if (authorText != null) authorText.text = meta.Artist;
+                if (authorText != null) authorText.text = meta.Artist ?? string.Empty;
 
                 var pvAuthorText = Il2CppReflectionHelper.GetValueResilient<Text>(
                     instance,
@@ -56,7 +56,7 @@ namespace DEFLATE_custom_chart.Hooks
                     "NowTrackPVAuthor",
                     MemberFallbacks.LoadingUi.PvAuthor,
                     null);
-                if (pvAuthorText != null) pvAuthorText.text = meta.BgaAuthor;
+                if (pvAuthorText != null) pvAuthorText.text = meta.BgaAuthor ?? string.Empty;
 
                 var labelText = Il2CppReflectionHelper.GetValueResilient<Text>(
                     instance,
@@ -64,7 +64,7 @@ namespace DEFLATE_custom_chart.Hooks
                     "NowTracLabel",
                     MemberFallbacks.LoadingUi.Label,
                     null);
-                if (labelText != null) labelText.text = meta.Album;
+                if (labelText != null) labelText.text = meta.Album ?? string.Empty;
 
                 var scoreText = Il2CppReflectionHelper.GetValueResilient<Text>(
                     instance,
@@ -72,7 +72,7 @@ namespace DEFLATE_custom_chart.Hooks
                     "NowTrackScore",
                     MemberFallbacks.LoadingUi.Score,
                     null);
-                if (scoreText != null) scoreText.text = meta.ChartAuthor;
+                if (scoreText != null) scoreText.text = meta.ChartAuthor ?? string.Empty;
 
                 var diffText = Il2CppReflectionHelper.GetValueResilient<Text>(
                     instance,
@@ -110,10 +110,12 @@ namespace DEFLATE_custom_chart.Hooks
                 }
 
                 ModLog.Verbose($"[로딩 씬 커스텀 UI 주입] 제목: '{meta.Title}' | 아티스트: '{meta.Artist}' | 매퍼: '{meta.ChartAuthor}' | BGA: '{meta.BgaAuthor}' | 난이도: {diffIdx}(★{targetStar}) | 앨범: '{meta.Album}'");
+                return gd;
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[로딩 씬 UI 주입] ApplyLoadingUiMetadata 처리 중 예외: {ex.Message}");
+                return null;
             }
         }
 
@@ -131,7 +133,7 @@ namespace DEFLATE_custom_chart.Hooks
                     // 크래시를 막기 위해, 로딩 씬 진입 시점에 프리뷰 컨텍스트를 명시적으로 종료한다.
                     HwaAssetManager.EnterGameplay("LoadingGamePlay.Start");
 
-                    ApplyLoadingUiMetadata(__instance);
+                    var gd = ApplyLoadingUiMetadata(__instance);
 
                     var active = HwaAssetManager.Active;
                     if (active != null && active.BgmClip == null && !active.IsBgmLoading && !string.IsNullOrEmpty(active.BgmFilePath))
@@ -141,12 +143,15 @@ namespace DEFLATE_custom_chart.Hooks
                     }
 
                     if (!ModLog.IsVerbose || __instance == null) return;
-                    var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
-                        __instance,
-                        () => __instance.gameData,
-                        "gameData",
-                        MemberFallbacks.LoadingUi.GameData,
-                        null);
+                    if (gd == null)
+                    {
+                        gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
+                            __instance,
+                            () => __instance.gameData,
+                            "gameData",
+                            MemberFallbacks.LoadingUi.GameData,
+                            null);
+                    }
                     if (gd == null) return;
 
                     var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
