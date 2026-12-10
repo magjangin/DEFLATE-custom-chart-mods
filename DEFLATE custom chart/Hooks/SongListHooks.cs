@@ -62,7 +62,7 @@ namespace DEFLATE_custom_chart.Hooks
         public static class MainTrackList_GoToTrack_Patch
         {
             // 로그 전용 훅: 로그 레벨이 모자라면 패치하지 않는다.
-            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel);
+            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel) && Il2CppReflectionHelper.HasPatchTarget(typeof(MainTrackList), nameof(MainTrackList.GoToTrack));
 
             public static void Postfix(MainTrackList __instance, object[] __args)
             {
@@ -126,7 +126,7 @@ namespace DEFLATE_custom_chart.Hooks
         public static class TrackListBlockCtrl_OnPointerClick_Patch
         {
             // 로그 전용 훅: 로그 레벨이 모자라면 패치하지 않는다.
-            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel);
+            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel) && Il2CppReflectionHelper.HasPatchTarget(typeof(TrackListBlockCtrl), nameof(TrackListBlockCtrl.OnPointerClick));
 
             // 원본 인자(PointerEventData)는 쓰지 않으므로 선언하지 않는다(이름이 바뀌어도 패치 실패 없음).
             public static void Postfix(TrackListBlockCtrl __instance)
@@ -135,7 +135,8 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     if (__instance == null) return;
                     string title = __instance.UI_TrackTitle != null ? __instance.UI_TrackTitle.text : "null";
-                    ModLog.Debug($"[곡 클릭 감지] 인덱스: {__instance.IndexInTrackList} | 제목: '{title}' (ID: {__instance.UniqueID})");
+                    string uniqueId = Il2CppReflectionHelper.GetValueResilient(__instance, () => __instance.UniqueID, "UniqueID", MemberFallbacks.TrackList.BlockCtrlUniqueId, string.Empty);
+                    ModLog.Debug($"[곡 클릭 감지] 인덱스: {__instance.IndexInTrackList} | 제목: '{title}' (ID: {uniqueId})");
                 }
                 catch (Exception ex)
                 {

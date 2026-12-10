@@ -354,7 +354,7 @@ namespace DEFLATE_custom_chart.Hooks
         public static class RhythmGameController_ChangeDrumMode_Patch
         {
             // 로그 전용 훅: 로그 레벨이 모자라면 패치하지 않는다.
-            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel);
+            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel) && Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.ChangeDrumMode));
 
             public static void Postfix(RhythmGameController __instance)
             {
@@ -374,7 +374,7 @@ namespace DEFLATE_custom_chart.Hooks
         public static class RhythmGameController_ChangeDrumModeScore_Patch
         {
             // 로그 전용 훅: 로그 레벨이 모자라면 패치하지 않는다.
-            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel);
+            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel) && Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.ChangeDrumModeScore));
 
             public static void Postfix(RhythmGameController __instance)
             {
@@ -568,9 +568,11 @@ namespace DEFLATE_custom_chart.Hooks
                     {
                         var bmsNote = laneNotes[i];
                         int startSample = ResolveSamplePosition(bmsNote.TimeSeconds, bmsNote.SamplePosition, bmsChart.SampleRate, targetSampleRate);
+                        if (startSample < 0) startSample = 0;
                         int endSample = bmsNote.IsLongNote
                             ? ResolveSamplePosition(bmsNote.LongNoteEndTimeSeconds, bmsNote.LongNoteEndSamplePosition, bmsChart.SampleRate, targetSampleRate)
                             : startSample + tapDurationSamples;
+                        if (endSample < startSample) endSample = startSample;
 
                         var newEvt = new KoreographyEvent();
                         newEvt.StartSample = startSample;
@@ -1160,6 +1162,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(CoverArtController), nameof(CoverArtController.Initialize))]
         public static class CoverArtController_Initialize_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(CoverArtController), nameof(CoverArtController.Initialize));
+
             public static void Postfix(CoverArtController __instance)
             {
                 try
