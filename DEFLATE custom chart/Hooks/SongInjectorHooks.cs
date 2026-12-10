@@ -25,12 +25,14 @@ namespace DEFLATE_custom_chart.Hooks
         /// <summary>이 모드가 복제해 주입한 커스텀 곡 블록인지 (GameObject 이름 표식 기준).</summary>
         internal static bool IsCustomBlock(MainTrackListBlock block)
         {
-            return block != null && block.gameObject != null && block.gameObject.name.Contains(CloneNameMarker);
+            return block != null && block.gameObject != null && block.gameObject.name.IndexOf(CloneNameMarker, StringComparison.Ordinal) >= 0;
         }
 
         [HarmonyPatch(typeof(MainTrackList), nameof(MainTrackList.Start))]
         public static class MainTrackList_Start_InjectCopy_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(MainTrackList), nameof(MainTrackList.Start));
+
             [HarmonyPriority(Priority.High)]
             public static void Postfix(MainTrackList __instance)
             {
@@ -52,10 +54,8 @@ namespace DEFLATE_custom_chart.Hooks
 
                     foreach (var existing in __instance.tracks)
                     {
-                        if (existing == null || existing.gameObject == null) continue;
-
                         // 이 모드가 만든 사본만 재사용 대상이다. 원곡은 제목+앨범이 커스텀 곡과 같아도 건너뛴다.
-                        if (!existing.gameObject.name.Contains(CloneNameMarker)) continue;
+                        if (!IsCustomBlock(existing)) continue;
 
                         string existingTitle = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
                         string existingAlbum = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackAlbum, "TrackAlbum", MemberFallbacks.TrackBlock.Album, string.Empty);
