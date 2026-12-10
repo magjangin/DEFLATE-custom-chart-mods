@@ -54,11 +54,11 @@ namespace DEFLATE_custom_chart.Core
                 string trimmedLine = raw.TrimStart('\uFEFF').TrimStart();
                 if (trimmedLine.Length == 0 || trimmedLine[0] == '#' || trimmedLine.StartsWith("//", StringComparison.Ordinal)) continue;
 
-                string[] parts = trimmedLine.Split(Separators, 2);
-                if (parts.Length < 2) continue;
+                int sepIdx = trimmedLine.IndexOfAny(Separators);
+                if (sepIdx < 0) continue;
 
-                string key = parts[0].Trim().ToLowerInvariant();
-                string val = parts[1].Trim();
+                string key = trimmedLine.Substring(0, sepIdx).Trim().ToLowerInvariant();
+                string val = trimmedLine.Substring(sepIdx + 1).Trim();
                 if (key.Length == 0 || val.Length == 0) continue;
 
                 Apply(info, key, val);
