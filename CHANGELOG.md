@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.46] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `TextDecoder` UTF-8 디코딩 할당 최적화 및 경계 가드 보강
+- **`Core/TextDecoder.cs` 최적화 및 안전 가드:**
+  - `TryDecodeStrictUtf8`에서 파일 크기만큼 매번 `char[]`를 힙 할당하던 경로를 `ArrayPool<char>.Shared.Rent/Return`으로 전환해 대용량 BMS 스캔 시 GC 부담을 감소.
+  - `LooksLikeMisdecodedKorean`에 `string.IsNullOrEmpty` 조기 반환 가드를 추가.
+- **`tests/DEFLATE.CustomChart.Tests`:** `Decode` null/빈 배열 및 `LooksLikeMisdecodedKorean` null/빈 문자열 방어 테스트 1건 추가(총 **174개**).
+
+### 테스트 & 품질
+- C# 단위 테스트 **174개**(`174/174`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.45] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
