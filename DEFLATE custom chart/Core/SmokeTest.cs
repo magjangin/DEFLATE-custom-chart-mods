@@ -257,18 +257,19 @@ namespace DEFLATE_custom_chart.Core
                 int currentDiff = HwaAssetManager.ReadGameDataDifficulty(controller.gameData, 1);
                 var activeChart = HwaAssetManager.GetLoadedBmsChart(currentDiff) ?? HwaAssetManager.LoadedBmsChart;
                 bool hasChart = activeChart != null;
-                int chartNotes = hasChart ? activeChart.Notes.Count : 0;
+                int chartNotes = hasChart && activeChart.Notes != null ? activeChart.Notes.Count : 0;
                 // 노트 하나는 정확히 한 레인에만 들어가야 한다(하이햇/킥·스네어 양쪽 복제 회귀 검사).
                 bool notesOk = !hasChart || (_injectedLaneEvents > 0 && _injectedLaneEvents == chartNotes);
                 int allNoteCount = -1;
                 try { allNoteCount = controller.AllNoteCount; } catch { }
-                string videoUrl = controller.videoPlayer != null ? controller.videoPlayer.url : null;
+                var vp = controller.videoPlayer;
+                string videoUrl = vp != null ? vp.url : null;
                 bool bgaOk = string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl)
                     || string.Equals(videoUrl, HwaAssetManager.BgaFileUrl, StringComparison.Ordinal);
                 int activeNotes = controller.activeNotes != null ? controller.activeNotes.Count : -1;
 
                 bool contextOk = HwaAssetManager.IsInGameplayContext && !HwaAssetManager.IsInSongSelectContext;
-                string videoAudio = controller.videoPlayer != null ? controller.videoPlayer.audioOutputMode.ToString() : "없음";
+                string videoAudio = vp != null ? vp.audioOutputMode.ToString() : "없음";
 
                 bool pass = customActive && bgmIsCustom && bgmPlaying && bgmAdvancing && notesOk && bgaOk && contextOk;
 
