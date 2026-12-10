@@ -45,7 +45,8 @@
 > **v1.1.34 (2026-12-07, 33차 심층 감사):** `TextDecoder` 엄격 UTF-8 판정을 예외 기반 → `Utf8.ToUtf16` 상태 코드로 · `ReadAllLines`의 공유 `LastEncodingName` 변경 제거(`out` 오버로드) · info.txt 문자열 값 따옴표 정제 통일 · C# 164/164 + Python 32/32 통과. §42 참고.
 > **v1.1.35 (2026-12-07, 34차 심층 감사):** 음원 확장자 → 형식 표 단일화(`SongAssetRules.GetAudioFormat`, 로더의 죽은 `.oga`/`.aif`/`.aiff` 분기 제거) · 스모크 결과 줄에 SafePatcher 실패 훅 · C# 173/173 + Python 32/32 통과. §43 참고.
 > **v1.1.36 (2026-12-07, 35차 심층 감사):** `release.ps1` 태그 전 사전 점검(gh 로그인·원격 태그·기존 릴리스)·이전 노트 자동 정리·stderr 출력 정리 · `test_release_script.py` · 위생 검사에 짝 없는 CR·`.ps1` BOM · 인수인계 필수 항목 최종 점검 · C# 173/173 + Python 41/41 통과. §44 참고.
-> **v1.1.37 (2026-12-10, 36차 심층 감사):** `InGameRhythmHooks`/`SongListHooks` `Prepare()` `HasPatchTarget` 보강 및 `OnPointerClick` `UniqueID` 내성 리플렉션 통일 · `BuildBmsLaneEvents` 샘플 음수/역전 방어 · `CustomSongEntry.LoadCoverSprite` 텍스처 생존 검사 · C# 173/173 + Python 41/41 통과.
+> **v1.1.37 (2026-12-10, 36차 심층 감사):** `InGameRhythmHooks`/`SongListHooks` `Prepare()` `HasPatchTarget` 보강 및 `OnPointerClick` `UniqueID` 내성 리플렉션 통일 · `BuildBmsLaneEvents` 샘플 음수/역전 방어 · `CustomSongEntry.LoadCoverSprite` 텍스처 생존 검사 · C# 173/173 + Python 41/41 통과. §45 참고.
+> **v1.1.38 (2026-12-10, 37차 심층 감사):** `LoadingSceneHooks`/`AssetManagerHooks` `Prepare()` `HasPatchTarget` 보강 및 `Panel_Result` `ApplyBgaOrMuteToPlayers` 헬퍼 추출 · C# 173/173 + Python 41/41 통과. §46 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -104,6 +105,7 @@
 | v1.1.35 | 34차 심층 감사·규칙 단일화/스모크 진단 | `SongAssetRules.AudioFormat`/`GetAudioFormat`, `GetAudioType` 위임, `SmokeTest.DescribeHookFailures`, C# 173+Python 32 통과. §43 참고 |
 | v1.1.36 | 35차 심층 감사·릴리스 안전장치/위생/인수인계 | `release.ps1` 사전 점검·노트 정리·`ConvertTo-OutputLine`, `test_release_script.py`, 짝 없는 CR·`.ps1` BOM 검사, `AGENTS.md` 규칙 6, C# 173+Python 41 통과. §44 참고 |
 | v1.1.37 | 36차 심층 감사·훅 Prepare/샘플/커버 생존 | `ChangeDrumMode`/`GoToTrack`/`OnPointerClick`/`CoverArtController.Initialize` `Prepare()` `HasPatchTarget` 보강, `OnPointerClick` `UniqueID` 내성 통일, `BuildBmsLaneEvents` 샘플 클램프, `LoadCoverSprite` 텍스처 생존 검사, C# 173+Python 41 통과. §45 참고 |
+| v1.1.38 | 37차 심층 감사·로딩/결과 훅 Prepare/중복 제거 | `LoadingSceneHooks`/`AssetManagerHooks` `Panel_Result` 6개 패치 `HasPatchTarget` 보강, `ApplyBgaOrMuteToPlayers` 공용 헬퍼 추출, C# 173+Python 41 통과. §46 참고 |
 
 ---
 
@@ -942,6 +944,19 @@
 - `TrackListBlockCtrl_OnPointerClick_Patch.Postfix`가 `SetSelected`와 달리 `__instance.UniqueID`를 직접 읽고 있었음 → `Il2CppReflectionHelper.GetValueResilient`로 통일.
 - `InGameRhythmHooks.BuildBmsLaneEvents`에서 `startSample < 0` 및 `endSample < startSample` 역전 클램프 추가.
 - `CustomSongEntry.LoadCoverSprite()`에서 캐시 반환 전 `CoverSprite.texture != null` 생존 검사 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 46. 37차 심층 감사 기록 (2026-12-10, v1.1.38)
+
+범위: `LoadingSceneHooks`, `AssetManagerHooks` `Panel_Result` 패치군 `Prepare()` 가드 보강 및 중복 제거.
+
+**적용한 변경**
+- `LoadingSceneHooks`(`InitializeAndPlayAnimations`, `HandleEmptyFields`, `LoadScene`)와 `AssetManagerHooks`(`Panel_Result.GetPreviewClip`, `Panel_Result.Awake`, `Panel_Result.ApplyText`) 6개 패치에 `Il2CppReflectionHelper.HasPatchTarget(...)` 추가.
+- `Panel_Result.Awake`와 `Panel_Result.ApplyText`의 중복된 `VideoPlayer` BGA/음소거 루프를 `ApplyBgaOrMuteToPlayers`로 통합.
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
