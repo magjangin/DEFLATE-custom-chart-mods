@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.50] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `HwaAssetManager` 조기 반환 가드 및 BGM/별점 UI 안전성 보강
+- **`Core/HwaAssetManager.cs` 가드 강화:**
+  - `ApplyCustomCover`에서 `LoadCoverSprite()` 호출 전에 `targetImage == null`을 먼저 검사해 불필요한 PNG 디코딩을 방지.
+  - `SafeGenerateStarImages`에 IL2CPP UI 소멸 예외 방어(`try/catch`)를 추가.
+  - `LoadCustomBgmForEntryCoroutine`의 `requireStillActive` 경로에서 이미 동일 클립이 재생 중일 때 불필요한 `Stop()`/재시작을 건너뛰도록 가드 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.49] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
