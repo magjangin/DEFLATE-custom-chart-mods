@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.57] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `ValueConversionHelper` 무예외 Enum 변환 일원화 및 `HookArgs.DescribeStrings` 할당 절감
+- **`Core/Wrapper/ValueConversionHelper.cs` 예외 제거 및 중복 통합:**
+  - `TryAdaptValueForTargetType`의 `Enum.Parse`를 `Enum.TryParse` 기반 공통 `TryConvertEnum` 헬퍼로 통합해 유효하지 않은 열거형 문자열 변환 시 예외 발생을 제거.
+- **`Core/Wrapper/HookArgs.cs` 할당 최적화:**
+  - `DescribeStrings`의 `List<string>` 및 요소별 문자열 결합을 `StringBuilder` 단일 조립으로 교체해 중간 할당을 제거.
+- **`tests/DEFLATE.CustomChart.Tests` 회귀 테스트 보강:**
+  - `TryAdaptValueForTargetType` 무효 열거형 거부 및 `HookArgs.DescribeStrings` 포맷 테스트 2건 추가(총 **179개**).
+
+### 테스트 & 품질
+- C# 단위 테스트 **179개**(`179/179`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.56] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

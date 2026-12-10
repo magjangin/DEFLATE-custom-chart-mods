@@ -8,6 +8,23 @@ namespace DEFLATE_custom_chart.Core.Wrapper
     /// </summary>
     internal static class ValueConversionHelper
     {
+        private static bool TryConvertEnum(Type enumType, object value, out object converted)
+        {
+            if (value is string s)
+            {
+                if (Enum.TryParse(enumType, s, true, out object parsed))
+                {
+                    converted = parsed;
+                    return true;
+                }
+                converted = null;
+                return false;
+            }
+
+            converted = Enum.ToObject(enumType, value);
+            return true;
+        }
+
         internal static bool TryConvertValue<T>(object val, out T result)
         {
             if (val == null)
@@ -33,19 +50,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
                 if (underlying.IsEnum)
                 {
-                    if (val is string s)
+                    if (TryConvertEnum(underlying, val, out object converted))
                     {
-                        if (Enum.TryParse(underlying, s, true, out object parsed))
-                        {
-                            result = (T)parsed;
-                            return true;
-                        }
-                        result = default;
-                        return false;
+                        result = (T)converted;
+                        return true;
                     }
-
-                    result = (T)Enum.ToObject(underlying, val);
-                    return true;
+                    result = default;
+                    return false;
                 }
 
                 result = (T)Convert.ChangeType(val, underlying, CultureInfo.InvariantCulture);
@@ -141,10 +152,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 Type underlying = Nullable.GetUnderlyingType(memberType) ?? memberType;
                 if (underlying.IsEnum)
                 {
-                    adapted = value is string s
-                        ? Enum.Parse(underlying, s, true)
-                        : Enum.ToObject(underlying, value);
-                    return true;
+                    return TryConvertEnum(underlying, value, out adapted);
                 }
 
                 adapted = Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);

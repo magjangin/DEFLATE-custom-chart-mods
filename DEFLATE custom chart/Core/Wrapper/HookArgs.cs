@@ -32,13 +32,18 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         /// <summary>문자열 인자 전부를 <c>'a', 'b'</c> 꼴로 (로그용 — ModLog 보간 구멍 안에서만 부를 것).</summary>
         public static string DescribeStrings(object[] args)
         {
-            if (args == null) return "(없음)";
-            var parts = new System.Collections.Generic.List<string>();
+            if (args == null || args.Length == 0) return "(없음)";
+            System.Text.StringBuilder sb = null;
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] is string s) parts.Add("'" + s + "'");
+                if (args[i] is string s)
+                {
+                    if (sb == null) sb = new System.Text.StringBuilder();
+                    else sb.Append(", ");
+                    sb.Append('\'').Append(s).Append('\'');
+                }
             }
-            return parts.Count > 0 ? string.Join(", ", parts) : "(없음)";
+            return sb != null ? sb.ToString() : "(없음)";
         }
 
         /// <summary>인자 중 첫 번째 <c>int</c>. 없으면 <paramref name="fallback"/>.</summary>

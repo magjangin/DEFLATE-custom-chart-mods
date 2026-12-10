@@ -411,5 +411,24 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Null(MemberLookup.FindField(typeof(CaseCollision), null));
             Assert.Null(MemberLookup.FindParameterlessMethod(typeof(CaseCollision), string.Empty));
         }
+
+        private enum SampleEnum { None = 0, Hard = 2 }
+
+        [Fact]
+        public void TryAdaptValueForTargetType은_유효하지_않은_열거형_문자열을_예외없이_거부한다()
+        {
+            Assert.True(ValueConversionHelper.TryAdaptValueForTargetType("hard", typeof(SampleEnum), out object ok));
+            Assert.Equal(SampleEnum.Hard, ok);
+            Assert.False(ValueConversionHelper.TryAdaptValueForTargetType("NotAMember", typeof(SampleEnum), out object bad));
+            Assert.Null(bad);
+        }
+
+        [Fact]
+        public void HookArgs_DescribeStrings는_빈배열과_혼합인자를_포맷한다()
+        {
+            Assert.Equal("(없음)", HookArgs.DescribeStrings(null));
+            Assert.Equal("(없음)", HookArgs.DescribeStrings(new object[] { 123, true }));
+            Assert.Equal("'a', 'b'", HookArgs.DescribeStrings(new object[] { "a", 42, "b" }));
+        }
     }
 }
