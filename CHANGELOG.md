@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.59] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SafePatcher` 어셈블리 타입 스캔 중복 제거 및 `GameCompat` 버전 포맷·경로 가드 보강
+- **`Core/SafePatcher.cs` 중복 스캔 및 예외 누수 제거:**
+  - `PatchAll`에서 수집한 `Type[]` 배열을 `WarnBrokenHelpers`로 그대로 전달해 어셈블리 타입 목록 중복 조회와 `ReflectionTypeLoadException` 재발생 가능성을 제거.
+- **`Core/GameCompat.cs` 런타임 버전 및 경로 가드:**
+  - `CheckMelonLoaderVersion`에서 `Version.ToString(3)` 대신 `Build < 0` 안전 포맷(`Major.Minor.Build`)을 사용해 예외로 인한 조용한 `"?"` 폴백을 방지.
+  - `ReadSteamManifest`에서 `GameRootDirectory` null/빈 문자열 선행 가드 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **180개**(`180/180`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.58] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

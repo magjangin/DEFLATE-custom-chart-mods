@@ -78,7 +78,12 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>실행 중인 MelonLoader 어셈블리 버전을 기준과 비교합니다(컴파일 시 박제되는 상수가 아니라 런타임 어셈블리 버전을 읽음).</summary>
         private static void CheckMelonLoaderVersion()
         {
-            var v = SafeRead(() => typeof(MelonMod).Assembly.GetName().Version?.ToString(3));
+            var v = SafeRead(() =>
+            {
+                var ver = typeof(MelonMod).Assembly.GetName().Version;
+                if (ver == null) return null;
+                return ver.Build >= 0 ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : $"{ver.Major}.{ver.Minor}";
+            });
             CurrentMelonLoaderVersion = v;
             if (SteamManifestParser.IsUnknownOrEqual(v, ReferenceMelonLoaderVersion))
             {
@@ -128,7 +133,9 @@ namespace DEFLATE_custom_chart.Core
         {
             try
             {
-                var gameDir = new DirectoryInfo(MelonEnvironment.GameRootDirectory);
+                string rootDir = MelonEnvironment.GameRootDirectory;
+                if (string.IsNullOrEmpty(rootDir)) return null;
+                var gameDir = new DirectoryInfo(rootDir);
                 var steamApps = gameDir.Parent?.Parent; // steamapps/common/DEFLATE → steamapps
                 if (steamApps == null) return null;
 

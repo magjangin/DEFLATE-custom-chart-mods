@@ -47,10 +47,12 @@ namespace DEFLATE_custom_chart.Core
             LastReport = report;
             if (harmony == null || assembly == null) return report;
 
+            Type[] allTypes;
             List<Type> patchTypes;
             try
             {
-                patchTypes = FilterHarmonyPatchTypes(AccessTools.GetTypesFromAssembly(assembly));
+                allTypes = AccessTools.GetTypesFromAssembly(assembly);
+                patchTypes = FilterHarmonyPatchTypes(allTypes);
             }
             catch (ReflectionTypeLoadException rtlex)
             {
@@ -62,7 +64,8 @@ namespace DEFLATE_custom_chart.Core
                         if (lex != null) MelonLogger.Error($"  - {lex.GetType().Name}: {lex.Message}");
                     }
                 }
-                patchTypes = FilterHarmonyPatchTypes(rtlex.Types);
+                allTypes = rtlex.Types;
+                patchTypes = FilterHarmonyPatchTypes(allTypes);
             }
             catch (Exception ex)
             {
@@ -103,7 +106,7 @@ namespace DEFLATE_custom_chart.Core
                 }
             }
 
-            WarnBrokenHelpers(assembly);
+            WarnBrokenHelpers(allTypes);
 
             string summary = $"[SafePatcher] 훅 적용 요약: 성공 {report.Applied} / 건너뜀(Prepare=false) {report.Skipped} / 실패 {report.Failed.Count} (총 {patchTypes.Count})";
             if (report.Failed.Count > 0)
@@ -166,13 +169,15 @@ namespace DEFLATE_custom_chart.Core
         /// 헬퍼는 여러 훅이 공유하므로 훅을 막지 않고, 어떤 헬퍼가 깨졌는지 로그로 알려 수정 지점을 좁힙니다.
         /// 람다/코루틴 등 컴파일러 생성 타입은 의도적으로 실패를 흡수하는 백업 경로(directGetter 등)이므로 제외합니다.
         /// </summary>
-        private static void WarnBrokenHelpers(Assembly assembly)
+        private static void WarnBrokenHelpers(Type[] allTypes)
         {
+            if (allTypes == null) return;
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             try
             {
-                foreach (var type in AccessTools.GetTypesFromAssembly(assembly))
+                for (int i = 0; i < allTypes.Length; i++)
                 {
+                    var type = allTypes[i];
                     if (type == null || type.IsNested || type.Namespace == null) continue;
                     bool isHooksClass = type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal);
                     bool isCoreHelper = (type.Namespace.EndsWith(".Core", StringComparison.Ordinal) || type.Namespace.EndsWith(".Core.Wrapper", StringComparison.Ordinal))
