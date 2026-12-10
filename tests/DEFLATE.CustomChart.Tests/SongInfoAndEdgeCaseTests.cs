@@ -640,6 +640,20 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Contains("%23", uri);
             Assert.Contains("%25", uri);
             Assert.Equal(string.Empty, SongAssetRules.BuildFileUri(string.Empty));
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri("   "));
+        }
+
+        [Fact]
+        public void SongInfoParser_TryParseLevel은_null과_빈문자열을_안전하게_거부한다()
+        {
+            Assert.False(SongInfoParser.TryParseLevel(null, out int lv1));
+            Assert.Equal(0, lv1);
+            Assert.False(SongInfoParser.TryParseLevel("", out int lv2));
+            Assert.True(SongInfoParser.TryParseLevel("★12 (Hard)", out int lv3));
+            Assert.Equal(12, lv3);
+
+            var info = SongInfoParser.Parse(new[] { "sub_title : [Another]" });
+            Assert.Equal("[Another]", info.SubTitle);
         }
     }
 }

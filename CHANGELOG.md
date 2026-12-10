@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.58] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SongAssetRules` Span 무할당 판별 및 `SongInfoParser.TryParseLevel` 안전성 보강
+- **`Core/SongAssetRules.cs` 할당 제거 및 경계 방어:**
+  - `CoverRank`·`BgaRank`·`IsSupportedImageExtension`에서 `Path.GetExtension`/`Path.GetFileNameWithoutExtension`의 `ReadOnlySpan<char>` 오버로드를 사용해 디렉터리 스캔 시 중간 문자열 할당을 제거.
+  - `BuildFileUri`에서 공백 문자열(`IsNullOrWhiteSpace`)을 빈 문자열로 조기 반환.
+- **`Core/SongInfoParser.cs` null 방어 및 호환 보강:**
+  - `TryParseLevel`에 `string.IsNullOrEmpty(val)` null 가드와 `AsSpan` 기반 정수 파싱 적용, `sub_title` 언더스코어 키 인식 추가.
+- **`tests/DEFLATE.CustomChart.Tests` 회귀 테스트 보강:**
+  - `TryParseLevel` null/빈 문자열 방어, `sub_title` 파싱, `BuildFileUri` 공백 방어 테스트 추가(총 **180개**).
+
+### 테스트 & 품질
+- C# 단위 테스트 **180개**(`180/180`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.57] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
