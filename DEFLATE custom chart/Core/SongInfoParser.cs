@@ -88,7 +88,7 @@ namespace DEFLATE_custom_chart.Core
 
         private static void Apply(SongInfo info, string key, string val)
         {
-            if (Has(key, "subtitle") || Has(key, "sub title") || Has(key, "부제"))
+            if (Has(key, "subtitle") || Has(key, "sub title") || Has(key, "sub_title") || Has(key, "부제"))
             {
                 SetText(ref info.SubTitle, val);
                 return;
@@ -184,11 +184,12 @@ namespace DEFLATE_custom_chart.Core
         internal static bool TryParseLevel(string val, out int level)
         {
             level = 0;
+            if (string.IsNullOrEmpty(val)) return false;
             int i = 0;
             while (i < val.Length && !char.IsDigit(val[i])) i++;
             int start = i;
             while (i < val.Length && char.IsDigit(val[i])) i++;
-            return i > start && int.TryParse(val.Substring(start, i - start), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out level);
+            return i > start && int.TryParse(val.AsSpan(start, i - start), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out level);
         }
     }
 }

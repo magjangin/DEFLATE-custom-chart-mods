@@ -1213,3 +1213,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 179/179, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 66. 57차 심층 감사 기록 (2026-12-11, v1.1.58)
+
+범위: `Core/SongAssetRules.cs`, `Core/SongInfoParser.cs` 스캔 할당 제거 및 `TryParseLevel` null/경계 방어 점검.
+
+**적용한 변경**
+- `SongAssetRules`: `CoverRank`·`BgaRank`·`IsSupportedImageExtension`을 `ReadOnlySpan<char>` 경로로 전환해 파일 스캔 시 문자열 할당 제거, `BuildFileUri` 공백 방어 추가.
+- `SongInfoParser`: `TryParseLevel`에 null/빈 문자열 가드 및 `AsSpan` 파싱 적용, `sub_title` 언더스코어 키 지원 추가.
+- `SongInfoAndEdgeCaseTests`: `TryParseLevel` null 방어 및 `BuildFileUri` 공백 테스트 추가(총 180개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 180/180, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
