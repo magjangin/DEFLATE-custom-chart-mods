@@ -1039,3 +1039,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 53. 44차 심층 감사 기록 (2026-12-10, v1.1.45)
+
+범위: `Core/ChartDiagnostics.cs` LINQ 제거(프로덕션 코드 LINQ 0건 달성) 및 Unity Object 생존 가드.
+
+**적용한 변경**
+- `DumpOnce`의 `Take(6).Select(...)`, `Min()`/`Max()`, `Count(...)` LINQ 호출을 재사용 `StringBuilder`, 단일 패스 최소/최대 루프, `CountNear` 헬퍼로 교체하고 `using System.Linq;` 제거.
+- `DumpLane`에 `lane.gameObject` 및 `lane.transform` null 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
