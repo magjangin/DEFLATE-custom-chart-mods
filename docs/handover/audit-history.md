@@ -1027,3 +1027,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 52. 43차 심층 감사 기록 (2026-12-10, v1.1.44)
+
+범위: `Core/SafePatcher.cs` LINQ 제거, 패치 클래스 필터링 중복 통합 및 null 방어.
+
+**적용한 변경**
+- `SafePatcher.PatchAll`의 두 분기에 중복되던 `.Where(...).ToList()` LINQ 체인을 `FilterHarmonyPatchTypes(Type[])` 공용 헬퍼로 통합하고 `using System.Linq;` 제거.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
