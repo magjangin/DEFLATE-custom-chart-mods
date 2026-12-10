@@ -1015,3 +1015,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 51. 42차 심층 감사 기록 (2026-12-10, v1.1.43)
+
+범위: `SongListHooks`, `LoadingSceneHooks` 잔여 4개 패치 `Prepare()` 사전 대상 검사 보강 (전체 `Hooks/` 65패치 `Prepare()` 100% 완비).
+
+**적용한 변경**
+- `SongListHooks`의 `MainTrackList_Start_Patch`, `TrackListBlockCtrl_SetSelected_Patch`, `MainTrackList_GotoSceneData_Patch` 및 `LoadingSceneHooks`의 `LoadingGamePlay_Start_Patch`에 `Il2CppReflectionHelper.HasPatchTarget(...)` 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
