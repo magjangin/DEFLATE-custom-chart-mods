@@ -1120,3 +1120,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 59. 50차 심층 감사 기록 (2026-12-10, v1.1.51)
+
+범위: `Core/Wrapper/Il2CppReflectionHelper.cs`, `ValueConversionHelper.cs` 리플렉션 지연 포맷·null 가드 및 무예외 Enum 변환.
+
+**적용한 변경**
+- `HasPatchTarget`: 실패 시에만 `FormatSignature`를 호출하도록 지연.
+- `IsDirectAccessBroken`·`RecordDirectAccessFailure`: `target == null` 가드 추가.
+- `ValueConversionHelper.TryConvertValue`: `Enum.Parse`를 `Enum.TryParse`로 전환.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

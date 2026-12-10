@@ -33,10 +33,18 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
                 if (underlying.IsEnum)
                 {
-                    object parsed = val is string s
-                        ? Enum.Parse(underlying, s, true)
-                        : Enum.ToObject(underlying, val);
-                    result = (T)parsed;
+                    if (val is string s)
+                    {
+                        if (Enum.TryParse(underlying, s, true, out object parsed))
+                        {
+                            result = (T)parsed;
+                            return true;
+                        }
+                        result = default;
+                        return false;
+                    }
+
+                    result = (T)Enum.ToObject(underlying, val);
                     return true;
                 }
 
