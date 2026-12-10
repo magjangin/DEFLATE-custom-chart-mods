@@ -258,7 +258,7 @@ namespace DEFLATE_custom_chart.Core
             {
                 if (line == null) continue;
                 string trimmed = line.TrimStart('\uFEFF').Trim();
-                if (string.IsNullOrEmpty(trimmed) || trimmed[0] == '#') continue;
+                if (string.IsNullOrEmpty(trimmed) || trimmed[0] == '#' || trimmed.StartsWith("//", StringComparison.Ordinal)) continue;
 
                 int eqIdx = trimmed.IndexOf('=');
                 if (eqIdx < 0) continue;
