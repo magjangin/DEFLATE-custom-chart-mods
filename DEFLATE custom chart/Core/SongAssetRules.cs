@@ -31,7 +31,7 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
         public static string BuildFileUri(string filePath)
         {
-            if (string.IsNullOrEmpty(filePath)) return string.Empty;
+            if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
             try
             {
                 return new Uri(Path.GetFullPath(filePath)).AbsoluteUri;
@@ -46,34 +46,36 @@ namespace DEFLATE_custom_chart.Core
         public static int CoverRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            string ext = Path.GetExtension(path);
-            if (!IsSupportedImageExtension(ext)) return 0;
+            ReadOnlySpan<char> pathSpan = path.AsSpan();
+            ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
+            if (!IsSupportedImageExtensionSpan(ext)) return 0;
 
-            string name = Path.GetFileNameWithoutExtension(path);
+            ReadOnlySpan<char> name = Path.GetFileNameWithoutExtension(pathSpan);
             foreach (var kw in CoverKeywords)
             {
-                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+                if (name.IndexOf(kw.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0) return 2;
             }
-            return string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            return ext.Equals(".png".AsSpan(), StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         }
 
         /// <summary>BGA 비디오 후보 순위: .mp4/.webm/.mov/.m4v 지원. 이름에 키워드가 있으면 2, 없으면 1, 비디오가 아니면 0.</summary>
         public static int BgaRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            string ext = Path.GetExtension(path);
-            if (string.IsNullOrEmpty(ext)) return 0;
+            ReadOnlySpan<char> pathSpan = path.AsSpan();
+            ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
+            if (ext.IsEmpty) return 0;
 
-            bool isSupported = string.Equals(ext, ".mp4", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(ext, ".webm", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(ext, ".mov", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(ext, ".m4v", StringComparison.OrdinalIgnoreCase);
+            bool isSupported = ext.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                               ext.Equals(".webm".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                               ext.Equals(".mov".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                               ext.Equals(".m4v".AsSpan(), StringComparison.OrdinalIgnoreCase);
             if (!isSupported) return 0;
 
-            string name = Path.GetFileNameWithoutExtension(path);
+            ReadOnlySpan<char> name = Path.GetFileNameWithoutExtension(pathSpan);
             foreach (var kw in BgaKeywords)
             {
-                if (name.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0) return 2;
+                if (name.IndexOf(kw.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0) return 2;
             }
             return 1;
         }
@@ -116,9 +118,12 @@ namespace DEFLATE_custom_chart.Core
         public static bool IsSupportedAudioExtension(string ext) => GetAudioFormat(ext) != AudioFormat.Unsupported;
 
         public static bool IsSupportedImageExtension(string ext) =>
-            string.Equals(ext, ".png", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(ext, ".jpg", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(ext, ".jpeg", StringComparison.OrdinalIgnoreCase);
+            !string.IsNullOrEmpty(ext) && IsSupportedImageExtensionSpan(ext.AsSpan());
+
+        private static bool IsSupportedImageExtensionSpan(ReadOnlySpan<char> ext) =>
+            ext.Equals(".png".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".jpg".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+            ext.Equals(".jpeg".AsSpan(), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>BGM 선별 우선순위: .ogg 최우선 → music/bgm 키워드 포함 → 파일 크기 큰 순.</summary>
         public static bool IsBetterBgmCandidate(
