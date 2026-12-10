@@ -1147,3 +1147,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 61. 52차 심층 감사 기록 (2026-12-10, v1.1.53)
+
+범위: `Hooks/NoteHooks.cs`, `HUDHooks.cs`, `KeyIndicatorHooks.cs` 핫패스 생존 검사 및 세이브 차단 전수 점검.
+
+**적용한 변경**
+- `NoteHooks.NoteObject_UpdateNotePosition_Patch.Postfix`에 `tr == null` 및 `float.IsFinite(swayOffset)` 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

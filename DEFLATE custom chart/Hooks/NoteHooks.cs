@@ -475,8 +475,10 @@ namespace DEFLATE_custom_chart.Hooks
                     float swayOffset = MathF.Sin(progress * cfg.NoteSwayAngularFreq)
                         * cfg.NoteSwayAmplitude
                         * dampingFactor;
+                    if (!float.IsFinite(swayOffset)) return;
 
                     var tr = __instance.transform;
+                    if (tr == null) return;
                     Vector3 pos = tr.localPosition;
                     pos.x += swayOffset;
                     tr.localPosition = pos;
