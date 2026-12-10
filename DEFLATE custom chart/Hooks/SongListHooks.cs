@@ -190,13 +190,14 @@ namespace DEFLATE_custom_chart.Hooks
                     string uiTitle = __instance.UI_TrackTitle != null ? __instance.UI_TrackTitle.text : null;
                     bool isTargetTrack = HwaAssetManager.SetActiveTrack(nowSongId, uiTitle);
 
-                    if (isTargetTrack && __instance.gameData != null)
+                    var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(__instance, () => __instance.gameData, "gameData", MemberFallbacks.LoadingUi.GameData, null);
+                    if (isTargetTrack && gd != null)
                     {
                         var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
                         var customCover = HwaAssetManager.LoadCoverSprite();
-                        int targetStar = meta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(__instance.gameData));
+                        int targetStar = meta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(gd));
 
-                        HwaAssetManager.ApplyMetaToGameData(__instance.gameData, customCover, targetStar);
+                        HwaAssetManager.ApplyMetaToGameData(gd, customCover, targetStar);
 
                         ModLog.Verbose($"[GameData 사전 주입] 제목: '{meta.Title}', 아티스트: '{meta.Artist}', 매퍼: '{meta.ChartAuthor}', BGA: '{meta.BgaAuthor}', 앨범: '{meta.Album}', 난이도: ★{targetStar}, 커버: '{(customCover != null ? customCover.name : "null")}' 주입 완료");
                     }
@@ -220,7 +221,7 @@ namespace DEFLATE_custom_chart.Hooks
             if (diffCtrl == null) return 1;
             object raw = Il2CppReflectionHelper.GetValueResilient<object>(
                 diffCtrl,
-                null,
+                () => diffCtrl.myDifficulty,
                 "myDifficulty",
                 MemberFallbacks.DiffCtrl.MyDifficulty,
                 null);
