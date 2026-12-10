@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.56] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `BmsChart.GetNotesForLane` 재인덱싱 추적 및 `BmsLaneMapper.ResolveLaneId` 우선순위 교정
+- **`Core/Bms/BmsData.cs` 인덱싱 병목 및 갱신 누락 해결:**
+  - `BmsChart.GetNotesForLane`이 유효 레인 노트가 0개일 때 매 호출마다 `RebuildLaneIndex()`를 반복 실행하던 문제를 `_indexedNotesRef`·`_indexedNotesCount` 추적으로 해결하고, `Notes` 리스트 교체·개수 변경 시 자동 재인덱싱되도록 개선.
+- **`Core/Bms/BmsLaneMapper.cs` 오버로드 일관성 교정:**
+  - `ResolveLaneId(string trackID, string laneTypeName)` 직접 호출 시에도 `trackID` 판정이 `laneTypeName`보다 항상 우선하도록 분리.
+- **`tests/DEFLATE.CustomChart.Tests` 회귀 테스트 보강:**
+  - `ResolveLaneId(string, string)` 우선순위 및 `BmsChart.GetNotesForLane` 재인덱싱/빈 유효 레인 회귀 테스트 2건 추가(총 **177개**).
+
+### 테스트 & 품질
+- C# 단위 테스트 **177개**(`177/177`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.55] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
