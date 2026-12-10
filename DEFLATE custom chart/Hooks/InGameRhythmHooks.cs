@@ -257,6 +257,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.Start))]
         public static class RhythmGameController_Start_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.Start));
+
             // 최후 안전망: 어떤 경로로 인게임에 들어오든 곡 선택 전용 훅이 인게임 요청에 끼어들지 않게 한다.
             public static void Prefix()
             {
@@ -646,6 +648,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.LoadKoreographyEvents))]
         public static class RhythmGameController_LoadKoreographyEvents_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.LoadKoreographyEvents));
+
             // 파라미터 이름 비의존(__args 타입 바인딩): 게임이 trackID/lane 이름을 바꿔도 BMS 주입 훅이 빠지지 않게 한다(HookArgs 참고).
             public static void Postfix(RhythmGameController __instance, object[] __args)
             {
@@ -686,17 +690,19 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLaneEventsFromTrack))]
         public static class RhythmGameController_ReplaceLaneEventsFromTrack_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLaneEventsFromTrack));
+
             public static void Postfix(RhythmGameController __instance, object[] __args)
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LaneController>(__args);
                 try
                 {
+                    if (lane == null) return;
                     var events = BuildBmsLaneEvents(__instance, trackID, lane, "ReplaceLaneEventsFromTrack");
                     if (events == null) return;
 
-                    int currentSample = __instance != null && __instance.audioCom != null ? __instance.audioCom.timeSamples : 0;
-                    lane.ReplaceEvents(events, currentSample);
+                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, null));
                 }
                 catch (Exception ex)
                 {
@@ -708,12 +714,15 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLaneEventsFromTrackAtSample))]
         public static class RhythmGameController_ReplaceLaneEventsFromTrackAtSample_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLaneEventsFromTrackAtSample));
+
             public static void Postfix(RhythmGameController __instance, object[] __args)
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LaneController>(__args);
                 try
                 {
+                    if (lane == null) return;
                     var events = BuildBmsLaneEvents(__instance, trackID, lane, "ReplaceLaneEventsFromTrackAtSample");
                     if (events == null) return;
 
@@ -851,12 +860,15 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.LoadLineBarEvents))]
         public static class RhythmGameController_LoadLineBarEvents_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.LoadLineBarEvents));
+
             public static void Postfix(RhythmGameController __instance, object[] __args)
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LineBarController>(__args);
                 try
                 {
+                    if (lane == null) return;
                     var events = BuildBmsLineBarEvents(__instance, lane, trackID, "LoadLineBarEvents");
                     if (events == null) return;
 
@@ -877,17 +889,19 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLineBarEventsFromTrack))]
         public static class RhythmGameController_ReplaceLineBarEventsFromTrack_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLineBarEventsFromTrack));
+
             public static void Postfix(RhythmGameController __instance, object[] __args)
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LineBarController>(__args);
                 try
                 {
+                    if (lane == null) return;
                     var events = BuildBmsLineBarEvents(__instance, lane, trackID, "ReplaceLineBarEventsFromTrack");
                     if (events == null) return;
 
-                    int currentSample = __instance != null && __instance.audioCom != null ? __instance.audioCom.timeSamples : 0;
-                    lane.ReplaceEvents(events, currentSample);
+                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, null));
                 }
                 catch (Exception ex)
                 {
@@ -899,12 +913,15 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLineBarEventsFromTrackAtSample))]
         public static class RhythmGameController_ReplaceLineBarEventsFromTrackAtSample_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLineBarEventsFromTrackAtSample));
+
             public static void Postfix(RhythmGameController __instance, object[] __args)
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LineBarController>(__args);
                 try
                 {
+                    if (lane == null) return;
                     var events = BuildBmsLineBarEvents(__instance, lane, trackID, "ReplaceLineBarEventsFromTrackAtSample");
                     if (events == null) return;
 

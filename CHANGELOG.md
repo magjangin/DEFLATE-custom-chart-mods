@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.42] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 인게임 리듬 훅 사전 대상 검사(`Prepare`) 및 중복 제거
+- **`InGameRhythmHooks` `Prepare()` 전면 보강 및 `lane` null 가드:**
+  - `RhythmGameController_Start_Patch`, `LoadKoreographyEvents_Patch`, `ReplaceLaneEventsFromTrack_Patch`, `ReplaceLaneEventsFromTrackAtSample_Patch`, `LoadLineBarEvents_Patch`, `ReplaceLineBarEventsFromTrack_Patch`, `ReplaceLineBarEventsFromTrackAtSample_Patch` 7개 패치에 `Il2CppReflectionHelper.HasPatchTarget(...)`를 추가해 `InGameRhythmHooks` 전 패치의 사전 대상 검사를 완비.
+  - 레인/라인바 로드·교체 훅에 `lane == null` 조기 반환 가드를 추가하고, `ReplaceLaneEventsFromTrack`·`ReplaceLineBarEventsFromTrack`의 중복 `timeSamples` 조회를 `ResolveCurrentSample` 공용 헬퍼로 통합.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.41] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
