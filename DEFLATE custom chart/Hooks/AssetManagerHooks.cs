@@ -388,9 +388,21 @@ namespace DEFLATE_custom_chart.Hooks
 
         // Panel_Result의 파형/재생 미리듣기 위젯이 사용할 오디오 클립을 강제로 커스텀 BGM으로 오버라이드한다.
         // (내부적으로 태그 기반 AudioSource 자동탐색(TryAutoFindBgmSource)에 의존하므로, 명시적으로 고정해 신뢰성을 확보)
+        private static void ApplyBgaOrMuteToPlayers(VideoPlayer[] players, bool hasCustomBga)
+        {
+            if (players == null) return;
+            foreach (var vp in players)
+            {
+                if (hasCustomBga) HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
+                else HwaAssetManager.MuteVideoPlayer(vp);
+            }
+        }
+
         [HarmonyPatch(typeof(Panel_Result), nameof(Panel_Result.GetPreviewClip))]
         public static class Panel_Result_GetPreviewClip_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(Panel_Result), nameof(Panel_Result.GetPreviewClip));
+
             public static bool Prefix(Panel_Result __instance, ref AudioClip __result)
             {
                 try
@@ -413,6 +425,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(Panel_Result), nameof(Panel_Result.Awake))]
         public static class Panel_Result_Awake_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(Panel_Result), nameof(Panel_Result.Awake));
+
             public static void Postfix(Panel_Result __instance)
             {
                 try
@@ -436,15 +450,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     // BGA 주입 (사본 전용, 결과 화면 파형 미리듣기 BGM과 겹치지 않도록 음소거)
                     var players = __instance.GetComponentsInChildren<VideoPlayer>(true);
-                    if (players != null)
-                    {
-                        bool hasCustomBga = !string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl);
-                        foreach (var vp in players)
-                        {
-                            if (hasCustomBga) HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
-                            else HwaAssetManager.MuteVideoPlayer(vp);
-                        }
-                    }
+                    ApplyBgaOrMuteToPlayers(players, !string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl));
                 }
                 catch (Exception ex)
                 {
@@ -456,6 +462,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(Panel_Result), nameof(Panel_Result.ApplyText))]
         public static class Panel_Result_ApplyText_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(Panel_Result), nameof(Panel_Result.ApplyText));
+
             public static void Postfix(Panel_Result __instance)
             {
                 try
@@ -471,14 +479,7 @@ namespace DEFLATE_custom_chart.Hooks
                     {
                         players = UnityEngine.Object.FindObjectsOfType<VideoPlayer>();
                     }
-                    if (players != null)
-                    {
-                        foreach (var vp in players)
-                        {
-                            if (hasCustomBga) HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
-                            else HwaAssetManager.MuteVideoPlayer(vp);
-                        }
-                    }
+                    ApplyBgaOrMuteToPlayers(players, hasCustomBga);
                 }
                 catch (Exception ex)
                 {
