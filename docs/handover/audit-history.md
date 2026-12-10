@@ -1093,3 +1093,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 57. 48차 심층 감사 기록 (2026-12-10, v1.1.49)
+
+범위: `Core/CustomSongEntry.cs`, `Core/CustomSongLibrary.cs` 비동기 요청·스캔 수명주기 가드.
+
+**적용한 변경**
+- `CustomSongEntry.LoadBgmCoroutine`에 `UnityWebRequestMultimedia.GetAudioClip` null 반환 가드 추가.
+- `CustomSongLibrary.Scan`의 `oldEntry?.ResetLoadedAssets()` null 가드, `sw.Stop()` 타이머 정밀화, `AddScannedEntry` null 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
