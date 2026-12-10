@@ -62,8 +62,6 @@ namespace DEFLATE_custom_chart.Core
             public List<(string Key, string RawValue, string AppliedValue)> AdjustedValues { get; } = new List<(string Key, string RawValue, string AppliedValue)>();
         }
 
-        private static readonly char[] KeyValueSeparators = { '=' };
-
         private static readonly HashSet<string> TrueWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "true", "트루", "참", "켜기", "켜짐", "활성화", "on", "1", "enable", "enabled", "y", "yes"
@@ -259,12 +257,14 @@ namespace DEFLATE_custom_chart.Core
             foreach (var line in lines)
             {
                 if (line == null) continue;
-                string trimmed = line.Trim().TrimStart('\uFEFF');
-                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith("#") || !trimmed.Contains('=')) continue;
+                string trimmed = line.TrimStart('\uFEFF').Trim();
+                if (string.IsNullOrEmpty(trimmed) || trimmed[0] == '#') continue;
 
-                string[] parts = trimmed.Split(KeyValueSeparators, 2);
-                string key = parts[0].Trim();
-                string val = parts[1].Trim();
+                int eqIdx = trimmed.IndexOf('=');
+                if (eqIdx < 0) continue;
+
+                string key = trimmed.Substring(0, eqIdx).Trim();
+                string val = trimmed.Substring(eqIdx + 1).Trim();
                 if (key.Length == 0) continue;
 
                 result.SeenKeys.Add(key);
