@@ -97,7 +97,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         /// </summary>
         public void Wrap(object blockObj)
         {
-            if (blockObj == null) return;
+            if (blockObj == null || (blockObj is UnityEngine.Object uo && uo == null)) return;
 
             // SafeCast로 타겟 타입 변환 시도 (실패해도 null 처리 후 백업 리플렉션 탐색)
             NativeBlock = Il2CppReflectionHelper.SafeCast<MainTrackListBlock>(blockObj);
@@ -133,18 +133,18 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         {
             if (meta == null) return;
 
-            Title = meta.Title;
-            TitleReading = meta.Title;
-            Artist = meta.Artist;
-            AlbumName = meta.Album;
-            TrackLabel = meta.Album;
-            PVAuthor = meta.BgaAuthor;
-            ChartMaker = meta.ChartAuthor;
+            Title = meta.Title ?? string.Empty;
+            TitleReading = Title;
+            Artist = meta.Artist ?? string.Empty;
+            AlbumName = meta.Album ?? string.Empty;
+            TrackLabel = AlbumName;
+            PVAuthor = meta.BgaAuthor ?? string.Empty;
+            ChartMaker = meta.ChartAuthor ?? string.Empty;
             IsNewSong = false;
             EZ_Star = meta.EasyLevel;
             NM_Star = meta.NormalLevel;
             HD_Star = meta.HardLevel;
-            Description = $"BGA: {meta.BgaAuthor} | Chart: {meta.ChartAuthor} | Easy:{meta.EasyLevel} Normal:{meta.NormalLevel} Hard:{meta.HardLevel}";
+            Description = $"BGA: {PVAuthor} | Chart: {ChartMaker} | Easy:{meta.EasyLevel} Normal:{meta.NormalLevel} Hard:{meta.HardLevel}";
             if (customCover != null)
             {
                 CoverSprite = customCover;
@@ -158,7 +158,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         /// </summary>
         public void ApplyTo(object blockObj)
         {
-            if (blockObj == null) return;
+            if (blockObj == null || (blockObj is UnityEngine.Object uo && uo == null)) return;
 
             var targetBlock = Il2CppReflectionHelper.SafeCast<MainTrackListBlock>(blockObj);
             object targetObj = (object)targetBlock ?? blockObj;
