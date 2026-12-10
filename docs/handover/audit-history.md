@@ -1227,3 +1227,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 180/180, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 67. 58차 심층 감사 기록 (2026-12-11, v1.1.59)
+
+범위: `Core/SafePatcher.cs`, `Core/GameCompat.cs` 어셈블리 타입 스캔 중복 및 런타임 버전/경로 가드 점검.
+
+**적용한 변경**
+- `SafePatcher`: `PatchAll`이 이미 수집한 `Type[]`를 `WarnBrokenHelpers`로 재사용해 중복 `GetTypesFromAssembly` 호출 및 `ReflectionTypeLoadException` 재발생 제거.
+- `GameCompat`: `CheckMelonLoaderVersion`의 `Version.ToString(3)`를 `Build >= 0` 분기 포맷으로 교체, `ReadSteamManifest`에 `GameRootDirectory` 빈 값 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 180/180, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
