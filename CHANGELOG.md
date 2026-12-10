@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.61] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `CustomSongLibrary`·`CustomTrackWrapper` null·파괴 객체 가드 보강
+- **`Core/CustomSongLibrary.cs` null 방어:**
+  - `LogCatalog` 및 `FindByTitleAndAlbum`에 `e == null` 및 `e.Meta == null` 안전 가드를 추가.
+- **`Core/Wrapper/CustomTrackWrapper.cs` IL2CPP 안전성 보강:**
+  - `ApplySongMetadata`의 모든 문자열 메타데이터에 `?? string.Empty` 폴백을 적용해 Il2Cpp `MainTrackListBlock`에 `null` 문자열이 주입되는 것을 방지.
+  - `Wrap`·`ApplyTo`에 파괴된 `UnityEngine.Object` 조기 반환 가드 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.60] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
