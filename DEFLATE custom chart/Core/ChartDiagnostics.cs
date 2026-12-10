@@ -135,7 +135,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (lane == null) { MelonLogger.Msg($"[진단]   {name,-12} (null)"); return; }
             var sb = new StringBuilder();
-            object laneType = Il2CppReflectionHelper.GetValueResilient<object>(lane, null, "laneType", MemberFallbacks.Lane.LaneType, null);
+            object laneType = Il2CppReflectionHelper.GetValueResilient<object>(lane, () => lane.laneType, "laneType", MemberFallbacks.Lane.LaneType, null);
             bool isActive = lane.gameObject != null && lane.gameObject.activeInHierarchy;
             sb.Append($"[진단]   {name,-12} type={laneType ?? "null"} active={isActive}");
             if (lane.transform != null)
@@ -153,7 +153,9 @@ namespace DEFLATE_custom_chart.Core
         private static string PadName(PadController pad)
         {
             if (pad == null) return "-";
-            var pp = pad.transform.position;
+            var tr = pad.transform;
+            if (tr == null) return pad.name ?? "-";
+            var pp = tr.position;
             return $"{pad.name}@{pp.x:F2}";
         }
     }
