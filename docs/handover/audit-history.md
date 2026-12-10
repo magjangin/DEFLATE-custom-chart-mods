@@ -1106,3 +1106,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 58. 49차 심층 감사 기록 (2026-12-10, v1.1.50)
+
+범위: `Core/HwaAssetManager.cs` 커버 디코딩 조기 반환, 별점 UI 예외 방어 및 BGM 재시작 방지.
+
+**적용한 변경**
+- `ApplyCustomCover`: `targetImage == null` 선행 검사로 불필요한 커버 디코딩 차단.
+- `SafeGenerateStarImages`: `GenerateStarImages` IL2CPP 예외 방어 추가.
+- `LoadCustomBgmForEntryCoroutine`: 동일 `loadedClip` 재생 중 중복 `Stop()`/`Play()` 방지.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
