@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using Il2Cppdizzylab.castor;
 using MelonLoader;
@@ -59,13 +58,33 @@ namespace DEFLATE_custom_chart.Core
                 MelonLogger.Msg($"[진단] ===== 숙주 원곡 차트 레인 구성 (샘플레이트 {rate}Hz) =====");
                 var sortedLanes = new List<KeyValuePair<string, List<int>>>(OriginalLaneSamples);
                 sortedLanes.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+                var sbFirst = new StringBuilder(48);
                 for (int i = 0; i < sortedLanes.Count; i++)
                 {
                     var kv = sortedLanes[i];
                     var s = kv.Value;
-                    string first = string.Join(", ", s.Take(6).Select(x => (x / (double)rate).ToString("F2")));
-                    string range = s.Count > 0 ? $"{s.Min() / (double)rate:F1}~{s.Max() / (double)rate:F1}s" : "-";
-                    MelonLogger.Msg($"[진단]   {kv.Key,-12} {s.Count,4}개 | 범위 {range} | 처음: {first}");
+                    sbFirst.Clear();
+                    int previewCount = Math.Min(6, s.Count);
+                    for (int j = 0; j < previewCount; j++)
+                    {
+                        if (j > 0) sbFirst.Append(", ");
+                        sbFirst.Append((s[j] / (double)rate).ToString("F2"));
+                    }
+
+                    string range = "-";
+                    if (s.Count > 0)
+                    {
+                        int minSample = s[0];
+                        int maxSample = s[0];
+                        for (int j = 1; j < s.Count; j++)
+                        {
+                            int val = s[j];
+                            if (val < minSample) minSample = val;
+                            if (val > maxSample) maxSample = val;
+                        }
+                        range = $"{minSample / (double)rate:F1}~{maxSample / (double)rate:F1}s";
+                    }
+                    MelonLogger.Msg($"[진단]   {kv.Key,-12} {s.Count,4}개 | 범위 {range} | 처음: {sbFirst}");
                 }
 
                 // 킥·스네어 세트와 하이햇 세트가 같은 시각(±15ms)에 함께 나오는 비율
@@ -74,8 +93,8 @@ namespace DEFLATE_custom_chart.Core
                 if (ks.Count > 0 && hh.Count > 0)
                 {
                     int tol = rate * 15 / 1000;
-                    int ksWithHh = ks.Count(x => NearAny(hh, x, tol));
-                    int hhWithKs = hh.Count(x => NearAny(ks, x, tol));
+                    int ksWithHh = CountNear(ks, hh, tol);
+                    int hhWithKs = CountNear(hh, ks, tol);
                     MelonLogger.Msg($"[진단]   동시 출현(±15ms): 킥·스네어 {ks.Count}개 중 {ksWithHh}개에 하이햇 동반 / 하이햇 {hh.Count}개 중 {hhWithKs}개에 킥·스네어 동반");
                 }
             }
@@ -94,6 +113,16 @@ namespace DEFLATE_custom_chart.Core
             return all;
         }
 
+        private static int CountNear(List<int> source, List<int> targetSorted, int tol)
+        {
+            int count = 0;
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (NearAny(targetSorted, source[i], tol)) count++;
+            }
+            return count;
+        }
+
         private static bool NearAny(List<int> sorted, int x, int tol)
         {
             int idx = sorted.BinarySearch(x);
@@ -107,9 +136,13 @@ namespace DEFLATE_custom_chart.Core
             if (lane == null) { MelonLogger.Msg($"[진단]   {name,-12} (null)"); return; }
             var sb = new StringBuilder();
             object laneType = Il2CppReflectionHelper.GetValueResilient<object>(lane, null, "laneType", MemberFallbacks.Lane.LaneType, null);
-            sb.Append($"[진단]   {name,-12} type={laneType ?? "null"} active={lane.gameObject.activeInHierarchy}");
-            var p = lane.transform.position;
-            sb.Append($" pos=({p.x:F2},{p.y:F2})");
+            bool isActive = lane.gameObject != null && lane.gameObject.activeInHierarchy;
+            sb.Append($"[진단]   {name,-12} type={laneType ?? "null"} active={isActive}");
+            if (lane.transform != null)
+            {
+                var p = lane.transform.position;
+                sb.Append($" pos=({p.x:F2},{p.y:F2})");
+            }
             sb.Append($" pad={PadName(lane.thisPad)}/{PadName(lane.thisPad1)}/{PadName(lane.thisPad2)}");
             if (lane.NoteVisuals != null) sb.Append($" noteSprite='{(lane.NoteVisuals.sprite != null ? lane.NoteVisuals.sprite.name : "null")}'");
             var c = lane.color;
