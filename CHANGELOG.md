@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.52] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `ModConfigParser`·`SongInfoParser` 줄 파싱 배열 할당 제거 및 BOM 트리밍 보강
+- **`Core/ModConfigParser.cs` & `Core/SongInfoParser.cs` 최적화:**
+  - `ParseLines`/`Parse`에서 매 줄마다 `Split(..., 2)`로 `string[2]` 배열을 할당하던 경로를 `IndexOf('=')` / `IndexOfAny(Separators)` + `Substring`으로 전환해 불필요한 배열 할당을 제거.
+  - `ModConfigParser.ParseLines`에서 `\uFEFF` BOM 뒤에 공백이 오는 경우까지 안전하게 제거되도록 `TrimStart('\uFEFF').Trim()` 순서를 교정.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.51] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

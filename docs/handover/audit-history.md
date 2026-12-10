@@ -1134,3 +1134,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 60. 51차 심층 감사 기록 (2026-12-10, v1.1.52)
+
+범위: `Core/ModConfigParser.cs`, `Core/SongInfoParser.cs` 줄 파싱 배열 할당 제거 및 BOM 공백 처리 보강.
+
+**적용한 변경**
+- `ModConfigParser.ParseLines`·`SongInfoParser.Parse`의 `Split(..., 2)` 배열 할당을 `IndexOf`/`IndexOfAny` + `Substring`으로 전환.
+- `ModConfigParser.ParseLines`의 BOM·공백 트리밍 순서를 `TrimStart('\uFEFF').Trim()`으로 교정.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
