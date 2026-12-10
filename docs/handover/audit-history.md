@@ -989,3 +989,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 49. 40차 심층 감사 기록 (2026-12-10, v1.1.41)
+
+범위: `AssetManagerHooks` 잔여 패치 `Prepare()` 사전 대상 검사 보강 및 `VideoPlayer` 생존 가드.
+
+**적용한 변경**
+- `AssetManagerHooks`의 `Bank_PV_Ctrl_PlayPVVideo_Patch`, `SimpleRandomVideo_LoadVideoSmart_Patch`, `SimpleRandomVideo_LoadVideo_Patch`, `VideoPlayer_Play_Patch`, `VideoPlayer_Prepare_Patch`, `MainTrackList_Start_Patch` 6개 패치에 `Il2CppReflectionHelper.HasPatchTarget(...)` 추가.
+- `EnforceCustomBgaUrl`의 `player.gameObject` null 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
