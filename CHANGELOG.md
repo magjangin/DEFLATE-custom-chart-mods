@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.49] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `CustomSongEntry`·`CustomSongLibrary` 리소스 수명주기 및 스캔 안전성 보강
+- **`Core/CustomSongEntry.cs` 비동기 요청 가드:**
+  - `LoadBgmCoroutine`에서 `UnityWebRequestMultimedia.GetAudioClip`이 null을 반환할 경우 즉시 예외 처리·상태 복구(`_isBgmLoading = false`, `onFailed` 호출)하도록 명시적 null 가드 추가.
+- **`Core/CustomSongLibrary.cs` 스캔 가드:**
+  - `Scan`의 이전 엔트리 리소스 정리 루프에 `oldEntry?.ResetLoadedAssets()` null 가드를 추가하고, `LogCatalog` 호출 전 `sw.Stop()`으로 스캔 시간만 정확히 측정.
+  - `AddScannedEntry`에 `entry == null` 조기 반환 가드 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.48] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

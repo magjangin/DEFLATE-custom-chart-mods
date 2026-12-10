@@ -79,7 +79,7 @@ namespace DEFLATE_custom_chart.Core
             // 재스캔(Rescan) 시 기존 로드된 Texture2D / Sprite / AudioClip 네이티브 리소스 누수 방지
             foreach (var oldEntry in Entries)
             {
-                oldEntry.ResetLoadedAssets();
+                oldEntry?.ResetLoadedAssets();
             }
 
             Entries.Clear();
@@ -154,11 +154,13 @@ namespace DEFLATE_custom_chart.Core
                 }
             }
 
+            sw.Stop();
             LogCatalog(sw.ElapsedMilliseconds);
         }
 
         private static void AddScannedEntry(CustomSongEntry entry)
         {
+            if (entry == null) return;
             Entries.Add(entry);
             string title = entry.Meta?.Title;
             if (string.IsNullOrEmpty(title)) return;
