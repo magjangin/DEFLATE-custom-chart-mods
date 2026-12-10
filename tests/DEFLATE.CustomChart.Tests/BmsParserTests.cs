@@ -631,5 +631,16 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(BmsParser.TryParseBmsFloat("0,5", out float half));
             Assert.Equal(0.5f, half);
         }
+
+        [Fact]
+        public void 음수_또는_0_샘플레이트와_빈_파일경로를_방어한다()
+        {
+            var chart = new BmsParser().Parse("#BPM 120\n#00116:01", targetSampleRate: 0);
+            Assert.Equal(44100, chart.SampleRate);
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(88200, note.SamplePosition);
+
+            Assert.Throws<System.IO.FileNotFoundException>(() => new BmsParser().ParseFile("   "));
+        }
     }
 }

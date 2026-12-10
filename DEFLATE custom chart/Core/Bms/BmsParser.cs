@@ -163,7 +163,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// </summary>
         public BmsChart ParseFile(string filePath, int targetSampleRate = 44100)
         {
-            if (!File.Exists(filePath))
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             {
                 throw new FileNotFoundException($"BMS 파일을 찾을 수 없습니다: {filePath}");
             }
@@ -232,7 +232,8 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// </summary>
         public BmsChart Parse(string bmsContent, int targetSampleRate = 44100)
         {
-            var chart = new BmsChart { SampleRate = targetSampleRate };
+            int safeSampleRate = targetSampleRate > 0 ? targetSampleRate : 44100;
+            var chart = new BmsChart { SampleRate = safeSampleRate };
             if (string.IsNullOrEmpty(bmsContent)) return chart;
 
             int noteWidth = DetectNoteValueWidth(bmsContent);
@@ -276,10 +277,10 @@ namespace DEFLATE_custom_chart.Core.Bms
             BuildBpmTimeline(chart, rawChannelData, measureStartTicks, noteWidth);
 
             // 마디선 / 박자선 위치 계산 (인게임 라인바 주입용)
-            GenerateBarLines(chart, measureStartTicks, targetSampleRate);
+            GenerateBarLines(chart, measureStartTicks, safeSampleRate);
 
             // 노트 생성 및 틱/시간(Seconds)/샘플위치 계산
-            GenerateNotes(chart, rawChannelData, measureStartTicks, noteWidth, targetSampleRate);
+            GenerateNotes(chart, rawChannelData, measureStartTicks, noteWidth, safeSampleRate);
 
             // 이후 페어링 및 출력에서 정렬 재사용이 가능하도록 (Tick, Channel) 순으로 1회 인플레이스 정렬
             chart.Notes.Sort(CompareNotesByTickThenChannel);
@@ -320,7 +321,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             if (line.Length >= 7 && line[6] == ':' && TryParse3Digits(line, 1, out int measure))
             {
                 if (measure > maxMeasure) maxMeasure = measure;
-                string channel = line.Substring(4, 2);
+                string channel = ToUpperInvariantIfNeeded(line.Substring(4, 2));
 
                 // #XXX02: 마디 길이 변형 (배율 float 지정)
                 if (channel == "02")
