@@ -48,6 +48,7 @@
 > **v1.1.37 (2026-12-10, 36차 심층 감사):** `InGameRhythmHooks`/`SongListHooks` `Prepare()` `HasPatchTarget` 보강 및 `OnPointerClick` `UniqueID` 내성 리플렉션 통일 · `BuildBmsLaneEvents` 샘플 음수/역전 방어 · `CustomSongEntry.LoadCoverSprite` 텍스처 생존 검사 · C# 173/173 + Python 41/41 통과. §45 참고.
 > **v1.1.38 (2026-12-10, 37차 심층 감사):** `LoadingSceneHooks`/`AssetManagerHooks` `Prepare()` `HasPatchTarget` 보강 및 `Panel_Result` `ApplyBgaOrMuteToPlayers` 헬퍼 추출 · C# 173/173 + Python 41/41 통과. §46 참고.
 > **v1.1.39 (2026-12-10, 38차 심층 감사):** `SongInjectorHooks` `MainTrackList_Start_InjectCopy_Patch` `Prepare()` 보강·`IsCustomBlock` `Ordinal` 통합 · `ChartDiagnostics.DumpOnce` `List.Sort` 전환 · C# 173/173 + Python 41/41 통과. §47 참고.
+> **v1.1.40 (2026-12-10, 39차 심층 감사):** `AssetManagerHooks`(`LoadAudioClip`/`LoadVideoURL`)·`SongListHooks`(`DiffCtrl` 3종) `Prepare()` `HasPatchTarget` 보강 · C# 173/173 + Python 41/41 통과. §48 참고.
 > **2026-11-23 전수 감사/리팩토링:** §9 참고. 컴파일 경고 0 · 오류 0, `[SafePatcher] 성공 45 / 건너뜀 8(로그 레벨 LogLevel=1 기준) / 실패 0`, 스모크 테스트 `PASS`(BMS 552/552, 라인바 296, 커스텀 BGM·BGA, 컨텍스트 인게임).
 > 미확인: 롱노트(테스트 차트에 홀드 0개), 드롭 레인(테스트 차트 14번 채널 0개), 킥/스네어 키음 노트(테스트 차트에 없음).
 
@@ -108,6 +109,7 @@
 | v1.1.37 | 36차 심층 감사·훅 Prepare/샘플/커버 생존 | `ChangeDrumMode`/`GoToTrack`/`OnPointerClick`/`CoverArtController.Initialize` `Prepare()` `HasPatchTarget` 보강, `OnPointerClick` `UniqueID` 내성 통일, `BuildBmsLaneEvents` 샘플 클램프, `LoadCoverSprite` 텍스처 생존 검사, C# 173+Python 41 통과. §45 참고 |
 | v1.1.38 | 37차 심층 감사·로딩/결과 훅 Prepare/중복 제거 | `LoadingSceneHooks`/`AssetManagerHooks` `Panel_Result` 6개 패치 `HasPatchTarget` 보강, `ApplyBgaOrMuteToPlayers` 공용 헬퍼 추출, C# 173+Python 41 통과. §46 참고 |
 | v1.1.39 | 38차 심층 감사·곡 주입 훅/진단 정렬 | `SongInjectorHooks` `MainTrackList.Start` `Prepare()` 보강·`IsCustomBlock` `Ordinal` 통합, `ChartDiagnostics` `List.Sort` 전환, C# 173+Python 41 통과. §47 참고 |
+| v1.1.40 | 39차 심층 감사·에셋/난이도 훅 Prepare | `TrackAssetManager`(`LoadAudioClip`/`LoadVideoURL`)·`DiffCtrl` 3종 `Prepare()` `HasPatchTarget` 보강, C# 173+Python 41 통과. §48 참고 |
 
 ---
 
@@ -972,6 +974,18 @@
 **적용한 변경**
 - `MainTrackList_Start_InjectCopy_Patch`에 `Prepare()`(`HasPatchTarget`) 추가, `IsCustomBlock`을 `Ordinal` 비교로 명시하고 재사용 루프에서 공용 호출로 통합.
 - `ChartDiagnostics.DumpOnce`의 `OriginalLaneSamples.OrderBy` LINQ 정렬을 `List.Sort`로 전환.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 48. 39차 심층 감사 기록 (2026-12-10, v1.1.40)
+
+범위: `AssetManagerHooks` 및 `SongListHooks` `DiffCtrl` 패치군 `Prepare()` 가드 보강.
+
+**적용한 변경**
+- `TrackAssetManager_LoadAudioClip_Patch`, `TrackAssetManager_LoadVideoURL_Patch`, `DiffCtrl_UpdateStarDisplay_Patch`, `DiffCtrl_SelectNextDifficulty_Patch`, `DiffCtrl_SelectPreviousDifficulty_Patch`에 `Il2CppReflectionHelper.HasPatchTarget(...)` 추가.
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

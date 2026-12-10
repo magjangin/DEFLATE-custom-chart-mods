@@ -14,6 +14,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(TrackAssetManager), nameof(TrackAssetManager.LoadAudioClip))]
         public static class TrackAssetManager_LoadAudioClip_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(TrackAssetManager), nameof(TrackAssetManager.LoadAudioClip));
+
             // 원본 시그니처의 콜백은 Il2CppInterop이 만든 Il2CppSystem.Action 계열이다.
             // (System.Action으로 받으면 타입이 맞지 않는 객체를 델리게이트로 호출하게 된다)
             // 파라미터 이름 비의존(__args 타입 바인딩): key는 읽기만 하므로 이름 대신 타입으로 고른다(HookArgs 참고).
@@ -65,6 +67,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(TrackAssetManager), nameof(TrackAssetManager.LoadVideoURL))]
         public static class TrackAssetManager_LoadVideoURL_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(TrackAssetManager), nameof(TrackAssetManager.LoadVideoURL));
+
             public static bool Prefix(object[] __args)
             {
                 try

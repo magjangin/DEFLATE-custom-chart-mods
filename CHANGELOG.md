@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.40] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 에셋·난이도 UI 훅 사전 대상 검사(`Prepare`) 보강
+- **`AssetManagerHooks` & `SongListHooks` `Prepare()` 보강:**
+  - `TrackAssetManager_LoadAudioClip_Patch`·`TrackAssetManager_LoadVideoURL_Patch` 및 `DiffCtrl_UpdateStarDisplay_Patch`·`DiffCtrl_SelectNextDifficulty_Patch`·`DiffCtrl_SelectPreviousDifficulty_Patch` 5개 패치 클래스에 `Il2CppReflectionHelper.HasPatchTarget(...)`를 추가해 게임 업데이트 시 대상 메서드 소실에 대한 사전 진단과 훅 격리를 강화.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.39] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

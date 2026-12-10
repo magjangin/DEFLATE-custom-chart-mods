@@ -269,6 +269,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(DiffCtrl), nameof(DiffCtrl.UpdateStarDisplay))]
         public static class DiffCtrl_UpdateStarDisplay_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(DiffCtrl), nameof(DiffCtrl.UpdateStarDisplay));
+
             public static void Postfix(DiffCtrl __instance)
             {
                 ApplyCustomDiffDisplay(__instance, logUpdate: false);
@@ -278,6 +280,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(DiffCtrl), nameof(DiffCtrl.SelectNextDifficulty))]
         public static class DiffCtrl_SelectNextDifficulty_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(DiffCtrl), nameof(DiffCtrl.SelectNextDifficulty));
+
             public static void Postfix(DiffCtrl __instance)
             {
                 try
@@ -295,6 +299,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(DiffCtrl), nameof(DiffCtrl.SelectPreviousDifficulty))]
         public static class DiffCtrl_SelectPreviousDifficulty_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(DiffCtrl), nameof(DiffCtrl.SelectPreviousDifficulty));
+
             public static void Postfix(DiffCtrl __instance)
             {
                 try
