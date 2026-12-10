@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.63] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SongInjectorHooks`·`SongListHooks` null/파괴 가드 및 직접 경로 복구
+- **`Hooks/SongInjectorHooks.cs` 안전성 보강:**
+  - `CreateTrackBlock` 진입 시 `sourceBlock`/`sourceWrapper`/`entry` 및 `gameObject`/`transform` null 가드를 추가하고, 예외 로그의 `entry.Meta?.Title` NRE 가능성을 제거.
+  - `ScanOriginalTracks`의 `CloneNameMarker` 판정을 `StringComparison.Ordinal`로 통일.
+- **`Hooks/SongListHooks.cs` IL2CPP 조회 최적화:**
+  - `ReadDiffCtrlDifficulty`에 `() => diffCtrl.myDifficulty` 직접 경로를 복구해 리플렉션 폴백 비용을 제거하고, `GotoSceneData` Prefix의 `gameData`를 내성 캐시 변수로 단일 조회.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.62] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
