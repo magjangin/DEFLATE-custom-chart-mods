@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.44] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SafePatcher` LINQ 제거 및 패치 수집 로직 통합
+- **`Core/SafePatcher.cs` 최적화 및 중복 제거:**
+  - `PatchAll`의 정상 경로 및 `ReflectionTypeLoadException` 폴백 경로에 중복되어 있던 `.Where(...).ToList()` LINQ 체인을 `FilterHarmonyPatchTypes(Type[])` 공용 루프로 통합하고 `using System.Linq;` 의존성을 제거.
+  - `types == null` 방어를 추가해 예외/비정상 어셈블리 반환 시의 안전성을 보강.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.43] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
