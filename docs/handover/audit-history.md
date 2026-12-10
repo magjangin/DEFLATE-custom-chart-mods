@@ -1240,3 +1240,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 180/180, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 68. 59차 심층 감사 기록 (2026-12-11, v1.1.60)
+
+범위: `Core/ChartDiagnostics.cs`, `Core/TextDecoder.cs` null 가드·직접 경로 복구 및 디코더 경계 검증.
+
+**적용한 변경**
+- `ChartDiagnostics`: `PadName`에 `pad.transform == null` 가드 추가, `DumpLane`의 `laneType` 조회에 `() => lane.laneType` 직접 경로 연결.
+- `TextDecoder`: `ReadAllText` 빈 경로 `ArgumentException` 조기 방어 및 `LooksLikeMisdecodedKorean` 인덱스 루프 정리.
+- `LaneAndEncodingTests`: `LooksLikeMisdecodedKorean` 경계 및 빈 경로 예외 테스트 추가(총 181개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
