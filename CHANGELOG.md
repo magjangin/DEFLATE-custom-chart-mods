@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.48] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `BmsLaneMapper` 무할당 Span 판정 및 `BmsChart` null 가드
+- **`Core/Bms/BmsLaneMapper.cs` 할당 최적화:**
+  - `IsKickSnareKeysound`와 `FindKickSnareLaneHint`가 매 노트마다 `Path.GetFileNameWithoutExtension`으로 문자열을 할당하던 경로를 `GetFileNameWithoutExtensionSpan`(`ReadOnlySpan<char>`) 공용 헬퍼로 전환해 힙 할당을 제거.
+- **`Core/Bms/BmsData.cs` null 방어:**
+  - `BmsChart.GetNotesForLane` 및 `RebuildLaneIndex`에서 `Notes == null` 상태에 대한 조기 반환 가드를 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.47] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
