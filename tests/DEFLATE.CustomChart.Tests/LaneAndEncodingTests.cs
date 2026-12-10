@@ -176,5 +176,16 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("iso-8859-1 (fallback)", encFallback);
             Assert.Equal(prevLast, TextDecoder.LastEncodingName);
         }
+
+        [Fact]
+        public void Decode_NullOrEmptyAndMisdecodedGuard_Safe()
+        {
+            Assert.Equal(string.Empty, TextDecoder.Decode(null, TextDecoder.Preference.Chart, out string nullEnc));
+            Assert.Equal("utf-8", nullEnc);
+            Assert.Equal(string.Empty, TextDecoder.Decode(Array.Empty<byte>(), TextDecoder.Preference.Korean, out string emptyEnc));
+            Assert.Equal("utf-8", emptyEnc);
+            Assert.False(TextDecoder.LooksLikeMisdecodedKorean(null));
+            Assert.False(TextDecoder.LooksLikeMisdecodedKorean(string.Empty));
+        }
     }
 }
