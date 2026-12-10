@@ -200,14 +200,13 @@ namespace DEFLATE_custom_chart.Core
 
         public static bool ApplyCustomCover(Image targetImage)
         {
+            if (targetImage == null) return false;
             var sprite = LoadCoverSprite();
-            if (sprite != null && targetImage != null)
-            {
-                if (targetImage.sprite == sprite) return true; // 중복 재할당 및 깜빡임 방지
-                targetImage.sprite = sprite;
-                return true;
-            }
-            return false;
+            if (sprite == null) return false;
+
+            if (targetImage.sprite == sprite) return true; // 중복 재할당 및 깜빡임 방지
+            targetImage.sprite = sprite;
+            return true;
         }
 
         public static void ApplyCustomCoverToHierarchy(GameObject root)
@@ -250,7 +249,14 @@ namespace DEFLATE_custom_chart.Core
         public static void SafeGenerateStarImages(DiffStarsCtrl starsCtrl, int starCount)
         {
             if (starsCtrl == null) return;
-            starsCtrl.GenerateStarImages(starCount, new Il2CppSystem.Nullable<Color>());
+            try
+            {
+                starsCtrl.GenerateStarImages(starCount, new Il2CppSystem.Nullable<Color>());
+            }
+            catch (Exception ex)
+            {
+                ModLog.Debug($"[HwaAssetManager] SafeGenerateStarImages 생략 ({ex.GetType().Name})");
+            }
         }
 
         // =========================================================================
@@ -367,7 +373,7 @@ namespace DEFLATE_custom_chart.Core
                     yield break;
                 }
 
-                if (targetAudioSource != null)
+                if (targetAudioSource != null && (targetAudioSource.clip != loadedClip || !targetAudioSource.isPlaying))
                 {
                     targetAudioSource.Stop();
                     targetAudioSource.clip = loadedClip;
