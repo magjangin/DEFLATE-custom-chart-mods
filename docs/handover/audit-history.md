@@ -1267,3 +1267,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 70. 61차 심층 감사 기록 (2026-12-11, v1.1.62)
+
+범위: `Hooks/LoadingSceneHooks.cs`, `Hooks/HUDHooks.cs` 중복 IL2CPP 조회 및 UI 텍스트 null 방어 점검.
+
+**적용한 변경**
+- `LoadingSceneHooks`: `ApplyLoadingUiMetadata`에서 `GameData`를 반환해 `LoadingGamePlay.Start`의 중복 `gameData` 조회 제거, `Text.text` 대입에 `?? string.Empty` 가드 추가.
+- `HUDHooks`: `ModLog.IsVerbose` 선행 확인 및 `cachedTitle ?? string.Empty` 정규화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
