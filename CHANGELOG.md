@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.38] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 로딩·결과 화면 훅 사전 가드 보강 및 VideoPlayer 적용 로직 통합
+- **Harmony `Prepare()` 사전 대상 검사 보강 (`LoadingSceneHooks`, `AssetManagerHooks`):**
+  - `LoadingGamePlay_InitializeAndPlayAnimations_Patch`·`LoadingGamePlay_HandleEmptyFields_Patch`·`LoadingManager_LoadScene_Patch`·`Panel_Result_GetPreviewClip_Patch`·`Panel_Result_Awake_Patch`·`Panel_Result_ApplyText_Patch`에 `Il2CppReflectionHelper.HasPatchTarget(...)`를 추가해 업데이트 시 대상 메서드 소실에 대한 사전 진단과 훅 격리를 강화.
+- **중복 코드 제거 (`AssetManagerHooks`):**
+  - `Panel_Result_Awake_Patch`와 `Panel_Result_ApplyText_Patch`에 중복되어 있던 `VideoPlayer` BGA 적용/음소거 루프를 `ApplyBgaOrMuteToPlayers` 공용 헬퍼로 추출.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.37] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -186,6 +186,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(LoadingGamePlay), nameof(LoadingGamePlay.InitializeAndPlayAnimations))]
         public static class LoadingGamePlay_InitializeAndPlayAnimations_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(LoadingGamePlay), nameof(LoadingGamePlay.InitializeAndPlayAnimations));
+
             public static void Postfix(LoadingGamePlay __instance)
             {
                 ApplyLoadingUiMetadata(__instance);
@@ -195,6 +197,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(LoadingGamePlay), nameof(LoadingGamePlay.HandleEmptyFields))]
         public static class LoadingGamePlay_HandleEmptyFields_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(LoadingGamePlay), nameof(LoadingGamePlay.HandleEmptyFields));
+
             public static void Postfix(LoadingGamePlay __instance)
             {
                 ApplyLoadingUiMetadata(__instance);
@@ -205,7 +209,7 @@ namespace DEFLATE_custom_chart.Hooks
         public static class LoadingManager_LoadScene_Patch
         {
             // 로그 전용 훅: 로그 레벨이 모자라면 패치하지 않는다.
-            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel);
+            public static bool Prepare() => ModLog.Prepare(ModLog.DebugLevel) && Il2CppReflectionHelper.HasPatchTarget(typeof(LoadingManager), nameof(LoadingManager.LoadScene));
 
             public static void Prefix(object[] __args)
             {
