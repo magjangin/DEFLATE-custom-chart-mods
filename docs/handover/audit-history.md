@@ -1002,3 +1002,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 50. 41차 심층 감사 기록 (2026-12-10, v1.1.42)
+
+범위: `InGameRhythmHooks` 잔여 7개 패치 `Prepare()` 사전 대상 검사 보강 및 레인/라인바 교체 중복 정리.
+
+**적용한 변경**
+- `InGameRhythmHooks`의 `RhythmGameController_Start_Patch`, `LoadKoreographyEvents_Patch`, `ReplaceLaneEventsFromTrack_Patch`, `ReplaceLaneEventsFromTrackAtSample_Patch`, `LoadLineBarEvents_Patch`, `ReplaceLineBarEventsFromTrack_Patch`, `ReplaceLineBarEventsFromTrackAtSample_Patch`에 `Il2CppReflectionHelper.HasPatchTarget(...)` 추가.
+- 레인/라인바 로드·교체 6개 패치에 `lane == null` 조기 반환 가드를 보강하고, `ReplaceLaneEventsFromTrack`/`ReplaceLineBarEventsFromTrack`의 중복 `timeSamples` 조회를 `ResolveCurrentSample`로 통합.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
