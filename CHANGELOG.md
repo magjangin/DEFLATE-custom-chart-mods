@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.53] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `NoteHooks` 핫패스 `Transform` 생존 검사 및 수치 유한성 가드
+- **`Hooks/NoteHooks.cs` 핫패스 안전성 보강:**
+  - `NoteObject_UpdateNotePosition_Patch.Postfix`에서 `__instance.transform` null 검사와 `float.IsFinite(swayOffset)` 가드를 추가해 풀링/소멸 직전 노트의 `localPosition` 접근으로 인한 NRE/NaN 전파를 차단.
+  - 세이브 차단·`HUDHooks`·`KeyIndicatorHooks` 전수 점검 완료.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.52] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
