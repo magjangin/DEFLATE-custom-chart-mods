@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.60] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `ChartDiagnostics` null·직접 경로 보강 및 `TextDecoder` 경계 검증
+- **`Core/ChartDiagnostics.cs` 안전성 및 직접 접근 복구:**
+  - `PadName`에 `pad.transform == null` 가드 추가 (파괴 직후 `PadController` 접근 시 NRE 방지).
+  - `DumpLane`의 `laneType` 조회에 람다 `directGetter` (`() => lane.laneType`)를 연결해 불필요한 리플렉션 폴백 비용을 제거.
+- **`Core/TextDecoder.cs` 경계 방어 및 회귀 테스트:**
+  - `ReadAllText` 빈 경로 `ArgumentException` 가드 명확화 및 `LooksLikeMisdecodedKorean` 인덱스 루프 정리.
+  - `LaneAndEncodingTests`에 `LooksLikeMisdecodedKorean` 경계(4자 미만·50% 이하/초과) 및 빈 경로 테스트 추가(총 **181개**).
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.59] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

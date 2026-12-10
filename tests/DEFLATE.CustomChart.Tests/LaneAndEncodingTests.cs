@@ -152,6 +152,16 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void LooksLikeMisdecodedKorean_경계와_ReadAllText_빈경로를_검증한다()
+        {
+            Assert.False(TextDecoder.LooksLikeMisdecodedKorean(null));
+            Assert.False(TextDecoder.LooksLikeMisdecodedKorean("ｱｲｳ")); // 비ASCII 3자 < 4
+            Assert.False(TextDecoder.LooksLikeMisdecodedKorean("ｱｲ曲名")); // 4자 중 2자 (절반 이하)
+            Assert.True(TextDecoder.LooksLikeMisdecodedKorean("ｱｲｳ曲")); // 4자 중 3자 (절반 초과)
+            Assert.Throws<System.ArgumentException>(() => TextDecoder.ReadAllText(string.Empty, TextDecoder.Preference.Chart));
+        }
+
+        [Fact]
         public void ReadAllLines_out_오버로드는_공유_LastEncodingName을_바꾸지_않는다()
         {
             string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "deflate_textdecoder_" + System.Guid.NewGuid().ToString("N") + ".txt");
