@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.45] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `ChartDiagnostics` LINQ 제거 및 레인 덤프 생존 가드
+- **`Core/ChartDiagnostics.cs` 최적화 및 Unity Object 가드:**
+  - `DumpOnce`의 `Take(6).Select(...)`, `Min()`/`Max()`, `Count(x => NearAny(...))` LINQ 호출을 단일 패스 루프와 재사용 `StringBuilder` 및 `CountNear` 헬퍼로 교체해 `using System.Linq;` 의존성을 완전히 제거(전체 프로덕션 코드 LINQ 0건 달성).
+  - `DumpLane`에서 `lane.gameObject`·`lane.transform` null 검사를 추가해 파괴된 레인 오브젝트 접근 방어.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.44] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
