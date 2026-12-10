@@ -58,14 +58,14 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
         private static bool IsDirectAccessBroken(object target, string memberName, char kind)
         {
-            if (BrokenDirectAccess.IsEmpty || string.IsNullOrEmpty(memberName)) return false;
+            if (target == null || BrokenDirectAccess.IsEmpty || string.IsNullOrEmpty(memberName)) return false;
             return BrokenDirectAccess.ContainsKey((target.GetType(), memberName, kind));
         }
 
         /// <summary>구조적 실패면 기록하고 경고 문구에 덧붙일 안내를, 아니면 빈 문자열을 돌려줍니다.</summary>
         private static string RecordDirectAccessFailure(object target, string memberName, char kind, Exception ex)
         {
-            if (!IsStructuralFailure(ex) || string.IsNullOrEmpty(memberName)) return string.Empty;
+            if (target == null || !IsStructuralFailure(ex) || string.IsNullOrEmpty(memberName)) return string.Empty;
             BrokenDirectAccess.TryAdd((target.GetType(), memberName, kind), 0);
             return " 게임 업데이트로 멤버가 사라진 것으로 보고, 이번 실행 동안 이 멤버는 직접 접근을 생략합니다(MemberFallbacks.cs에 새 이름 추가 권장).";
         }
@@ -92,9 +92,6 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             const BindingFlags anyMethodFlags =
                 BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             bool checkParams = parameterTypes != null;
-            string signature = checkParams
-                ? $"{methodName}({string.Join(", ", Array.ConvertAll(parameterTypes, t => t?.Name ?? "null"))})"
-                : methodName;
 
             try
             {
@@ -118,14 +115,23 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
             catch (Exception ex)
             {
+                string signature = FormatSignature(methodName, parameterTypes);
                 WarnOnce($"harmony_err:{targetType.FullName}:{signature}",
                     $"[HarmonyGuard] '{targetType.Name}.{signature}' 탐색 중 예외 ({ex.GetType().Name}): {ex.Message}");
                 return false;
             }
 
-            WarnOnce($"harmony_miss:{targetType.FullName}:{signature}",
-                $"[HarmonyGuard] 패치 대상 메서드를 찾지 못해 훅을 건너뜁니다: '{targetType.Name}.{signature}' (게임 업데이트로 시그니처가 변경되었을 수 있습니다)");
+            string missedSignature = FormatSignature(methodName, parameterTypes);
+            WarnOnce($"harmony_miss:{targetType.FullName}:{missedSignature}",
+                $"[HarmonyGuard] 패치 대상 메서드를 찾지 못해 훅을 건너뜁니다: '{targetType.Name}.{missedSignature}' (게임 업데이트로 시그니처가 변경되었을 수 있습니다)");
             return false;
+        }
+
+        private static string FormatSignature(string methodName, Type[] parameterTypes)
+        {
+            return parameterTypes != null
+                ? $"{methodName}({string.Join(", ", Array.ConvertAll(parameterTypes, t => t?.Name ?? "null"))})"
+                : methodName;
         }
 
         private static bool MatchesParameterTypes(ParameterInfo[] parameters, Type[] expectedTypes)

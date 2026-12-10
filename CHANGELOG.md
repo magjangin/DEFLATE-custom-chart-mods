@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.51] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `Il2CppReflectionHelper`·`ValueConversionHelper` 예외/할당 최적화
+- **`Core/Wrapper/Il2CppReflectionHelper.cs` 최적화 및 null 가드:**
+  - `HasPatchTarget`에서 정상 경로(매칭 성공)에서는 시그니처 문자열 포맷팅을 지연해 불필요한 문자열 할당을 제거.
+  - `IsDirectAccessBroken` 및 `RecordDirectAccessFailure`에 `target == null` 가드 추가.
+- **`Core/Wrapper/ValueConversionHelper.cs` 무예외 Enum 파싱:**
+  - `TryConvertValue`의 문자열 → Enum 변환을 `Enum.Parse`(예외 유발)에서 `Enum.TryParse`로 전환해 잘못된 문자열 입력 시 예외 오버헤드 제거.
+
+### 테스트 & 품질
+- C# 단위 테스트 **175개**(`175/175`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.50] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
