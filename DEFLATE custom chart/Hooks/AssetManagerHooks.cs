@@ -185,6 +185,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(Bank_PV_Ctrl), nameof(Bank_PV_Ctrl.PlayPVVideo))]
         public static class Bank_PV_Ctrl_PlayPVVideo_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(Bank_PV_Ctrl), nameof(Bank_PV_Ctrl.PlayPVVideo));
+
             // pvKey는 로그에만 쓰므로 이름 대신 __args로 읽는다(ref 선언 불필요).
             public static bool Prefix(Bank_PV_Ctrl __instance, object[] __args)
             {
@@ -245,6 +247,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideoSmart))]
         public static class SimpleRandomVideo_LoadVideoSmart_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideoSmart));
+
             // (string pvKey, VideoPlayer videoPlayer, float pvOffset, bool autoPlay) — 같은 타입 인자가 하나씩이라 타입으로 고른다.
             public static bool Prefix(object[] __args)
             {
@@ -270,6 +274,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideo))]
         public static class SimpleRandomVideo_LoadVideo_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideo));
+
             public static bool Prefix(object[] __args)
             {
                 try
@@ -311,7 +317,8 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     player.source = VideoSource.Url;
                     player.url = bgaUrl;
-                    ModLog.Verbose($"[★ Universal {caller} Custom BGA 강제 적용 ★] 오브젝트: '{player.gameObject.name}' | URL: '{bgaUrl}'");
+                    string objName = player.gameObject != null ? player.gameObject.name : player.name;
+                    ModLog.Verbose($"[★ Universal {caller} Custom BGA 강제 적용 ★] 오브젝트: '{objName}' | URL: '{bgaUrl}'");
                 }
             }
             catch (Exception ex)
@@ -323,6 +330,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(VideoPlayer), nameof(VideoPlayer.Play))]
         public static class VideoPlayer_Play_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(VideoPlayer), nameof(VideoPlayer.Play));
+
             public static void Prefix(VideoPlayer __instance)
             {
                 EnforceCustomBgaUrl(__instance, "VideoPlayer.Play");
@@ -332,6 +341,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(VideoPlayer), nameof(VideoPlayer.Prepare))]
         public static class VideoPlayer_Prepare_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(VideoPlayer), nameof(VideoPlayer.Prepare));
+
             public static void Prefix(VideoPlayer __instance)
             {
                 EnforceCustomBgaUrl(__instance, "VideoPlayer.Prepare");
@@ -345,6 +356,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(MainTrackList), nameof(MainTrackList.Start))]
         public static class MainTrackList_Start_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(MainTrackList), nameof(MainTrackList.Start));
+
             // SongInjectorHooks(Priority.High) 실행 후, SongListHooks(Priority.Last) 로깅 전에 실행한다.
             [HarmonyPriority(Priority.Normal)]
             public static void Postfix(MainTrackList __instance)

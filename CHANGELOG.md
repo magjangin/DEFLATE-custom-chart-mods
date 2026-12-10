@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.41] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 에셋·비디오 훅 사전 대상 검사(`Prepare`) 및 생존 가드 보강
+- **`AssetManagerHooks` `Prepare()` 전면 보강 및 null 가드:**
+  - `Bank_PV_Ctrl_PlayPVVideo_Patch`, `SimpleRandomVideo_LoadVideoSmart_Patch`, `SimpleRandomVideo_LoadVideo_Patch`, `VideoPlayer_Play_Patch`, `VideoPlayer_Prepare_Patch`, `MainTrackList_Start_Patch` 6개 패치에 `Il2CppReflectionHelper.HasPatchTarget(...)`를 추가해 `AssetManagerHooks` 전 패치의 사전 대상 검사를 완비.
+  - `EnforceCustomBgaUrl`에서 `player.gameObject` null 가드를 추가해 오브젝트 소멸 직전 로깅 시의 NRE 가능성 차단.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.40] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
