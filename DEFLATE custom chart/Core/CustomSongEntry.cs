@@ -476,6 +476,10 @@ namespace DEFLATE_custom_chart.Core
                 string uri = BuildFileUri(BgmFilePath);
                 AudioType audioType = GetAudioType(BgmFilePath);
                 www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
+                if (www == null)
+                {
+                    throw new InvalidOperationException("UnityWebRequestMultimedia.GetAudioClip returned null");
+                }
 
                 var dh = www.downloadHandler as DownloadHandlerAudioClip;
                 if (dh != null)
