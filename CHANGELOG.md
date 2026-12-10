@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.62] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `LoadingSceneHooks`·`HUDHooks` 중복 IL2CPP 조회 제거 및 UI 텍스트 null 방어
+- **`Hooks/LoadingSceneHooks.cs` 중복 조회 제거 및 텍스트 정규화:**
+  - `ApplyLoadingUiMetadata`가 `GameData`를 반환하도록 변경해 `LoadingGamePlay.Start` Postfix의 중복 `gameData` IL2CPP 조회를 제거.
+  - 로딩 UI `Text.text` 대입 시 `?? string.Empty` 폴백으로 `null` 문자열 주입을 방지.
+- **`Hooks/HUDHooks.cs` 선행 로그 게이트 및 null 정규화:**
+  - `ModLog.IsVerbose` 선행 확인으로 비활성 시 `cachedCover.name` 마샬링을 건너뛰고 `cachedTitle ?? string.Empty` 정규화 적용.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.61] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

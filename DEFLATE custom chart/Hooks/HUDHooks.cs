@@ -30,10 +30,10 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 try
                 {
-                    if (__instance == null) return;
+                    if (__instance == null || !ModLog.IsVerbose) return;
 
                     string coverName = __instance.cachedCover != null ? __instance.cachedCover.name : "null";
-                    string title = __instance.cachedTitle;
+                    string title = __instance.cachedTitle ?? string.Empty;
                     if (string.Equals(coverName, _lastCoverName, StringComparison.Ordinal) &&
                         string.Equals(title, _lastTitle, StringComparison.Ordinal))
                     {
