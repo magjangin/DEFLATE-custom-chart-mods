@@ -57,8 +57,11 @@ namespace DEFLATE_custom_chart.Core
 
                 int rate = c.playingKoreo != null && c.playingKoreo.SampleRate > 0 ? c.playingKoreo.SampleRate : 44100;
                 MelonLogger.Msg($"[진단] ===== 숙주 원곡 차트 레인 구성 (샘플레이트 {rate}Hz) =====");
-                foreach (var kv in OriginalLaneSamples.OrderBy(k => k.Key))
+                var sortedLanes = new List<KeyValuePair<string, List<int>>>(OriginalLaneSamples);
+                sortedLanes.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+                for (int i = 0; i < sortedLanes.Count; i++)
                 {
+                    var kv = sortedLanes[i];
                     var s = kv.Value;
                     string first = string.Join(", ", s.Take(6).Select(x => (x / (double)rate).ToString("F2")));
                     string range = s.Count > 0 ? $"{s.Min() / (double)rate:F1}~{s.Max() / (double)rate:F1}s" : "-";
