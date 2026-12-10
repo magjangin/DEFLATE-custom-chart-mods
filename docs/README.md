@@ -31,7 +31,7 @@
 5. [**update-playbook.md**](handover/update-playbook.md)
    - 게임 업데이트 발생 시 로그 진단 → 재덤프 → `check_hook_targets.py` → 단일 지점 수정 → 검증 복구 절차
 6. [**audit-history.md**](handover/audit-history.md)
-   - 초기 검증부터 1~44차 심층 감사까지의 전체 변경·검증 이력
+   - 초기 검증부터 1~45차 심층 감사까지의 전체 변경·검증 이력
 
 ---
 *Created by Hwa-young-wang / DEFLATE Custom Chart Mod Project*

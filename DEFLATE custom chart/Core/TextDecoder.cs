@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
@@ -174,12 +175,19 @@ namespace DEFLATE_custom_chart.Core
                 text = string.Empty;
                 return true;
             }
-            // UTF-16 코드 단위 수는 UTF-8 바이트 수를 넘지 않는다.
-            char[] buffer = new char[bytes.Length];
-            var status = Utf8.ToUtf16(bytes, buffer, out int read, out int written, replaceInvalidSequences: false, isFinalBlock: true);
-            if (status != System.Buffers.OperationStatus.Done || read != bytes.Length) return false;
-            text = new string(buffer, 0, written);
-            return true;
+            // UTF-16 코드 단위 수는 UTF-8 바이트 수를 넘지 않는다. ArrayPool로 대용량 차트 스캔 시 힙 할당을 줄인다.
+            char[] buffer = ArrayPool<char>.Shared.Rent(bytes.Length);
+            try
+            {
+                var status = Utf8.ToUtf16(bytes, buffer.AsSpan(0, bytes.Length), out int read, out int written, replaceInvalidSequences: false, isFinalBlock: true);
+                if (status != OperationStatus.Done || read != bytes.Length) return false;
+                text = new string(buffer, 0, written);
+                return true;
+            }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(buffer);
+            }
         }
 
         private static Encoding GetStrictEncoding(int codePage)
@@ -197,6 +205,7 @@ namespace DEFLATE_custom_chart.Core
 
         internal static bool LooksLikeMisdecodedKorean(string text)
         {
+            if (string.IsNullOrEmpty(text)) return false;
             int nonAscii = 0, halfWidthKana = 0;
             foreach (char c in text)
             {

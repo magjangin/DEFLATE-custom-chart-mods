@@ -1052,3 +1052,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 173/173, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 54. 45차 심층 감사 기록 (2026-12-10, v1.1.46)
+
+범위: `Core/TextDecoder.cs` 대용량 파일 디코딩 힙 할당 최적화 및 null/빈 입력 방어.
+
+**적용한 변경**
+- `TryDecodeStrictUtf8`의 `new char[bytes.Length]` 할당을 `ArrayPool<char>.Shared` 대여·반환으로 전환.
+- `LooksLikeMisdecodedKorean`에 `string.IsNullOrEmpty` 가드 추가.
+- `LaneAndEncodingTests`에 null/빈 입력 가드 단위 테스트 1건 추가(총 174개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 174/174, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
