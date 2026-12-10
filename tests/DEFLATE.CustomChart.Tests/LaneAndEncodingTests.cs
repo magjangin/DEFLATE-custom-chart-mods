@@ -43,11 +43,31 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData("", "Kick_Right", BmsLaneMapper.KickRight)]
         [InlineData("", "Snare_Left", BmsLaneMapper.SnareLeft)]
         [InlineData("drop", "HiHat_1", BmsLaneMapper.Drop)] // trackID가 열거형 이름보다 우선
+        [InlineData("kick_left", "HiHat_1", BmsLaneMapper.KickLeft)] // string 오버로드 직접 호출 시에도 trackID 우선
         [InlineData("beat", "Shake", null)]
         public void trackID나_열거형_이름으로_레인을_판정한다(string trackId, string laneTypeName, string expected)
         {
             // 게임 열거형 타입에 의존하지 않고 이름만 본다(docs/handover/rationale-and-design.md §3-⑤ ⑥). object 오버로드는 ToString()을 쓴다.
             Assert.Equal(expected, BmsLaneMapper.ResolveLaneId(trackId, (object)laneTypeName));
+            Assert.Equal(expected, BmsLaneMapper.ResolveLaneId(trackId, laneTypeName));
+        }
+
+        [Fact]
+        public void BmsChart_GetNotesForLane은_노트_변경시_자동_재인덱싱하고_유효레인_0개여도_안전하다()
+        {
+            var chart = new BmsChart();
+            chart.Notes.Add(new BmsNote { Channel = "99" }); // 유효 레인 없음
+            Assert.Empty(chart.GetNotesForLane(BmsLaneMapper.HiHat1));
+
+            chart.Notes.Add(new BmsNote { Channel = "16", ResolvedLane = BmsLaneMapper.HiHat1 });
+            Assert.Single(chart.GetNotesForLane(BmsLaneMapper.HiHat1));
+
+            chart.Notes = new System.Collections.Generic.List<BmsNote>
+            {
+                new BmsNote { Channel = "14", ResolvedLane = BmsLaneMapper.Drop }
+            };
+            Assert.Empty(chart.GetNotesForLane(BmsLaneMapper.HiHat1));
+            Assert.Single(chart.GetNotesForLane(BmsLaneMapper.Drop));
         }
     }
 

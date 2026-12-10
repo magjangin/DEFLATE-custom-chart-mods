@@ -159,6 +159,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         private readonly Dictionary<string, List<BmsNote>> _notesByLane =
             new Dictionary<string, List<BmsNote>>(StringComparer.OrdinalIgnoreCase);
 
+        private List<BmsNote> _indexedNotesRef;
+        private int _indexedNotesCount = -1;
+
         private static readonly BmsNote[] EmptyNotes = Array.Empty<BmsNote>();
 
         /// <summary>
@@ -169,7 +172,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         {
             if (string.IsNullOrEmpty(laneId)) return EmptyNotes;
 
-            if (_notesByLane.Count == 0 && Notes != null && Notes.Count > 0)
+            if (Notes == null) return EmptyNotes;
+
+            if (!ReferenceEquals(_indexedNotesRef, Notes) || _indexedNotesCount != Notes.Count)
             {
                 RebuildLaneIndex();
             }
@@ -181,6 +186,8 @@ namespace DEFLATE_custom_chart.Core.Bms
         public void RebuildLaneIndex()
         {
             _notesByLane.Clear();
+            _indexedNotesRef = Notes;
+            _indexedNotesCount = Notes != null ? Notes.Count : -1;
             if (Notes == null) return;
             foreach (var note in Notes)
             {
