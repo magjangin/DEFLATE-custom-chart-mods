@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.39] - 2026-12-10
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 곡 주입 훅 가드·중복 판정 통합·진단 정렬 최적화
+- **`SongInjectorHooks` 가드 및 판정 통합:**
+  - `MainTrackList_Start_InjectCopy_Patch`에 `Prepare()`(`HasPatchTarget`)를 추가해 대상 메서드 소실 시 사전 경고를 남기도록 보강.
+  - `IsCustomBlock`을 `StringComparison.Ordinal` 기반으로 명확히 하고, `MainTrackList_Start_InjectCopy_Patch`의 중복 검사를 `IsCustomBlock(existing)` 호출로 통합.
+- **`ChartDiagnostics` LINQ 정렬 제거:**
+  - `DumpOnce`의 `OriginalLaneSamples.OrderBy(...)`를 `List.Sort(string.CompareOrdinal)`로 대체해 진단 시 불필요한 LINQ 할당을 제거.
+
+### 테스트 & 품질
+- C# 단위 테스트 **173개**(`173/173`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.38] - 2026-12-10
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
