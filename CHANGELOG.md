@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.64] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `ModConfig` 저장·초기화 안전성 및 `ModConfigParser` `//` 주석 지원
+- **`Core/ModConfig.cs` 파일 I/O 안정성 보강:**
+  - `Initialize`에 `MelonEnvironment.GameRootDirectory` 빈 값/null 가드 추가.
+  - `Save`에서 저장 전 `savecustomkey` 폴더 생성을 보장하고, `File.Move` 실패 시 잔여 `.tmp` 임시 파일을 정리하도록 개선.
+- **`Core/ModConfigParser.cs` 주석 호환 보강:**
+  - `ParseLines`에서 `#`뿐만 아니라 `//`로 시작하는 주석 줄도 무시하도록 추가(단위 테스트 반영).
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.63] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

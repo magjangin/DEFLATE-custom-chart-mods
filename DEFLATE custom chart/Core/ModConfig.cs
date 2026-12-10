@@ -79,7 +79,10 @@ namespace DEFLATE_custom_chart.Core
         {
             try
             {
-                string dirPath = Path.Combine(MelonEnvironment.GameRootDirectory, "savecustomkey");
+                string rootDir = MelonEnvironment.GameRootDirectory;
+                if (string.IsNullOrEmpty(rootDir)) return;
+
+                string dirPath = Path.Combine(rootDir, "savecustomkey");
                 if (!Directory.Exists(dirPath))
                 {
                     Directory.CreateDirectory(dirPath);
@@ -199,17 +202,24 @@ namespace DEFLATE_custom_chart.Core
 
         public static void Save()
         {
+            string tmp = ConfigFilePath + ".tmp";
             try
             {
+                string dirPath = Path.GetDirectoryName(ConfigFilePath);
+                if (!string.IsNullOrEmpty(dirPath) && !Directory.Exists(dirPath))
+                {
+                    Directory.CreateDirectory(dirPath);
+                }
+
                 // 템플릿(주석·키 순서·값 형식)은 ModConfigParser.BuildConfigLines 한 곳에서 만든다(단위 테스트로 왕복 검증).
                 var lines = ModConfigParser.BuildConfigLines(Instance._values);
                 // 쓰다가 게임이 꺼져도 반쯤 쓴 config.txt가 남지 않게 임시 파일에 다 쓴 뒤 바꿔 넣는다.
-                string tmp = ConfigFilePath + ".tmp";
                 File.WriteAllLines(tmp, lines);
                 File.Move(tmp, ConfigFilePath, true);
             }
             catch (Exception ex)
             {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
                 MelonLogger.Error($"[ModConfig] 설정 저장 실패: {ex.Message}");
             }
         }

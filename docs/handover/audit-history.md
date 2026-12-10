@@ -1293,3 +1293,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 72. 63차 심층 감사 기록 (2026-12-11, v1.1.64)
+
+범위: `Core/ModConfig.cs`, `Core/ModConfigParser.cs` 설정 저장 임시 파일 정리·경로 가드 및 주석 처리 점검.
+
+**적용한 변경**
+- `ModConfig`: `Initialize`에 `GameRootDirectory` 빈 값 가드 추가, `Save` 전 디렉터리 생성 보장 및 실패 시 `.tmp` 임시 파일 정리.
+- `ModConfigParser`: `ParseLines`에서 `//` 주석 줄 무시 추가 및 `ModConfigParserTests` 검증 반영.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

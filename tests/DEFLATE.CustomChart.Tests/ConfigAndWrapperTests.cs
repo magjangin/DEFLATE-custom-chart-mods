@@ -13,6 +13,7 @@ namespace DEFLATE_custom_chart.Tests
             var result = ModConfigParser.ParseLines(new[]
             {
                 "# 주석",
+                "// 슬래시 주석도 무시",
                 "\uFEFFAutoPlay=켜짐",
                 "BlockSave=off",
                 "NoteSway=참",
