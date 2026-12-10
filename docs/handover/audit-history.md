@@ -1199,3 +1199,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 177/177, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 65. 56차 심층 감사 기록 (2026-12-11, v1.1.57)
+
+범위: `Core/Wrapper/ValueConversionHelper.cs`, `Core/Wrapper/HookArgs.cs` 열거형 변환 예외 제거 및 문자열 진단 할당 점검.
+
+**적용한 변경**
+- `ValueConversionHelper`: `TryConvertEnum` 공통 헬퍼 추출로 `TryAdaptValueForTargetType`의 `Enum.Parse` 예외를 `Enum.TryParse` 무예외 처리로 일원화.
+- `HookArgs.DescribeStrings`: `List<string>`·요소별 문자열 결합을 `StringBuilder`로 대체해 중간 할당 제거.
+- `ConfigAndWrapperTests`: `TryAdaptValueForTargetType` 무효 열거형 거부 및 `HookArgs.DescribeStrings` 테스트 2건 추가(총 179개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 179/179, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
