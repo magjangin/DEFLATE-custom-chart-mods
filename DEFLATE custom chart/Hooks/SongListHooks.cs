@@ -13,6 +13,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(MainTrackList), nameof(MainTrackList.Start))]
         public static class MainTrackList_Start_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(MainTrackList), nameof(MainTrackList.Start));
+
             [HarmonyPriority(Priority.Last)]
             public static void Postfix(MainTrackList __instance)
             {
@@ -90,6 +92,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(TrackListBlockCtrl), nameof(TrackListBlockCtrl.SetSelected))]
         public static class TrackListBlockCtrl_SetSelected_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(TrackListBlockCtrl), nameof(TrackListBlockCtrl.SetSelected));
+
             // 의도적 이름 바인딩(rationale-and-design.md ⑧): 원본은 SetSelected(bool isSelected, bool animated = true)로
             // bool 인자가 둘이라 __args 타입 선택(첫 번째 bool)은 순서에 기대는 모호한 선택이 된다. v1.1.27에서 __args로 바꿨다가
             // v1.1.33에서 되돌림. 이름이 바뀌면 check_hook_targets.py가 PARAM으로, 타입이 바뀌면 PARAM_TYPE으로 알린다.
@@ -168,6 +172,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(MainTrackList), nameof(MainTrackList.GotoSceneData))]
         public static class MainTrackList_GotoSceneData_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(MainTrackList), nameof(MainTrackList.GotoSceneData));
+
             // 원본이 정상 종료(=플레이 확정 및 씬 전환 시작)했을 때만 실행된다. 예외로 중단되면 곡 선택 컨텍스트를 유지한다.
             public static void Postfix()
             {

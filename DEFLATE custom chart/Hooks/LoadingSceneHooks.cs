@@ -120,6 +120,8 @@ namespace DEFLATE_custom_chart.Hooks
         [HarmonyPatch(typeof(LoadingGamePlay), nameof(LoadingGamePlay.Start))]
         public static class LoadingGamePlay_Start_Patch
         {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(LoadingGamePlay), nameof(LoadingGamePlay.Start));
+
             public static void Postfix(LoadingGamePlay __instance)
             {
                 try
