@@ -43,6 +43,7 @@ namespace DEFLATE_custom_chart.Core
 
         public static string ReadAllText(string path, Preference preference)
         {
+            if (string.IsNullOrEmpty(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
             byte[] bytes = File.ReadAllBytes(path);
             return Decode(bytes, preference);
         }
@@ -50,6 +51,7 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>공유 정적 상태를 변경하지 않고 파일을 읽어 텍스트와 인코딩 이름을 반환하는 스레드 안전 오버로드.</summary>
         public static string ReadAllText(string path, Preference preference, out string encodingName)
         {
+            if (string.IsNullOrEmpty(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
             byte[] bytes = File.ReadAllBytes(path);
             return Decode(bytes, preference, out encodingName);
         }
@@ -207,8 +209,9 @@ namespace DEFLATE_custom_chart.Core
         {
             if (string.IsNullOrEmpty(text)) return false;
             int nonAscii = 0, halfWidthKana = 0;
-            foreach (char c in text)
+            for (int i = 0; i < text.Length; i++)
             {
+                char c = text[i];
                 if (c < 0x80) continue;
                 nonAscii++;
                 if (c >= HalfWidthKanaFirst && c <= HalfWidthKanaLast) halfWidthKana++;
