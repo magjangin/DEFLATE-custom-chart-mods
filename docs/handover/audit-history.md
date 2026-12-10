@@ -1254,3 +1254,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 69. 60차 심층 감사 기록 (2026-12-11, v1.1.61)
+
+범위: `Core/CustomSongLibrary.cs`, `Core/Wrapper/CustomTrackWrapper.cs` null 메타데이터·파괴된 Unity 객체 가드 점검.
+
+**적용한 변경**
+- `CustomSongLibrary`: `LogCatalog`·`FindByTitleAndAlbum`에 `entry`/`Meta` null 가드 추가.
+- `CustomTrackWrapper`: `ApplySongMetadata` 문자열 `?? string.Empty` 폴백 적용 및 `Wrap`·`ApplyTo`에 파괴된 `UnityEngine.Object` 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

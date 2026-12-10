@@ -203,7 +203,8 @@ namespace DEFLATE_custom_chart.Core
             var groups = new Dictionary<string, List<CustomSongEntry>>(StringComparer.Ordinal);
             foreach (var e in Entries)
             {
-                string albumKey = string.IsNullOrEmpty(e.Meta.Album) ? "(앨범 없음)" : e.Meta.Album;
+                if (e == null) continue;
+                string albumKey = string.IsNullOrEmpty(e.Meta?.Album) ? "(앨범 없음)" : e.Meta.Album;
                 if (!groups.TryGetValue(albumKey, out var list))
                 {
                     list = new List<CustomSongEntry>();
@@ -219,7 +220,8 @@ namespace DEFLATE_custom_chart.Core
                 ModLog.Verbose($"  ▣ 앨범 '{albumKey}' ({list.Count}곡)");
                 foreach (var e in list)
                 {
-                    MelonLogger.Msg($"    - '{e.Meta.Title}' / {e.Meta.Artist} | 매퍼: {e.Meta.ChartAuthor} | ★{e.Meta.EasyLevel}/{e.Meta.NormalLevel}/{e.Meta.HardLevel}");
+                    var meta = e.Meta;
+                    MelonLogger.Msg($"    - '{meta?.Title ?? string.Empty}' / {meta?.Artist ?? string.Empty} | 매퍼: {meta?.ChartAuthor ?? string.Empty} | ★{meta?.EasyLevel ?? 0}/{meta?.NormalLevel ?? 0}/{meta?.HardLevel ?? 0}");
                     ModLog.Verbose($"      BGM: {NameOr(e.BgmFilePath)} | BGA: {NameOr(e.BgaFilePath)} | 커버: {NameOr(e.CoverFilePath)} | BMS: {NameOr(e.BmsFilePath)}");
                 }
             }
@@ -266,6 +268,7 @@ namespace DEFLATE_custom_chart.Core
             if (string.IsNullOrEmpty(title) || !_byTitle.TryGetValue(title, out var sameTitle)) return null;
             foreach (var entry in sameTitle)
             {
+                if (entry == null) continue;
                 if (string.IsNullOrEmpty(album) || string.Equals(entry.Meta?.Album, album, StringComparison.OrdinalIgnoreCase))
                 {
                     return entry;
