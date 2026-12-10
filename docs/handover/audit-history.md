@@ -1080,3 +1080,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 56. 47차 심층 감사 기록 (2026-12-10, v1.1.48)
+
+범위: `Core/Bms/BmsLaneMapper.cs` 문자열 할당 제거 및 `Core/Bms/BmsData.cs` null 방어.
+
+**적용한 변경**
+- `IsKickSnareKeysound`·`FindKickSnareLaneHint`의 `Path.GetFileNameWithoutExtension` 문자열 할당을 `GetFileNameWithoutExtensionSpan`(`ReadOnlySpan<char>`)으로 교체.
+- `BmsChart.GetNotesForLane`·`RebuildLaneIndex`에 `Notes == null` 방어 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 175/175, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
