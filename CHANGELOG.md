@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.66] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `AssetManagerHooks` 중복 제거·비동기 콜백 격리 및 배열 순회 최적화
+- **`Hooks/AssetManagerHooks.cs` 구조 정리 및 예외 격리:**
+  - `SimpleRandomVideo.LoadVideoSmart` / `LoadVideo` 패치의 중복 로직을 `TryOverrideSimpleRandomVideo` 공통 헬퍼로 통합.
+  - `TrackAssetManager.LoadAudioClip` 비동기 로드 완료 콜백(`onSuccess`/`onFail`)을 `try/catch`로 감싸 씬 전환 중 대상 객체 파괴 시 코루틴 예외 전파를 차단.
+  - `ApplyBgaOrMuteToPlayers`를 인덱스 기반 `for` 루프로 전환해 IL2CPP 배열 열거자 할당을 제거.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.65] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
