@@ -50,8 +50,8 @@ namespace DEFLATE_custom_chart.Hooks
                             null,
                             false,
                             requireStillActive: songSelect,
-                            clip => onSuccess?.Invoke(clip),
-                            () => onFail?.Invoke()));
+                            clip => { try { onSuccess?.Invoke(clip); } catch (Exception cbEx) { ModLog.Debug($"[LoadAudioClip] onSuccess 콜백 생략: {cbEx.Message}"); } },
+                            () => { try { onFail?.Invoke(); } catch (Exception cbEx) { ModLog.Debug($"[LoadAudioClip] onFail 콜백 생략: {cbEx.Message}"); } }));
                         return false;
                     }
                 }
@@ -244,31 +244,33 @@ namespace DEFLATE_custom_chart.Hooks
         // 전역 BGA (곡 선택, 결과 씬, 인게임 등) VideoPlayer 인터셉터
         // =========================================================================
 
+        private static bool TryOverrideSimpleRandomVideo(object[] args, string methodName, string keyLabel)
+        {
+            try
+            {
+                var videoPlayer = HookArgs.First<VideoPlayer>(args);
+                bool autoPlay = HookArgs.FirstValue(args, true);
+                ModLog.Verbose($"[★ SimpleRandomVideo.{methodName} 호출 ★] {keyLabel}: '{HookArgs.First<string>(args)}' | videoPlayer: '{(videoPlayer != null ? videoPlayer.name : "null")}'");
+
+                if (HwaAssetManager.IsTargetTrackActive && videoPlayer != null && HwaAssetManager.ApplyCustomBga(videoPlayer, autoPlay))
+                {
+                    return false; // 원본 Addressable 비디오 로드 스킵
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[SimpleRandomVideo.{methodName}] Prefix 처리 중 예외: {ex.Message}");
+            }
+            return true;
+        }
+
         [HarmonyPatch(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideoSmart))]
         public static class SimpleRandomVideo_LoadVideoSmart_Patch
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideoSmart));
 
             // (string pvKey, VideoPlayer videoPlayer, float pvOffset, bool autoPlay) — 같은 타입 인자가 하나씩이라 타입으로 고른다.
-            public static bool Prefix(object[] __args)
-            {
-                try
-                {
-                    var videoPlayer = HookArgs.First<VideoPlayer>(__args);
-                    bool autoPlay = HookArgs.FirstValue(__args, true);
-                    ModLog.Verbose($"[★ SimpleRandomVideo.LoadVideoSmart 호출 ★] pvKey: '{HookArgs.First<string>(__args)}' | videoPlayer: '{(videoPlayer != null ? videoPlayer.name : "null")}'");
-
-                    if (HwaAssetManager.IsTargetTrackActive && videoPlayer != null && HwaAssetManager.ApplyCustomBga(videoPlayer, autoPlay))
-                    {
-                        return false; // 원본 Addressable 비디오 로드 스킵
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[SimpleRandomVideo.LoadVideoSmart] Prefix 처리 중 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix(object[] __args) => TryOverrideSimpleRandomVideo(__args, "LoadVideoSmart", "pvKey");
         }
 
         [HarmonyPatch(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideo))]
@@ -276,25 +278,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(SimpleRandomVideo), nameof(SimpleRandomVideo.LoadVideo));
 
-            public static bool Prefix(object[] __args)
-            {
-                try
-                {
-                    var videoPlayer = HookArgs.First<VideoPlayer>(__args);
-                    bool autoPlay = HookArgs.FirstValue(__args, true);
-                    ModLog.Verbose($"[★ SimpleRandomVideo.LoadVideo 호출 ★] addressKey: '{HookArgs.First<string>(__args)}' | videoPlayer: '{(videoPlayer != null ? videoPlayer.name : "null")}'");
-
-                    if (HwaAssetManager.IsTargetTrackActive && videoPlayer != null && HwaAssetManager.ApplyCustomBga(videoPlayer, autoPlay))
-                    {
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[SimpleRandomVideo.LoadVideo] Prefix 처리 중 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix(object[] __args) => TryOverrideSimpleRandomVideo(__args, "LoadVideo", "addressKey");
         }
 
         private static void EnforceCustomBgaUrl(VideoPlayer player, string caller)
@@ -408,8 +392,9 @@ namespace DEFLATE_custom_chart.Hooks
         private static void ApplyBgaOrMuteToPlayers(VideoPlayer[] players, bool hasCustomBga)
         {
             if (players == null) return;
-            foreach (var vp in players)
+            for (int i = 0; i < players.Length; i++)
             {
+                var vp = players[i];
                 if (hasCustomBga) HwaAssetManager.ApplyCustomBga(vp, true, muteAudio: true);
                 else HwaAssetManager.MuteVideoPlayer(vp);
             }
