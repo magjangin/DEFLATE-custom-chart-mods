@@ -1354,3 +1354,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 77. 68차 심층 감사 기록 (2026-12-11, v1.1.69)
+
+범위: `Hooks/InGameRhythmHooks.cs` 요약 로그 중복 조회·차트 컬렉션 null 가드 및 비동기 BGM 콜백 격리 점검.
+
+**적용한 변경**
+- `InGameRhythmHooks`: `LogPlaySummaryOnce`의 `GetCurrentDifficulty` 중복 호출 제거 및 `Notes`/`BarLines` null 가드 추가, `EnsureInGameCustomBgm` 비동기 콜백 `try/catch` 격리 및 `audioCom` 단일 조회.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

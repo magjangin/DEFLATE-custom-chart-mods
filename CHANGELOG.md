@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.69] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `InGameRhythmHooks` 중복 난이도 조회 제거·차트 컬렉션 null 가드 및 비동기 콜백 격리
+- **`Hooks/InGameRhythmHooks.cs` 안정성 및 조회 최적화:**
+  - `LogPlaySummaryOnce`에서 `GetCurrentDifficulty`를 1회만 호출해 `GetLoadedBmsChart(diff)`에 전달하고, `chart.Notes`/`chart.BarLines` null 가드를 추가.
+  - `EnsureInGameCustomBgm` 비동기 BGM 로드 완료/실패 콜백에서 `instance.audioCom`을 단일 조회하고 `try/catch`로 감싸 씬 이탈 중 예외 전파를 차단.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.68] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
