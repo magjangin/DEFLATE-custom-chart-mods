@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.68] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `SmokeTest` 코루틴 세대·0나눗셈 및 상태 복구 가드 보강
+- **`Core/SmokeTest.cs` 안정성 보강:**
+  - `SelectAndPlay`에서 `tracks.Length <= 0`일 때 `DivideByZeroException` 방어 가드를 추가.
+  - `hasKoreHandle` 대기 루프 중 목록 세대 교체 시 즉시 탈출하도록 `generation != _generation` 검사를 추가.
+  - `GotoSceneData` 호출 실패 시 `_playConfirmed = false`로 되돌려 `SmokeTest.IsRunning`이 참으로 고착되지 않게 수정.
+  - `ProbeInGame`에서 초기 대기 직후 `controller == null`이면 추가 1초 대기를 건너뛰고 즉시 실패 기록.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.67] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
