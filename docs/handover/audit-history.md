@@ -1318,3 +1318,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 74. 65차 심층 감사 기록 (2026-12-11, v1.1.66)
+
+범위: `Hooks/AssetManagerHooks.cs` 중복 패치 통합·비동기 콜백 예외 격리 및 배열 순회 점검.
+
+**적용한 변경**
+- `AssetManagerHooks`: `TryOverrideSimpleRandomVideo` 공통 헬퍼 추출로 `LoadVideoSmart`/`LoadVideo` 중복 제거, `LoadAudioClip` 비동기 `onSuccess`/`onFail` 콜백 `try/catch` 격리, `ApplyBgaOrMuteToPlayers` 인덱스 루프 전환.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
