@@ -1330,3 +1330,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 75. 66차 심층 감사 기록 (2026-12-11, v1.1.67)
+
+범위: `Hooks/NoteHooks.cs` 세이브 차단 중복 통합, `noteType` 직접 경로 복구 및 `audioCom` 프레임 캐싱 점검.
+
+**적용한 변경**
+- `NoteHooks`: `BlockSavePrefix`·`BlockCloudCallbackPrefix`로 세이브 차단 패치 8곳 중복 제거, `NoteObject.Initialize`에 `() => __instance.noteType` 직접 경로 복구, `UpdateNotePosition`에서 `gc.audioCom` 단일 조회.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
