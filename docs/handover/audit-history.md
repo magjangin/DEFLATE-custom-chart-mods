@@ -1366,3 +1366,16 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 78. 69차 심층 감사 기록 (2026-12-11, v1.1.70)
+
+범위: 15연속 심층 감사(v1.1.56~v1.1.70) 최종 마감, `SteamManifestParser` `"?"` 빌드 오탐 방지 및 문서·도구 정합성 검증.
+
+**적용한 변경**
+- `SteamManifestParser.IsUpdatePending`: `currentBuildId == "?"`일 때 업데이트 대기 오탐 방지 가드 추가 및 `SteamManifestParserTests` 검증 보강.
+- `README.md`: C# 단위 테스트 수(**181개**) 현행화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

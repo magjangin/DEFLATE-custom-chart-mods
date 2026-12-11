@@ -306,9 +306,10 @@ namespace DEFLATE_custom_chart.Tests
             const string pendingByFlag = "\"buildid\" \"26402105\"\n\"TargetBuildID\" \"0\"\n\"StateFlags\" \"6\"";
             Assert.True(SteamManifestParser.IsUpdatePending(pendingByFlag, "26402105", out _));
 
-            // currentBuildId가 비어 있을 때는 TargetBuildID 불일치로 오탐하지 않는다(v1.1.54).
+            // currentBuildId가 비어 있거나 "?"(미확인)일 때는 TargetBuildID 불일치로 오탐하지 않는다.
             Assert.False(SteamManifestParser.IsUpdatePending(pendingByTarget, string.Empty, out _));
             Assert.False(SteamManifestParser.IsUpdatePending(pendingByTarget, null, out _));
+            Assert.False(SteamManifestParser.IsUpdatePending(pendingByTarget, "?", out _));
         }
 
         [Fact]
