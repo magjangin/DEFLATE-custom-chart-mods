@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.65] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `HwaAssetManager` 직접 경로 복구·메타데이터 null 방어 및 배열 순회 최적화
+- **`Core/HwaAssetManager.cs` 안전성 및 IL2CPP 조회 개선:**
+  - `ReadGameDataDifficulty`에 `() => gd.nowDifficulty` 직접 경로를 복구해 리플렉션 폴백 비용을 제거.
+  - `ApplyMetaToGameData`의 모든 문자열 메타데이터에 `?? string.Empty` 폴백을 적용해 `GameData`에 `null` 문자열이 주입되는 것을 방지.
+  - `ApplyCustomCoverToHierarchy`의 `Image[]` 순회를 인덱스 기반 `for` 루프로 전환해 열거자 할당을 제거.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.64] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -1306,3 +1306,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 73. 64차 심층 감사 기록 (2026-12-11, v1.1.65)
+
+범위: `Core/HwaAssetManager.cs` 난이도 직접 경로, `GameData` 문자열 null 방어 및 계층 이미지 순회 점검.
+
+**적용한 변경**
+- `HwaAssetManager`: `ReadGameDataDifficulty`에 `() => gd.nowDifficulty` 직접 경로 복구, `ApplyMetaToGameData` 문자열 `?? string.Empty` 폴백 적용, `ApplyCustomCoverToHierarchy` 인덱스 루프 전환.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
