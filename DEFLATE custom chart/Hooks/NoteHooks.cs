@@ -69,27 +69,47 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        private static bool BlockSavePrefix(string fullMethodName, string shortName)
+        {
+            try
+            {
+                if (ShouldBlockSave())
+                {
+                    ModLog.Verbose($"[BlockSave] {shortName} 차단 (커스텀/블록세이브)");
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[{fullMethodName}] Prefix 예외: {ex.Message}");
+            }
+            return true;
+        }
+
+        private static bool BlockCloudCallbackPrefix(string fullMethodName, string shortName, object[] args)
+        {
+            try
+            {
+                if (ShouldBlockSave())
+                {
+                    ModLog.Verbose($"[BlockSave] {shortName} 차단 (커스텀/블록세이브)");
+                    HookArgs.First<Il2CppSystem.Action<bool, string>>(args)?.Invoke(false, "Blocked by BlockSave");
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[{fullMethodName}] Prefix 예외: {ex.Message}");
+            }
+            return true;
+        }
+
         [HarmonyPatch(typeof(GameData), nameof(GameData.SaveGamePlayDataToFile))]
         public static class GameData_SaveGamePlayDataToFile_Patch
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.SaveGamePlayDataToFile));
 
-            public static bool Prefix()
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] SaveGamePlayDataToFile 차단 (커스텀/블록세이브)");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameData.SaveGamePlayDataToFile] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix() => BlockSavePrefix("GameData.SaveGamePlayDataToFile", "SaveGamePlayDataToFile");
         }
 
         [HarmonyPatch(typeof(GameData), nameof(GameData.UpdateGamePlayData))]
@@ -145,22 +165,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.SaveCharBlockStates));
 
-            public static bool Prefix()
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] SaveCharBlockStates 차단 (커스텀/블록세이브)");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameData.SaveCharBlockStates] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix() => BlockSavePrefix("GameData.SaveCharBlockStates", "SaveCharBlockStates");
         }
 
         [HarmonyPatch(typeof(GameData), nameof(GameData.QueueDeferredSave))]
@@ -168,22 +173,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.QueueDeferredSave));
 
-            public static bool Prefix()
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] QueueDeferredSave 차단 (커스텀/블록세이브)");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameData.QueueDeferredSave] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix() => BlockSavePrefix("GameData.QueueDeferredSave", "QueueDeferredSave");
         }
 
         [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.ScheduleAutoUpload))]
@@ -191,22 +181,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.ScheduleAutoUpload));
 
-            public static bool Prefix()
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] ScheduleAutoUpload 차단 (커스텀/블록세이브)");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameDataCloudSync.ScheduleAutoUpload] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix() => BlockSavePrefix("GameDataCloudSync.ScheduleAutoUpload", "ScheduleAutoUpload");
         }
 
         [HarmonyPatch(typeof(GameData), nameof(GameData.FlushDeferredSaveIfNeeded))]
@@ -214,22 +189,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameData), nameof(GameData.FlushDeferredSaveIfNeeded));
 
-            public static bool Prefix()
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] FlushDeferredSaveIfNeeded 차단 (커스텀/블록세이브)");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameData.FlushDeferredSaveIfNeeded] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix() => BlockSavePrefix("GameData.FlushDeferredSaveIfNeeded", "FlushDeferredSaveIfNeeded");
         }
 
         [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.HandleGameDataSaved))]
@@ -237,22 +197,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.HandleGameDataSaved));
 
-            public static bool Prefix()
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] HandleGameDataSaved 차단 (커스텀/블록세이브)");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameDataCloudSync.HandleGameDataSaved] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix() => BlockSavePrefix("GameDataCloudSync.HandleGameDataSaved", "HandleGameDataSaved");
         }
 
         [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.UploadLatestSave))]
@@ -260,23 +205,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.UploadLatestSave));
 
-            public static bool Prefix(object[] __args)
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] UploadLatestSave 차단 (커스텀/블록세이브)");
-                        HookArgs.First<Il2CppSystem.Action<bool, string>>(__args)?.Invoke(false, "Blocked by BlockSave");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameDataCloudSync.UploadLatestSave] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix(object[] __args) => BlockCloudCallbackPrefix("GameDataCloudSync.UploadLatestSave", "UploadLatestSave", __args);
         }
 
         [HarmonyPatch(typeof(GameDataCloudSync), nameof(GameDataCloudSync.KeepLocalSave))]
@@ -284,23 +213,7 @@ namespace DEFLATE_custom_chart.Hooks
         {
             public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), nameof(GameDataCloudSync.KeepLocalSave));
 
-            public static bool Prefix(object[] __args)
-            {
-                try
-                {
-                    if (ShouldBlockSave())
-                    {
-                        ModLog.Verbose("[BlockSave] KeepLocalSave 차단 (커스텀/블록세이브)");
-                        HookArgs.First<Il2CppSystem.Action<bool, string>>(__args)?.Invoke(false, "Blocked by BlockSave");
-                        return false;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[GameDataCloudSync.KeepLocalSave] Prefix 예외: {ex.Message}");
-                }
-                return true;
-            }
+            public static bool Prefix(object[] __args) => BlockCloudCallbackPrefix("GameDataCloudSync.KeepLocalSave", "KeepLocalSave", __args);
         }
 
         // 커스텀 곡 사본이 DLC/잠금 체크에 걸려 잠기지 않도록 ID 일치 시 잠금 해제를 보장한다.
@@ -358,7 +271,7 @@ namespace DEFLATE_custom_chart.Hooks
                     float minSpeed = Math.Max(0.1f, cfg.NoteSpeedChaosMin);
                     float maxSpeed = Math.Max(minSpeed, cfg.NoteSpeedChaosMax);
 
-                    object rawNoteType = Il2CppReflectionHelper.GetValueResilient<object>(__instance, null, "noteType", MemberFallbacks.NoteObject.NoteType, null);
+                    object rawNoteType = Il2CppReflectionHelper.GetValueResilient<object>(__instance, () => __instance.noteType, "noteType", MemberFallbacks.NoteObject.NoteType, null);
                     int noteTypeId = ValueConversionHelper.TryConvertValue(rawNoteType, out int parsedType) ? parsedType : 0;
 
                     int seed = cfg.NoteSpeedChaosPerLane
@@ -433,13 +346,14 @@ namespace DEFLATE_custom_chart.Hooks
                         }
 
                         var gc = __instance.gameController;
-                        if (gc == null || gc.audioCom == null) return;
+                        var audioCom = gc != null ? gc.audioCom : null;
+                        if (audioCom == null) return;
 
                         _cachedFrame = frame;
                         _cachedPaused = false;
-                        _cachedSample = (float)gc.audioCom.timeSamples;
+                        _cachedSample = (float)audioCom.timeSamples;
                         // 게임 시계(timeSamples)는 재생 중인 클립 단위이므로 클립 주파수를 우선한다(48kHz 커스텀 음악에서 감쇠 시간 오차 방지).
-                        var playingClip = gc.audioCom.clip;
+                        var playingClip = audioCom.clip;
                         _cachedSampleRate = playingClip != null && playingClip.frequency > 0
                             ? playingClip.frequency
                             : (gc.playingKoreo != null && gc.playingKoreo.SampleRate > 0 ? gc.playingKoreo.SampleRate : 44100);
