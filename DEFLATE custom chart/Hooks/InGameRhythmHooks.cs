@@ -93,14 +93,15 @@ namespace DEFLATE_custom_chart.Hooks
             _summaryLogged = true;
 
             var meta = HwaAssetManager.CurrentMeta;
-            var chart = GetActiveChartForGame(instance);
             int diff = GetCurrentDifficulty(instance);
+            var chart = HwaAssetManager.GetLoadedBmsChart(diff);
             string diffName = diff == 0 ? "Easy" : (diff == 2 ? "Hard" : "Normal");
             var clip = instance != null && instance.audioCom != null ? instance.audioCom.clip : null;
             string Lane(string id) => _summaryLaneCounts.TryGetValue(id, out int c) ? c.ToString() : "-";
+            int chartNotes = chart?.Notes != null ? chart.Notes.Count : 0;
             string chartPart = chart == null
                 ? "BMS 없음(테스트 노트)"
-                : $"BMS [{diffName}] 노트 {chart.Notes.Count}개 → 주입 하이햇 {Lane(BmsLaneMapper.HiHat1)}/{Lane(BmsLaneMapper.HiHat2)}/{Lane(BmsLaneMapper.HiHat3)}/{Lane(BmsLaneMapper.HiHat4)}"
+                : $"BMS [{diffName}] 노트 {chartNotes}개 → 주입 하이햇 {Lane(BmsLaneMapper.HiHat1)}/{Lane(BmsLaneMapper.HiHat2)}/{Lane(BmsLaneMapper.HiHat3)}/{Lane(BmsLaneMapper.HiHat4)}"
                     + $" · 킥·스네어 {Lane(BmsLaneMapper.SnareLeft)}/{Lane(BmsLaneMapper.KickLeft)}/{Lane(BmsLaneMapper.KickRight)}/{Lane(BmsLaneMapper.SnareRight)}(1~4열)"
                     + $" · 드롭 {Lane(BmsLaneMapper.Drop)} · 라인바 {_summaryBarLines}";
             ModLog.Info($"[커스텀 차트] '{meta.Title}' ({diffName}) — {chartPart} | 음악 '{(clip != null ? clip.name : "없음")}' {(clip != null ? clip.frequency : 0)}Hz (노트 기준 {_summaryTimelineRate}Hz) | BGA {(string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl) ? "없음" : "있음")}");
@@ -114,7 +115,7 @@ namespace DEFLATE_custom_chart.Hooks
         /// </summary>
         private static void WarnIfInjectionIncomplete(BmsChart chart)
         {
-            if (chart == null || chart.Notes.Count == 0) return;
+            if (chart == null || chart.Notes == null || chart.Notes.Count == 0) return;
 
             int injected = 0;
             foreach (var kv in _summaryLaneCounts) injected += kv.Value;
@@ -130,7 +131,7 @@ namespace DEFLATE_custom_chart.Hooks
                     + "게임 레인 구성이 바뀌어 일부 레인이 로드되지 않았을 수 있습니다(LogLevel=2의 [진단] 레인 배치 참고).");
             }
 
-            if (_summaryBarLines == 0 && chart.BarLines.Count > 0)
+            if (_summaryBarLines == 0 && chart.BarLines != null && chart.BarLines.Count > 0)
             {
                 ModLog.Verbose("[커스텀 차트] 라인바 주입 훅이 호출되지 않아 원곡 박자선이 표시됩니다.");
             }
@@ -234,22 +235,35 @@ namespace DEFLATE_custom_chart.Hooks
                 _ =>
                 {
                     _inGameBgmLoadPending = false;
-                    if (instance != null && instance.audioCom != null)
+                    try
                     {
-                        instance.audioCom.mute = false;
-                        if (HwaAssetManager.IsInGameplayContext && ReferenceEquals(HwaAssetManager.Active, requestedEntry))
+                        var targetAudio = instance != null ? instance.audioCom : null;
+                        if (targetAudio != null)
                         {
-                            ApplyCustomClipToKoreography(instance.playingKoreo);
+                            targetAudio.mute = false;
+                            if (HwaAssetManager.IsInGameplayContext && ReferenceEquals(HwaAssetManager.Active, requestedEntry))
+                            {
+                                ApplyCustomClipToKoreography(instance.playingKoreo);
+                            }
                         }
+                    }
+                    catch (Exception cbEx)
+                    {
+                        ModLog.Debug($"[{contextTag}] BGM 로드 완료 후 콜백 생략: {cbEx.Message}");
                     }
                 },
                 () =>
                 {
                     _inGameBgmLoadPending = false;
-                    if (instance != null && instance.audioCom != null)
+                    try
                     {
-                        instance.audioCom.mute = false;
+                        var targetAudio = instance != null ? instance.audioCom : null;
+                        if (targetAudio != null)
+                        {
+                            targetAudio.mute = false;
+                        }
                     }
+                    catch { }
                     MelonLogger.Warning($"  - [{contextTag}] Custom BGM 비동기 로드 실패로 audioCom 음소거를 해제합니다.");
                 }));
         }
