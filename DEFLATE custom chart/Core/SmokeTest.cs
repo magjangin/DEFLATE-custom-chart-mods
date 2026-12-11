@@ -178,6 +178,11 @@ namespace DEFLATE_custom_chart.Core
                 try
                 {
                     int count = list.tracks.Length;
+                    if (count <= 0)
+                    {
+                        MelonLogger.Warning("[SmokeTest] FAIL: 곡 목록이 비어 이동할 수 없습니다.");
+                        yield break;
+                    }
                     int forward = ((index - now) % count + count) % count;
                     if (forward <= count - forward) list.Next(); else list.Last();
                 }
@@ -206,6 +211,7 @@ namespace DEFLATE_custom_chart.Core
             float deadline = Time.realtimeSinceStartup + KoreographyWaitSeconds;
             while (Time.realtimeSinceStartup < deadline)
             {
+                if (generation != _generation) yield break;
                 bool ready = false;
                 try { ready = list != null && list.hasKoreHandle; } catch { }
                 if (ready) break;
@@ -224,6 +230,7 @@ namespace DEFLATE_custom_chart.Core
             }
             catch (Exception ex)
             {
+                _playConfirmed = false;
                 MelonLogger.Warning($"[SmokeTest] FAIL: GotoSceneData 예외: {ex.Message}");
             }
         }
@@ -233,9 +240,15 @@ namespace DEFLATE_custom_chart.Core
             var wait = WaitRealtime(InGameProbeSeconds);
             while (wait.MoveNext()) yield return wait.Current;
 
+            if (controller == null)
+            {
+                MelonLogger.Warning("[SmokeTest] FAIL: 점검 전에 인게임 컨트롤러가 사라졌습니다.");
+                yield break;
+            }
+
             // BGM이 실제로 흘러가는지(멈춘 스트리밍·음소거 클립 검출): 1초 간격으로 재생 위치를 두 번 읽는다.
             float t1 = -1f;
-            try { if (controller != null && controller.audioCom != null) t1 = controller.audioCom.time; } catch { }
+            try { if (controller.audioCom != null) t1 = controller.audioCom.time; } catch { }
             var progressWait = WaitRealtime(BgmProgressSeconds);
             while (progressWait.MoveNext()) yield return progressWait.Current;
 
