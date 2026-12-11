@@ -153,7 +153,7 @@ namespace DEFLATE_custom_chart.Core
         public static int ReadGameDataDifficulty(GameData gd, int fallback = 1)
         {
             if (gd == null) return fallback;
-            object raw = Il2CppReflectionHelper.GetValueResilient<object>(gd, null, "nowDifficulty", MemberFallbacks.GameData.Difficulty, null);
+            object raw = Il2CppReflectionHelper.GetValueResilient<object>(gd, () => gd.nowDifficulty, "nowDifficulty", MemberFallbacks.GameData.Difficulty, null);
             return ValueConversionHelper.TryResolveDifficultyIndex(raw, out int idx) ? idx : fallback;
         }
 
@@ -165,12 +165,17 @@ namespace DEFLATE_custom_chart.Core
         {
             if (gd == null) return;
             var meta = CurrentMeta;
+            string title = meta.Title ?? string.Empty;
+            string artist = meta.Artist ?? string.Empty;
+            string bgaAuthor = meta.BgaAuthor ?? string.Empty;
+            string chartAuthor = meta.ChartAuthor ?? string.Empty;
+            string album = meta.Album ?? string.Empty;
 
-            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackTitle = meta.Title, "NowTrackTitle", MemberFallbacks.GameData.Title, meta.Title);
-            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackAurthor = meta.Artist, "NowTrackAurthor", MemberFallbacks.GameData.Author, meta.Artist);
-            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackPVAuthor = meta.BgaAuthor, "NowTrackPVAuthor", MemberFallbacks.GameData.PvAuthor, meta.BgaAuthor);
-            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackScore = meta.ChartAuthor, "NowTrackScore", MemberFallbacks.GameData.Score, meta.ChartAuthor);
-            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTracLabel = meta.Album, "NowTracLabel", MemberFallbacks.GameData.Label, meta.Album);
+            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackTitle = title, "NowTrackTitle", MemberFallbacks.GameData.Title, title);
+            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackAurthor = artist, "NowTrackAurthor", MemberFallbacks.GameData.Author, artist);
+            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackPVAuthor = bgaAuthor, "NowTrackPVAuthor", MemberFallbacks.GameData.PvAuthor, bgaAuthor);
+            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackScore = chartAuthor, "NowTrackScore", MemberFallbacks.GameData.Score, chartAuthor);
+            Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTracLabel = album, "NowTracLabel", MemberFallbacks.GameData.Label, album);
 
             if (targetStar.HasValue)
             {
@@ -218,8 +223,9 @@ namespace DEFLATE_custom_chart.Core
             var images = root.GetComponentsInChildren<Image>(true);
             if (images == null || images.Length == 0) return;
 
-            foreach (var img in images)
+            for (int i = 0; i < images.Length; i++)
             {
+                var img = images[i];
                 if (img == null) continue;
                 string name = img.name;
                 if (string.IsNullOrEmpty(name)) continue;
