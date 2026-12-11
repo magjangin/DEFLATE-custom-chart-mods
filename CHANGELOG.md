@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.70] - 2026-12-11
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 15연속 심층 감사(v1.1.56~v1.1.70) 마감, `SteamManifestParser` 미확인 빌드 오탐 방지 및 문서 최신화
+- **`Core/SteamManifestParser.cs` 경계 방어:**
+  - `IsUpdatePending`에서 `currentBuildId == "?"`(미확인)일 때 `TargetBuildID` 불일치로 업데이트 대기를 오탐하지 않도록 가드를 추가하고 단위 테스트에 반영.
+- **문서·전체 감사 정합성 최종 확인:**
+  - `README.md` 단위 테스트 수(**181개**) 최신화 및 전 15회차(55~69차) 감사 이력·버전 마커(`DeflateMod`/`AssemblyInfo`/`CHANGELOG`/`AGENTS.md`/`docs/`) 일치 확인.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.69] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
