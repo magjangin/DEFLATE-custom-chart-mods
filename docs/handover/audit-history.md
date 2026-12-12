@@ -1397,3 +1397,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 80. 71차 심층 감사 기록 (2026-12-12, v1.1.72)
+
+범위: `CustomSongEntry.ScanFiles` 파일 후보 선별과 `CustomSongLibrary.Scan` 폴더 순회의 OS 부산물 내성 점검.
+
+**발견한 문제**
+- 파일 목록을 `OrdinalIgnoreCase`로 정렬한 뒤 같은 순위면 먼저 잡힌 쪽이 이기는데, macOS AppleDouble `._cover.png`/`._song.bms`/`._pv.mp4`가 진짜보다 앞서 정렬돼 커버·BMS·BGA로 채택됐다(내용은 수 KB 메타데이터 → 커버 깨짐, 차트 0노트).
+- Windows에서 macOS zip을 풀면 생기는 `__MACOSX/`가 곡 폴더 구조를 흉내 내 앨범으로 스캔됐다.
+
+**적용한 변경**
+- `SongAssetRules.IsIgnoredFileName`(`._*`, `.DS_Store`)·`IsIgnoredDirectoryName`(`__MACOSX`, '.' 접두 숨김 폴더, `$RECYCLE.BIN`, `System Volume Information`) 신설 — `ReadOnlySpan` 기반 무할당.
+- `CustomSongEntry.ScanFiles`, `CustomSongLibrary.Scan`(하위 폴더·앨범 곡 폴더)에 적용.
+- `SongAssetRulesTests` `InlineData` 14개 추가, `README.md` 테스트 수 195개.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 195/195, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

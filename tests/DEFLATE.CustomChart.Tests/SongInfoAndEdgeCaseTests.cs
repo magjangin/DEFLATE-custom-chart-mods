@@ -620,6 +620,32 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(SongAssetRules.IsBetterBgmCandidate(true, true, true, 100, true, true, 200));
         }
 
+        [Theory]
+        [InlineData(@"C:\hwa\MySong\._cover.png", true)]
+        [InlineData("hwa/MySong/._song.bms", true)]
+        [InlineData(".DS_Store", true)]
+        [InlineData("", true)]
+        [InlineData(@"C:\hwa\MySong\cover.png", false)]
+        [InlineData("hwa/MySong/song_hard.bms", false)]
+        [InlineData("_intro.ogg", false)]
+        public void IsIgnoredFileName은_macOS_AppleDouble과_DS_Store만_제외한다(string path, bool expected)
+        {
+            Assert.Equal(expected, SongAssetRules.IsIgnoredFileName(path));
+        }
+
+        [Theory]
+        [InlineData(@"C:\hwa\__MACOSX", true)]
+        [InlineData(@"C:\hwa\__macosx\", true)]
+        [InlineData("hwa/.git", true)]
+        [InlineData(@"D:\$RECYCLE.BIN", true)]
+        [InlineData("System Volume Information", true)]
+        [InlineData(@"C:\hwa\My Album", false)]
+        [InlineData("hwa/Album/__intro", false)]
+        public void IsIgnoredDirectoryName은_시스템_숨김_폴더만_건너뛴다(string path, bool expected)
+        {
+            Assert.Equal(expected, SongAssetRules.IsIgnoredDirectoryName(path));
+        }
+
         [Fact]
         public void GetDirectoryName은_끝_구분자와_관계없이_마지막_폴더명을_반환한다()
         {
