@@ -1415,3 +1415,20 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 195/195, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 81. 72차 심층 감사 기록 (2026-12-12, v1.1.73)
+
+범위: `Hooks/AssetManagerHooks.cs` 오버라이드 Prefix들의 "대체 결정 후 예외" 경로 점검.
+
+**발견한 문제**
+- `LoadAudioClip` 캐시 즉시 경로와 `LoadVideoURL`이 `onSuccess`를 바깥 `try` 안에서 직접 호출 → 콜백 예외가 `catch → return true`로 낙하해 원본 로드가 숙주 곡 에셋으로 콜백을 재호출(커스텀 BGM/BGA 대신 숙주 곡 재생 가능).
+
+**적용한 변경**
+- `AssetManagerHooks.InvokeCallbackSafely` 신설, 두 경로와 비동기 로드 람다(`onSuccess`/`onFail`)에 적용. 대체 결정 후에는 항상 `return false`.
+- `docs/handover/dead-ends.md` §5-3 보강.
+- 나머지 Prefix(`FavControl.*`, `Bank_PV_Ctrl.*`, `SimpleRandomVideo.*`)는 대체 전 예외만 원본으로 낙하하는 구조라 변경 없음.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 195/195, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

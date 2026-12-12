@@ -11,6 +11,22 @@ namespace DEFLATE_custom_chart.Hooks
 {
     public static class AssetManagerHooks
     {
+        /// <summary>
+        /// 원본 로드를 대신하기로 결정한 뒤 게임 콜백을 부를 때 씁니다. 콜백 예외(씬 이탈로 파괴된 UI 등)를 여기서 끝내,
+        /// Prefix의 바깥 <c>catch → return true</c>로 낙하해 원본 로드가 숙주 곡 에셋으로 콜백을 한 번 더 부르는 일을 막습니다.
+        /// </summary>
+        private static void InvokeCallbackSafely(Action invoke, string what)
+        {
+            try
+            {
+                invoke();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Debug($"[AssetManagerHooks] {what} 콜백 예외 생략: {ex.Message}");
+            }
+        }
+
         [HarmonyPatch(typeof(TrackAssetManager), nameof(TrackAssetManager.LoadAudioClip))]
         public static class TrackAssetManager_LoadAudioClip_Patch
         {
@@ -37,7 +53,9 @@ namespace DEFLATE_custom_chart.Hooks
                         if (requestedEntry != null && requestedEntry.BgmClip != null)
                         {
                             ModLog.Verbose($"[HwaAssetManager] ★ {where} Custom BGM 즉시 오버라이드(캐시) ★ Key: '{key}'");
-                            onSuccess?.Invoke(requestedEntry.BgmClip);
+                            // 콜백 예외는 여기서 삼킨다: 예전에는 바깥 catch까지 올라가 return true가 되어,
+                            // 원본 로드가 숙주 곡 오디오로 onSuccess를 한 번 더 불러 커스텀 BGM 대신 숙주 곡이 재생될 수 있었다.
+                            InvokeCallbackSafely(() => onSuccess?.Invoke(requestedEntry.BgmClip), "LoadAudioClip onSuccess(캐시)");
                             return false;
                         }
 
@@ -50,8 +68,8 @@ namespace DEFLATE_custom_chart.Hooks
                             null,
                             false,
                             requireStillActive: songSelect,
-                            clip => { try { onSuccess?.Invoke(clip); } catch (Exception cbEx) { ModLog.Debug($"[LoadAudioClip] onSuccess 콜백 생략: {cbEx.Message}"); } },
-                            () => { try { onFail?.Invoke(); } catch (Exception cbEx) { ModLog.Debug($"[LoadAudioClip] onFail 콜백 생략: {cbEx.Message}"); } }));
+                            clip => InvokeCallbackSafely(() => onSuccess?.Invoke(clip), "LoadAudioClip onSuccess"),
+                            () => InvokeCallbackSafely(() => onFail?.Invoke(), "LoadAudioClip onFail")));
                         return false;
                     }
                 }
@@ -79,7 +97,9 @@ namespace DEFLATE_custom_chart.Hooks
                     {
                         string where = HwaAssetManager.IsInSongSelectContext ? "곡 목록 프리뷰" : "인게임";
                         ModLog.Verbose($"[HwaAssetManager] ★ {where} Custom BGA URL 오버라이드 ★ Key: '{key}'");
-                        onSuccess?.Invoke(HwaAssetManager.BgaFileUrl);
+                        // 오버라이드를 결정한 뒤에는 콜백이 던져도 원본으로 낙하하지 않는다(숙주 곡 PV URL이 두 번째로 전달되는 것 방지).
+                        string url = HwaAssetManager.BgaFileUrl;
+                        InvokeCallbackSafely(() => onSuccess?.Invoke(url), "LoadVideoURL onSuccess");
                         return false;
                     }
                 }
