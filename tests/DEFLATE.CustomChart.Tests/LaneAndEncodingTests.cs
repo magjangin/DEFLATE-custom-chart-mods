@@ -221,13 +221,57 @@ namespace DEFLATE_custom_chart.Tests
             Assert.False(TextDecoder.TryDecodeStrictUtf8(null, out _));
         }
 
-        [Fact]
-        public void LooksLikeMisdecodedKorean_경계와_ReadAllText_빈경로를_검증한다()
+        [Theory]
+        [InlineData(932, "title: さくら", false)]
+        [InlineData(932, "title: 夜に駆ける\nartist: YOASOBI", false)]
+        [InlineData(932, "title: メルト", false)]
+        [InlineData(932, "title: どりーむもーど", false)]
+        [InlineData(949, "제목: 봄", false)]
+        [InlineData(949, "제목: 겨울밤\n아티스트: 별", false)]
+        [InlineData(932, "#TITLE 夜\n#WAV01 kick.wav", true)]
+        [InlineData(949, "#WAV01 킥.wav\n#WAV02 hihat.wav", true)] // '킥'(C5 B1)은 올바른 UTF-8 'ű'이기도 하다
+        [InlineData(949, "#TITLE 봄\n#WAV01 킥.wav", true)]
+        [InlineData(949, "#WAV01 홀드 시작.wav\n#WAV02 홀드 끝.wav", true)]
+        [InlineData(65001, "#TITLE Yūki\n#WAV01 kick.wav", true)] // 진짜 UTF-8 라틴 확장은 그대로 둔다
+        [InlineData(65001, "title: Café ű", false)]
+        public void BOM_없는_짧은_파일도_저장한_글자_그대로_읽는다(int codePage, string text, bool chart)
         {
-            Assert.False(TextDecoder.LooksLikeMisdecodedKorean(null));
-            Assert.False(TextDecoder.LooksLikeMisdecodedKorean("ｱｲｳ")); // 비ASCII 3자 < 4
-            Assert.False(TextDecoder.LooksLikeMisdecodedKorean("ｱｲ曲名")); // 4자 중 2자 (절반 이하)
-            Assert.True(TextDecoder.LooksLikeMisdecodedKorean("ｱｲｳ曲")); // 4자 중 3자 (절반 초과)
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+            var preference = chart ? TextDecoder.Preference.Chart : TextDecoder.Preference.Korean;
+            byte[] bytes = System.Text.Encoding.GetEncoding(codePage).GetBytes(text);
+            Assert.Equal(text, TextDecoder.Decode(bytes, preference, out _));
+        }
+
+        [Theory]
+        [InlineData(932, "title: ", false, 100)]
+        [InlineData(949, "title: ", false, 99)]
+        [InlineData(932, "#TITLE ", true, 100)]
+        [InlineData(949, "#TITLE ", true, 99)]
+        public void 무작위_제목의_인코딩을_거의_항상_맞힌다(int codePage, string prefix, bool chart, int minimumPercent)
+        {
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+            var encoding = System.Text.Encoding.GetEncoding(codePage);
+            var preference = chart ? TextDecoder.Preference.Chart : TextDecoder.Preference.Korean;
+            string letters = codePage == 932
+                ? "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんアイウエオカキクケコ夜空星月花風雪海心愛夢光影音楽舞桜千本恋"
+                : "가나다라마바사아자차카타파하봄여름을겨울밤별달꽃바람눈바다마음사랑꿈빛그림자음악춤노래소년녀";
+            var random = new Random(81);
+            int ok = 0;
+            const int count = 2000;
+            for (int i = 0; i < count; i++)
+            {
+                // 한 글자짜리는 바이트만으로 UTF-8과 가를 수 없는 것이 있어(‘카’ = ‘ī’) 두 글자부터 본다.
+                var title = new char[random.Next(2, 9)];
+                for (int c = 0; c < title.Length; c++) title[c] = letters[random.Next(letters.Length)];
+                string text = prefix + new string(title);
+                if (TextDecoder.Decode(encoding.GetBytes(text), preference, out _) == text) ok++;
+            }
+            Assert.True(ok * 100 >= count * minimumPercent, $"{count}개 중 {ok}개만 맞음");
+        }
+
+        [Fact]
+        public void ReadAllText는_빈_경로를_거부한다()
+        {
             Assert.Throws<System.ArgumentException>(() => TextDecoder.ReadAllText(string.Empty, TextDecoder.Preference.Chart));
         }
 
@@ -284,8 +328,7 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("utf-8", nullEnc);
             Assert.Equal(string.Empty, TextDecoder.Decode(Array.Empty<byte>(), TextDecoder.Preference.Korean, out string emptyEnc));
             Assert.Equal("utf-8", emptyEnc);
-            Assert.False(TextDecoder.LooksLikeMisdecodedKorean(null));
-            Assert.False(TextDecoder.LooksLikeMisdecodedKorean(string.Empty));
+
         }
     }
 }
