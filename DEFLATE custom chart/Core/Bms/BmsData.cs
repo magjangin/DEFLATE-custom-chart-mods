@@ -150,6 +150,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>곡 BGM 파일을 가리켜 노트로 만들지 않은 오브젝트 수 (<see cref="BmsParser.BgmFileName"/>).</summary>
         public int BgmObjectCount { get; set; }
 
+        /// <summary>같은 레인 같은 자리에 겹쳐 하나로 합치면서 뺀 노트 수.</summary>
+        public int OverlappingNoteCount { get; set; }
+
         /// <summary>게임 레인별 노트 수 요약 ("하이햇 a/b/c/d · 킥·스네어 e/f/g/h(1~4열) · 드롭 i").</summary>
         public string DescribeLaneDistribution()
         {

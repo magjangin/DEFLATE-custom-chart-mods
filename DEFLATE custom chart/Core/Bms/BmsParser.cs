@@ -298,6 +298,10 @@ namespace DEFLATE_custom_chart.Core.Bms
             // 이후 페어링 및 출력에서 정렬 재사용이 가능하도록 (Tick, Channel) 순으로 1회 인플레이스 정렬
             chart.Notes.Sort(CompareNotesByTickThenChannel);
 
+            // 똑같은 줄이 두 번 들어간 차트: 시작·끝이 두 개씩이면 LN 채널 짝짓기가 시작끼리 묶여 깨지므로 짝짓기 전에 합친다.
+            var overlaps = new List<BmsNote>();
+            RemoveRepeatedObjects(chart, overlaps);
+
             // 표준 LN 채널(5x/6x) Head-Tail 페어링 처리
             PairLongNotesFromLnChannels(chart);
 
@@ -310,10 +314,73 @@ namespace DEFLATE_custom_chart.Core.Bms
             // 짝을 못 찾은 홀드 Head는 단타로 강등 (EndSample이 StartSample보다 앞서는 유령 노트 방지)
             SanitizeUnpairedLongNotes(chart);
 
+            // 다른 채널(1P/2P·단타/롱노트)에서 같은 레인 같은 자리로 모인 노트를 하나로 합친다.
+            MergeOverlappingNotes(chart, overlaps);
+
             // 인게임 O(1) 조회용 레인별 노트 인덱스 구축
             chart.RebuildLaneIndex();
 
             return chart;
+        }
+
+        // 같은 분수 위치를 다른 분해능(1/2, 2/4)으로 적어도 같은 자리로 본다.
+        private const double SameTickTolerance = 1e-6;
+
+        /// <summary>
+        /// 같은 채널·같은 자리·같은 번호의 오브젝트를 하나로 줄입니다(호출 시점에 (Tick, Channel) 순 정렬).
+        /// 번호가 다르면 건드리지 않습니다: 한 롱노트의 끝과 다음 롱노트의 시작이 같은 자리에 놓인 차트가 있을 수 있습니다.
+        /// </summary>
+        private static void RemoveRepeatedObjects(BmsChart chart, List<BmsNote> removed)
+        {
+            HashSet<BmsNote> toRemove = null;
+            var notes = chart.Notes;
+            for (int i = 1; i < notes.Count; i++)
+            {
+                for (int j = i - 1; j >= 0 && notes[i].Tick - notes[j].Tick < SameTickTolerance; j--)
+                {
+                    if (notes[i].Channel != notes[j].Channel || notes[i].NoteValue != notes[j].NoteValue) continue;
+                    (toRemove ??= new HashSet<BmsNote>()).Add(notes[i]);
+                    removed.Add(notes[i]);
+                    break;
+                }
+            }
+            if (toRemove != null) notes.RemoveAll(n => toRemove.Contains(n));
+        }
+
+        /// <summary>
+        /// 같은 게임 레인의 같은 자리에 겹친 노트를 하나만 남깁니다. 레인 하나는 키 하나라 겹친 둘을 모두 칠 방법이 없어,
+        /// 그대로 주입하면 반드시 미스가 하나 생깁니다. 롱노트를 우선하고, 둘 다 롱노트면 더 긴 쪽을 남깁니다(v1.1.79).
+        /// </summary>
+        private static void MergeOverlappingNotes(BmsChart chart, List<BmsNote> removed)
+        {
+            HashSet<BmsNote> toRemove = null;
+            var lastByLane = new Dictionary<string, BmsNote>(StringComparer.OrdinalIgnoreCase);
+            foreach (var note in chart.Notes)
+            {
+                string lane = BmsLaneMapper.ResolveNoteLane(note);
+                if (string.IsNullOrEmpty(lane)) continue;
+                if (!lastByLane.TryGetValue(lane, out var kept) || note.Tick - kept.Tick >= SameTickTolerance)
+                {
+                    lastByLane[lane] = note;
+                    continue;
+                }
+
+                bool preferNew = note.IsLongNote && (!kept.IsLongNote || note.LongNoteEndTick > kept.LongNoteEndTick);
+                BmsNote loser = preferNew ? kept : note;
+                if (preferNew) lastByLane[lane] = note;
+                (toRemove ??= new HashSet<BmsNote>()).Add(loser);
+                removed.Add(loser);
+            }
+            if (toRemove != null) chart.Notes.RemoveAll(n => toRemove.Contains(n));
+
+            if (removed.Count == 0) return;
+            chart.OverlappingNoteCount = removed.Count;
+            BmsNote first = removed[0];
+            foreach (var note in removed)
+            {
+                if (note.Tick < first.Tick) first = note;
+            }
+            chart.Warnings.Add($"같은 레인 같은 자리에 겹친 노트 {removed.Count}개를 뺌 (처음: {first.Measure.ToString(CultureInfo.InvariantCulture)}마디 {first.Channel}채널, {first.TimeSeconds.ToString("F3", CultureInfo.InvariantCulture)}초)");
         }
 
         private static int CompareNotesByTickThenChannel(BmsNote a, BmsNote b)

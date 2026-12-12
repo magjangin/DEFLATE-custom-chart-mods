@@ -632,6 +632,54 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0.5f, half);
         }
 
+        [Fact]
+        public void 똑같은_롱노트_줄이_두_번_있어도_롱노트_하나로_읽는다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#00151:01000100", "#00151:01000100");
+            var note = Assert.Single(chart.Notes);
+            Assert.True(note.IsLongNote);
+            Assert.Equal(2.0, note.TimeSeconds, 6);
+            Assert.Equal(3.0, note.LongNoteEndTimeSeconds, 6);
+            Assert.Equal(1, chart.HoldPairedCount);
+            Assert.Equal(0, chart.HoldOrphanHeadCount);
+            Assert.Equal(2, chart.OverlappingNoteCount);
+            Assert.Contains("겹친 노트 2개", Assert.Single(chart.Warnings));
+        }
+
+        [Fact]
+        public void 같은_레인_같은_자리의_단타는_분해능이_달라도_하나만_남는다()
+        {
+            // 1P/2P가 같은 레인에 겹치고(16+26), 같은 자리를 1/2와 2/4로 나눠 적었다(11).
+            var chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#00216:01", "#00226:01", "#00311:0001", "#00311:00000100");
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(2, chart.OverlappingNoteCount);
+
+            // 같은 시각이라도 레인이 다르면 정상적인 동시치기다.
+            chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#WAV02 kick.wav", "#00116:01", "#00111:01", "#00126:02");
+            Assert.Equal(3, chart.Notes.Count);
+            Assert.Equal(0, chart.OverlappingNoteCount);
+            Assert.Empty(chart.Warnings);
+        }
+
+        [Fact]
+        public void 단타와_롱노트가_겹치면_롱노트를_둘_다_롱노트면_긴_쪽을_남긴다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#00111:01", "#00151:01000100");
+            Assert.True(Assert.Single(chart.Notes).IsLongNote);
+
+            chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#00151:01010000", "#00161:01000001");
+            Assert.Equal(3.5, Assert.Single(chart.Notes).LongNoteEndTimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 앞_홀드의_끝과_다음_홀드의_시작이_같은_자리여도_두_홀드가_이어진다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 홀드 시작.wav", "#WAV02 홀드 끝.wav", "#00111:01020000", "#00111:00010200");
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.All(chart.Notes, n => Assert.True(n.IsLongNote));
+            Assert.Equal(0, chart.OverlappingNoteCount);
+        }
+
         private static BmsChart ParseWithBgm(string bgmFile, params string[] lines) =>
             new BmsParser { BgmFileName = bgmFile }.Parse(string.Join("\n", lines));
 
