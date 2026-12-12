@@ -633,6 +633,16 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void 같은_자리에서_03과_08이_다른_BPM을_정하면_줄_순서와_상관없이_08을_쓴다()
+        {
+            // 1마디 시작(2초)에 03=60 BPM, 08=240 BPM → 2마디 시작은 2 + 1 = 3초.
+            var a = Parse("#BPM 120", "#BPM01 240", "#00103:3C", "#00108:01", "#00216:01");
+            var b = Parse("#BPM 120", "#BPM01 240", "#00108:01", "#00103:3C", "#00216:01");
+            Assert.Equal(3.0, Assert.Single(a.Notes).TimeSeconds, 6);
+            Assert.Equal(3.0, Assert.Single(b.Notes).TimeSeconds, 6);
+        }
+
+        [Fact]
         public void 똑같은_롱노트_줄이_두_번_있어도_롱노트_하나로_읽는다()
         {
             var chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#00151:01000100", "#00151:01000100");

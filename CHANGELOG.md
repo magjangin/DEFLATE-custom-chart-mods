@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.80] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 무작위 차트 시험 도입과 줄 순서에 따라 싱크가 달라지던 문제
+- **`tests/…/BmsParserFuzzTests.cs`(신설):** 씨앗을 고정한 무작위 차트(변박·변속·정지·롱노트·겹침·깨진 글자·임의 바이트)로 파서의 성질을 확인합니다. 시간은 파서와 따로 짠 단순 계산과 대조합니다. 기본은 1초 안에 끝나고 환경 변수 `DEFLATE_FUZZ_ROUNDS`로 늘립니다(6만 회 × 4종 통과 확인).
+- **찾아서 고친 것(`Core/Bms/BmsParser.cs`):**
+  - 03 채널과 08 채널이 같은 자리에서 다른 BPM을 정하면 파일의 줄 순서에 따라 뒤쪽 싱크 전체가 달라졌습니다. 이제 항상 08이 쓰입니다(채널 순으로 저장된 보통 차트는 결과가 그대로입니다).
+  - 길이 0 마디(`#xxx02:0`)에 변속이나 롱노트가 있으면 같은 시각에 모인 이벤트의 순서가 정해지지 않아 변속·롱노트 짝이 달라질 수 있었습니다. 마디 → 읽은 순서로 고정했습니다.
+- **테스트:** 무작위 시험 4개 + 03/08 우선순위 1개. **문서:** `docs/bms_mapping_spec.md`.
+
+### 테스트 & 품질
+- C# 단위 테스트 **247개**(`247/247`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.79] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
