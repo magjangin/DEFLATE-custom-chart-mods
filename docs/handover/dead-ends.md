@@ -67,7 +67,9 @@
    - `if (Level >= Detail)` 게이트는 출력만 막고, 호출 전에 보간 문자열(구멍 안 IL2CPP 호출 포함)은 이미 만들어집니다. **해결:** [rationale-and-design.md](rationale-and-design.md) §3-⑧ 지연 보간 핸들러.
 20. **인코딩 판별을 '예외 없이 디코딩되면 정답'으로 가정 (CP949 BMS가 Shift-JIS로 오판):**
    - 한글 완성형 2350자 중 1575자(약 2/3)가 Shift-JIS에서 반각 가타카나 두 글자로 **유효하게** 읽힙니다(예: `화영왕` → `ﾈｭｿｵｿﾕ`). 한글이 적은 CP949 BMS는 BMS 우선순위(932 먼저)에서 그대로 Shift-JIS로 판별돼 키음 이름이 깨졌습니다.
-   - **해결:** `TextDecoder.LooksLikeMisdecodedKorean` — 932로 읽은 비ASCII의 절반 넘게 반각 가타카나면 949로 다시 읽음. 반대 방향(일본어 SJIS를 CP949로 오판)은 info.txt/config.txt 우선순위에서만 생길 수 있고 아직 처리하지 않음.
+   - 반대 방향도 같습니다. Shift-JIS 일본어 info.txt는 CP949로 **유효하게** 읽혀(`さくら` → `궠궘귞`) CP949를 먼저 보던 v1.1.80까지 무작위 일본어 제목의 1~12%만 제대로 읽혔습니다.
+   - **해결(v1.1.81):** 우선순위로 먼저 되는 쪽을 고르지 않고, 둘 다 읽히면 어색한 글자 비율을 비교합니다 — Shift-JIS로 읽었을 때 반각 가타카나(`OddRatioAsShiftJis`), CP949로 읽었을 때 확장 완성형(`OddRatioAsCp949`). 비율이 같을 때만 파일 종류별 우선순위를 씁니다. 옛 `LooksLikeMisdecodedKorean`(비ASCII 4글자 이상일 때만 동작)은 없앴습니다.
+   - **남은 한계:** CP949 두 바이트가 올바른 UTF-8이 되는 한 글자(`카` = `ī`)만 있는 파일은 바이트만으로 가를 수 없습니다. BMS는 CP949로 읽었을 때 `#WAV`에 `킥`·`스네어`·`홀드`가 나오면 CP949로 보지만, info.txt는 UTF-8로 남깁니다.
 21. **사용자 입력 파일의 키를 `Contains` 한 줄로 판정 (info.txt 덮어쓰기):**
    - `key.Contains("title")`은 `subtitle`을, `key.Contains("artist")`는 `album artist`를 함께 잡아, 뒤에 나온 줄이 제목·아티스트를 조용히 덮어썼습니다(v1.1.5까지).
    - **해결:** 더 구체적인 키(부제, 앨범 아티스트, BGA 제작자)를 먼저 판정하는 `SongInfoParser`(v1.1.6) + 단위 테스트. 키를 추가할 때는 기존 키와 부분 문자열이 겹치는지 테스트로 확인하세요.
