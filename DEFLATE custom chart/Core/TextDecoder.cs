@@ -10,8 +10,8 @@ namespace DEFLATE_custom_chart.Core
     /// <summary>
     /// 텍스트 파일(BMS 차트, info.txt, config.txt)을 인코딩 자동 판별로 읽습니다.
     /// <para>
-    /// 순서: BOM(UTF-32/UTF-8/UTF-16) → 엄격 UTF-8 → 우선 코드페이지 → 나머지 코드페이지 → Latin-1.
-    /// BMS는 일본어권 배포가 많아 Shift-JIS(932)를, info.txt/config.txt는 메모장 ANSI 저장이 많아 CP949를 먼저 봅니다.
+    /// 순서: BOM(UTF-32/UTF-8/UTF-16) → 엄격 UTF-8 → Shift-JIS/CP949 중 더 자연스럽게 읽히는 쪽 → GB18030 → Latin-1.
+    /// 둘의 자연스러움이 같으면 BMS는 Shift-JIS(932, 일본어권 배포가 많음), info.txt/config.txt는 CP949(메모장 ANSI 저장이 많음)를 고릅니다.
     /// 예전에는 <see cref="File.ReadAllText(string)"/>(UTF-8 고정)만 써서 Shift-JIS BMS의 제목·<c>#WAV</c> 키음 파일명이 깨졌고,
     /// 키음 이름으로 정하는 홀드/킥·스네어 판정까지 틀어질 수 있었습니다(docs/handover/audit-history.md §9).
     /// </para>
@@ -159,39 +159,39 @@ namespace DEFLATE_custom_chart.Core
             // 엄격 UTF-8 (ASCII 전용 파일도 여기서 끝난다)
             if (TryDecodeStrictUtf8(bytes, out string utf8))
             {
+                // CP949 '킥'(C5 B1)은 올바른 UTF-8 'ű'이기도 하다. 비ASCII가 '킥.wav' 하나뿐인 차트는 UTF-8로 읽혀 킥 레인 판정이 빠졌다.
+                // 바이트만으로는 "Yūki" 같은 진짜 UTF-8과 가를 수 없으므로, CP949로 읽었을 때 판정에 쓰는 키음 이름이 나올 때만 그쪽을 고른다.
+                if (preference == Preference.Chart && HasOnlyLatinExtendedNonAscii(utf8) &&
+                    TryDecode(949, bytes, out string koreanChart, out string koreanChartName) && HasKoreanKeysoundName(koreanChart))
+                {
+                    encodingName = koreanChartName;
+                    return koreanChart;
+                }
                 encodingName = "utf-8";
                 return utf8;
             }
 
-            EnsureCodePagesProvider();
+            // Shift-JIS와 CP949는 서로의 바이트를 '오류 없이' 엉뚱한 글자로 읽는 일이 흔하다. 예전에는 파일 종류별 우선순위로 먼저 되는 쪽을
+            // 골라, Shift-JIS로 저장한 일본어 info.txt가 거의 항상 '궠궘귞'처럼 깨졌다. 둘 다 읽히면 더 자연스러운 쪽을 고른다(v1.1.81).
             int[] candidates = preference == Preference.Chart ? ChartCodePages : KoreanCodePages;
-            foreach (int codePage in candidates)
+            bool japaneseOk = TryDecode(932, bytes, out string japanese, out string japaneseName);
+            bool koreanOk = TryDecode(949, bytes, out string korean, out string koreanName);
+            if (japaneseOk || koreanOk)
             {
-                try
+                bool pickJapanese = japaneseOk;
+                if (japaneseOk && koreanOk)
                 {
-                    var enc = GetStrictEncoding(codePage);
-                    string text = enc.GetString(bytes);
+                    double oddJapanese = OddRatioAsShiftJis(bytes), oddKorean = OddRatioAsCp949(bytes);
+                    pickJapanese = oddJapanese == oddKorean ? candidates[0] == 932 : oddJapanese < oddKorean;
+                }
+                encodingName = pickJapanese ? japaneseName : koreanName;
+                return pickJapanese ? japanese : korean;
+            }
 
-                    // CP949 한글 완성형(0xB0~0xC8 / 0xA1~0xDF)은 Shift-JIS에서 반각 가타카나 두 글자로 '오류 없이' 읽힌다
-                    // (완성형 2350자 중 약 2/3). 그대로 받으면 한국어 BMS의 제목·키음 이름("홀드 시작.wav" 등)이 깨져
-                    // 홀드·킥/스네어 판정이 조용히 빠진다. 비ASCII 글자 대부분이 반각 가타카나면 CP949로 다시 읽어 본다.
-                    if (codePage == 932 && LooksLikeMisdecodedKorean(text) && TryDecode(949, bytes, out string korean, out string koreanWebName))
-                    {
-                        encodingName = koreanWebName;
-                        return korean;
-                    }
-
-                    encodingName = enc.WebName;
-                    return text;
-                }
-                catch (DecoderFallbackException)
-                {
-                    // 이 코드페이지로 해석할 수 없는 바이트 → 다음 후보
-                }
-                catch (Exception)
-                {
-                    // 코드페이지 미지원(플랫폼) → 다음 후보
-                }
+            if (TryDecode(candidates[candidates.Length - 1], bytes, out string chinese, out string chineseName))
+            {
+                encodingName = chineseName;
+                return chinese;
             }
 
             // 최후: Latin-1은 모든 바이트를 문자로 대응시키므로 실패하지 않는다(ASCII 부분은 그대로 보존).
@@ -235,28 +235,77 @@ namespace DEFLATE_custom_chart.Core
         }
 
         /// <summary>
-        /// Shift-JIS로 읽은 결과가 '한국어를 잘못 읽은 것'처럼 보이는지. 실제 일본어 BMS는 비ASCII의 대부분이
-        /// 히라가나·가타카나(전각)·한자이고 반각 가타카나는 드물다. 비ASCII가 4글자 이상이고 그 절반 넘게 반각 가타카나면 의심한다.
+        /// Shift-JIS로 읽을 때 반각 가타카나가 되는 글자의 비율. 실제 일본어는 전각 가나·한자가 대부분이고, 한국어 완성형(B0~C8 / A1~FE)을
+        /// Shift-JIS로 읽으면 한 음절이 반각 가타카나 두 글자로 바뀌므로 이 비율이 높을수록 한국어를 잘못 읽은 것이다.
         /// </summary>
-        private const char HalfWidthKanaFirst = (char)0xFF61; // ｡
-        private const char HalfWidthKanaLast = (char)0xFF9F;  // ﾟ
-
-        internal static bool LooksLikeMisdecodedKorean(string text)
+        internal static double OddRatioAsShiftJis(byte[] bytes)
         {
-            if (string.IsNullOrEmpty(text)) return false;
-            int nonAscii = 0, halfWidthKana = 0;
-            for (int i = 0; i < text.Length; i++)
+            int total = 0, odd = 0;
+            for (int i = 0; i < bytes.Length; i++)
             {
-                char c = text[i];
-                if (c < 0x80) continue;
-                nonAscii++;
-                if (c >= HalfWidthKanaFirst && c <= HalfWidthKanaLast) halfWidthKana++;
+                byte b = bytes[i];
+                if (b < 0x80) continue;
+                total++;
+                if (b >= 0xA1 && b <= 0xDF) odd++;
+                else i++; // 2바이트 글자
             }
-            return nonAscii >= 4 && halfWidthKana * 2 > nonAscii;
+            return total == 0 ? 0.0 : (double)odd / total;
         }
+
+        /// <summary>
+        /// CP949로 읽을 때 확장 완성형(KS X 1001에 없는 음절: 똠·뷁·궠…)이 되는 글자의 비율. 실제 한국어에는 거의 나오지 않지만,
+        /// Shift-JIS 가나(82·83 줄)와 한자(88~9F 줄)를 CP949로 읽으면 대부분 이 영역에 떨어진다.
+        /// </summary>
+        internal static double OddRatioAsCp949(byte[] bytes)
+        {
+            int total = 0, odd = 0;
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                if (bytes[i] < 0x80) continue;
+                total++;
+                if (bytes[i] < 0xA1 || (i + 1 < bytes.Length && bytes[i + 1] < 0xA1)) odd++;
+                i++; // CP949의 비ASCII는 모두 2바이트
+            }
+            return total == 0 ? 0.0 : (double)odd / total;
+        }
+
+        /// <summary>비ASCII 글자가 있고, 그것이 모두 라틴 확장(U+0080~U+024F)인지 — CP949 완성형이 우연히 UTF-8로 읽힌 모양.</summary>
+        private static bool HasOnlyLatinExtendedNonAscii(string text)
+        {
+            bool found = false;
+            foreach (char c in text)
+            {
+                if (c < 0x80) continue;
+                if (c > 0x024F) return false;
+                found = true;
+            }
+            return found;
+        }
+
+        private static readonly string[] KoreanKeysoundWords = { "킥", "스네어", "홀드" };
+
+        /// <summary><c>#WAVxx</c> 줄에 레인·홀드 판정에 쓰는 한국어 키음 이름이 있는지.</summary>
+        private static bool HasKoreanKeysoundName(string text)
+        {
+            int at = 0;
+            while ((at = text.IndexOf("#WAV", at, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                int end = text.IndexOfAny(LineBreaks, at);
+                if (end < 0) end = text.Length;
+                foreach (string word in KoreanKeysoundWords)
+                {
+                    if (text.IndexOf(word, at, end - at, StringComparison.Ordinal) >= 0) return true;
+                }
+                at = end;
+            }
+            return false;
+        }
+
+        private static readonly char[] LineBreaks = { '\r', '\n' };
 
         private static bool TryDecode(int codePage, byte[] bytes, out string text, out string webName)
         {
+            EnsureCodePagesProvider();
             try
             {
                 var enc = GetStrictEncoding(codePage);
