@@ -82,8 +82,9 @@ namespace DEFLATE_custom_chart.Core
         private CustomSongEntry(string folderPath, string albumFolderName)
         {
             FolderPath = folderPath;
-            AlbumFolderName = albumFolderName;
-            FolderName = GetDirectoryName(folderPath);
+            // 화면에 나오고 이름 비교에도 쓰므로 자모 분리(NFD) 폴더 이름을 합친다. 실제 경로는 FolderPath를 그대로 쓴다.
+            AlbumFolderName = TextDecoder.ComposeHangul(albumFolderName);
+            FolderName = TextDecoder.ComposeHangul(GetDirectoryName(folderPath));
         }
 
         private static long SafeFileLength(string path)
@@ -227,7 +228,13 @@ namespace DEFLATE_custom_chart.Core
             string full = Path.IsPathRooted(relativeOrFileName)
                 ? relativeOrFileName
                 : Path.Combine(FolderPath, relativeOrFileName);
-            return File.Exists(full) ? full : null;
+            if (File.Exists(full)) return full;
+
+            // 디스크의 파일 이름이 자모 분리(NFD) 상태면 글자가 같아 보여도 찾지 못한다.
+            string directory = Path.GetDirectoryName(full);
+            return Directory.Exists(directory)
+                ? SongAssetRules.FindByComposedName(Directory.EnumerateFiles(directory), Path.GetFileName(full))
+                : null;
         }
 
         /// <summary>info.txt에 아티스트가 있었는지. 없으면 BMS #ARTIST로 채운다(<see cref="ParseBmsChart"/>).</summary>
