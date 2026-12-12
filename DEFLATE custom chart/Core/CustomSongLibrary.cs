@@ -25,7 +25,7 @@ namespace DEFLATE_custom_chart.Core
         // 예전에는 인덱스에 없으면 Entries 전체를 선형 탐색했는데, 순정 곡 ID(항상 미스)로 불리는 훅
         // (IsTrackUnlockedOrFree — 곡 목록 블록마다 / 세이브 차단 판정)에서 매번 O(곡 수) 순회가 됐다(v1.1.32 제거).
         private static readonly Dictionary<string, CustomSongEntry> _byTrackId = new Dictionary<string, CustomSongEntry>(StringComparer.OrdinalIgnoreCase);
-        // 제목 → 같은 제목의 곡들(스캔 순서). 앨범이 다른 동명 곡이 있을 수 있어 목록으로 둔다(FindByTitleAndAlbum O(동명 곡 수)).
+        // 제목 → 같은 제목의 곡들(스캔 순서). 앨범이 다른 동명 곡이 있을 수 있어 목록으로 둔다(MatchExistingClone O(동명 곡 수)).
         private static readonly Dictionary<string, List<CustomSongEntry>> _byTitle = new Dictionary<string, List<CustomSongEntry>>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
@@ -302,19 +302,18 @@ namespace DEFLATE_custom_chart.Core
                 : null;
         }
 
-        /// <summary>제목 + 앨범 조합으로 엔트리를 찾습니다 (곡 목록 사본 중복 주입 방지용). 앨범이 비면 제목만 봅니다.</summary>
-        public static CustomSongEntry FindByTitleAndAlbum(string title, string album)
+        /// <summary>
+        /// 곡 목록에 이미 있는 사본이 어느 곡의 것인지 찾습니다(중복 주입 방지용). 주입 때 등록한 ID가 가장 확실하고,
+        /// 없으면 제목·앨범·폴더 이름으로 고릅니다(<see cref="InjectedCloneMatcher"/>). 이미 짝지은 곡은 다시 고르지 않습니다.
+        /// </summary>
+        public static CustomSongEntry MatchExistingClone(string trackId, string cloneName, string title, string album, ISet<CustomSongEntry> alreadyMatched)
         {
+            var byId = FindByTrackID(trackId);
+            if (byId != null && (alreadyMatched == null || !alreadyMatched.Contains(byId))) return byId;
+
             if (string.IsNullOrEmpty(title) || !_byTitle.TryGetValue(title, out var sameTitle)) return null;
-            foreach (var entry in sameTitle)
-            {
-                if (entry == null) continue;
-                if (string.IsNullOrEmpty(album) || string.Equals(entry.Meta?.Album, album, StringComparison.OrdinalIgnoreCase))
-                {
-                    return entry;
-                }
-            }
-            return null;
+            return InjectedCloneMatcher.Pick(sameTitle, album, InjectedCloneMatcher.FolderNameFromClone(cloneName),
+                e => e.Meta?.Album, e => e.FolderName, alreadyMatched);
         }
     }
 }

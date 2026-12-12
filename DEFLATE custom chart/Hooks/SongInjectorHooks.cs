@@ -19,13 +19,10 @@ namespace DEFLATE_custom_chart.Hooks
     {
         private const string TargetKeyword = "WindShifter";
 
-        /// <summary>사본 GameObject 이름에 붙는 표식. 원곡 블록과 사본 블록을 구분하는 데 쓴다.</summary>
-        internal const string CloneNameMarker = "_Custom_";
-
-        /// <summary>이 모드가 복제해 주입한 커스텀 곡 블록인지 (GameObject 이름 표식 기준).</summary>
+        /// <summary>이 모드가 복제해 주입한 커스텀 곡 블록인지 (GameObject 이름 표식 기준, <see cref="InjectedCloneMatcher"/>).</summary>
         internal static bool IsCustomBlock(MainTrackListBlock block)
         {
-            return block != null && block.gameObject != null && block.gameObject.name.IndexOf(CloneNameMarker, StringComparison.Ordinal) >= 0;
+            return block != null && block.gameObject != null && InjectedCloneMatcher.IsCloneName(block.gameObject.name);
         }
 
         [HarmonyPatch(typeof(MainTrackList), nameof(MainTrackList.Start))]
@@ -59,10 +56,11 @@ namespace DEFLATE_custom_chart.Hooks
 
                         string existingTitle = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
                         string existingAlbum = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackAlbum, "TrackAlbum", MemberFallbacks.TrackBlock.Album, string.Empty);
-                        var matched = CustomSongLibrary.FindByTitleAndAlbum(existingTitle, existingAlbum);
-                        if (matched == null || !reused.Add(matched)) continue;
-
                         string existingId = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
+                        var matched = CustomSongLibrary.MatchExistingClone(existingId, existing.gameObject.name, existingTitle, existingAlbum, reused);
+                        if (matched == null) continue;
+                        reused.Add(matched);
+
                         string existingAudioKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.audioClip_Key, "audioClip_Key", MemberFallbacks.TrackBlock.AudioKey, string.Empty);
                         string existingVideoKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.videoClip_Key, "videoClip_Key", MemberFallbacks.TrackBlock.VideoKey, string.Empty);
                         CustomSongLibrary.RegisterInjectedTrack(matched, existingId, existingAudioKey, existingVideoKey);
@@ -177,7 +175,7 @@ namespace DEFLATE_custom_chart.Hooks
                 foreach (var track in tracks)
                 {
                     if (track == null || track.gameObject == null) continue;
-                    if (track.gameObject.name.IndexOf(CloneNameMarker, StringComparison.Ordinal) >= 0) continue;
+                    if (InjectedCloneMatcher.IsCloneName(track.gameObject.name)) continue;
 
                     string title = Il2CppReflectionHelper.GetValueResilient(track, () => track.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
                     if (CustomSongLibrary.HasCustomTitle(title))
@@ -229,7 +227,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 // 1) 원본 GameObject 복제
                 cloneGO = UnityEngine.Object.Instantiate(sourceGo, sourceTr.parent);
-                cloneGO.name = $"{sourceGo.name}{CloneNameMarker}{entry.FolderName}";
+                cloneGO.name = InjectedCloneMatcher.BuildCloneName(sourceGo.name, entry.FolderName);
 
                 var cloneBlock = Il2CppReflectionHelper.SafeCast<MainTrackListBlock>(cloneGO.GetComponent<MainTrackListBlock>());
                 if (cloneBlock == null)
