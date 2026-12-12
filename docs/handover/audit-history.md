@@ -1449,3 +1449,20 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 206/206, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 83. 74차 심층 감사 기록 (2026-12-12, v1.1.75)
+
+범위: `savecustomkey/config.txt` 파싱(`ModConfigParser.ParseLines`)과 로더 경고.
+
+**발견한 문제**
+- 값 뒤에 주석을 달면 값 전체가 파싱 실패로 처리돼 기본값이 쓰였다(경고는 남음).
+- `=`가 없는 줄은 조용히 건너뛰었다. `AutoPlay: 1`로 적으면 무시될 뿐 아니라 `AppendMissingKeys`가 "없는 키"로 보고 기본값 줄을 덧붙여, 파일에는 켠 줄과 끈 줄이 함께 남았다.
+
+**적용한 변경**
+- 값 뒤 주석·`:` 구분자·전각·자모 분리·따옴표 허용, `UnreadableLines`/`ConflictingKeys` 수집 후 경고.
+- 모든 설정 값이 불리언·수치라 `#`·`;`·`//`가 값의 일부일 수 없다는 전제를 코드 주석에 남김(문자열 설정을 새로 만들면 이 전제를 다시 볼 것).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 217/217, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
