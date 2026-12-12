@@ -188,7 +188,7 @@ namespace DEFLATE_custom_chart.Core
                 "# 0 = 노트마다 속도가 다름(완전 카오스)"),
             Bool("SmokeTest", v => v.SmokeTest, (v, b) => v.SmokeTest = b,
                 "# [개발용] 무인 스모크 테스트: 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고",
-                "# 로그에 [SmokeTest] PASS/FAIL을 남깁니다. 게임 업데이트 후 점검할 때만 1로 켜세요."),
+                "# 로그에 [SmokeTest] PASS/FAIL을 남깁니다(게임 전체 음소거). 게임 업데이트 후 점검할 때만 1로 켜세요."),
             Int("LogLevel", v => v.LogLevel, (v, i) => v.LogLevel = i,
                 "# 로그 상세도: 0 = 요약(기본, 곡당 한 줄), 1 = 상세(레인별 주입·에셋 교체), 2 = 디버그(커서 이동·진행률 등 전부)"),
         };

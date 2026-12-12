@@ -3,6 +3,8 @@
 **DEFLATE (`dizzylab.castor`, Steam App ID `3921360`)** 커스텀 차트(BMS)·에셋 주입 MelonLoader 모드입니다.
 - **기준 환경:** 게임 **`1.2`** / Build ID **`26402105`** (`GameAssembly.dll` 2026-11-06) · Unity `2022.3.62f2 (7670c08855a9)` (Il2Cpp x64) · MelonLoader **v0.7.3 Open-Beta** (`net6`, `hostfxr`)
 
+- **실기 확인 상태 (2026-12-12):** 게임에서 마지막으로 돌린 버전은 **v1.1.4**(2026-11-25 로그)다. v1.1.5~현행은 단위 테스트·경고 0 빌드·훅 대조(63 OK / 2 SKIP)만 통과했고 **게임에서 돌린 적이 없다.** 다음 작업 전에 무인 스모크 테스트(`SmokeTest=1`, [update-playbook.md](docs/handover/update-playbook.md) 5단계)로 확인하고 이 줄을 갱신한다.
+
 ---
 
 ## 상시 불변 규칙
@@ -13,6 +15,7 @@
 4. **업데이트 내성·세이브 보호:** `HarmonyDontPatchAll` + `SafePatcher` 격리, `MemberFallbacks.cs` 단일 후보 관리, 게임 열거형 노출 금지(`ToString()` 이름 판정), `BlockSave=1`/커스텀 곡 활성 시 로컬·클라우드 세이브를 차단한다.
 5. **릴리스 규칙:** `DeflateMod.Version`(`Core/DeflateMod.cs`), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 3곳 버전(+문서 현행 마커)을 `tools/bump_version.py`로 동기화한다. GitHub 릴리스는 zip 금지, `.dll` 파일만 개별 첨부한다.
 6. **텍스트 편집 위생:** 셸 heredoc에 Python/C# 문자열을 넣으면 `\b`·`\r` 같은 이스케이프가 실제 제어 문자로 바뀔 수 있고(v1.1.27·v1.1.33·v1.1.34 작업 중 실제 발생), CRLF 파일을 LF 기준으로 치환하면 `\r\r\n`이 생긴다. 편집 스크립트는 파일로 작성해 실행하고 BOM·줄바꿈을 보존하며, `python -m unittest discover -s tools -p "test_*.py"`의 `test_repo_hygiene.py`(제어 문자·짝 없는 CR·`.ps1` BOM)로 확인한다.
+7. **게임 안 .NET은 Invariant 모드:** `string.Normalize`와 `new CultureInfo("…")`가 동작하지 않는다(예외도 없음). 글자 정규화는 `Core/TextNormalizer.cs`를 쓰고, 테스트 프로젝트의 `InvariantGlobalization`을 끄지 않는다([dead-ends.md](docs/handover/dead-ends.md) §5-24).
 
 ---
 
@@ -54,6 +57,6 @@ python tools/bump_version.py --check
 | 설계 의도 & 내성 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제, 씬 컨텍스트, 11계층 내성, 스모크/단위 테스트, `LogLevel` |
 | 실패 사례 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP/Harmony/BMS/BGM/BGA/스모크 테스트 함정과 해결책 |
 | 업데이트 복구 | [update-playbook.md](docs/handover/update-playbook.md) | 로그 진단 → 재덤프 → `check_hook_targets.py` → 단일 지점 수정 → 검증 |
-| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.84 심층 감사 및 테스트 변경 이력 |
+| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.1.85 심층 감사 및 테스트 변경 이력 |
 | BMS 매핑 규격 | [bms_mapping_spec.md](docs/bms_mapping_spec.md) | BMS 채널(`16`/`11`~`14`)·키음 기반 레인, 홀드·라인바 규격 |
 | 기술 문서 색인 | [docs/README.md](docs/README.md) | `CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `drop_note_analysis.md` |

@@ -142,9 +142,59 @@ namespace DEFLATE_custom_chart.Hooks
         private static Koreography _patchedKoreo;
         private static AudioClip _originalSourceClip;
 
-        /// <summary>곡 목록 진입 시 호출: 커스텀 곡 플레이 중 바꿔 둔 숙주 Koreography.SourceClip을 원래 클립으로 되돌립니다.</summary>
+        // BMS가 없는 커스텀 곡에서는 숙주 차트의 노트를 비우고 테스트 노트를 넣는다. 이 트랙도 같은 공유 에셋이라 비운 채 두면
+        // 같은 세션에서 숙주 원곡을 골랐을 때 노트가 빠진다. 비우기 전 내용을 여기에 두었다가 곡 목록 복귀 시 되돌린다(v1.1.85).
+        private static readonly List<(KoreographyTrackBase Track, Il2CppSystem.Collections.Generic.List<KoreographyEvent> Events)> _clearedHostTracks =
+            new List<(KoreographyTrackBase, Il2CppSystem.Collections.Generic.List<KoreographyEvent>)>();
+
+        private static void ClearHostTrack(KoreographyTrackBase track)
+        {
+            var events = track.mEventList;
+            if (events.Count == 0) return; // 재시작: 이미 비웠고 원래 내용은 보관돼 있다
+
+            bool alreadySaved = false;
+            foreach (var saved in _clearedHostTracks)
+            {
+                if (saved.Track.Pointer == track.Pointer) { alreadySaved = true; break; }
+            }
+            if (!alreadySaved)
+            {
+                var backup = new Il2CppSystem.Collections.Generic.List<KoreographyEvent>(events.Count);
+                for (int i = 0; i < events.Count; i++) backup.Add(events[i]);
+                _clearedHostTracks.Add((track, backup));
+            }
+            events.Clear();
+        }
+
+        private static void RestoreHostTracks()
+        {
+            if (_clearedHostTracks.Count == 0) return;
+            int restored = 0;
+            foreach (var (track, backup) in _clearedHostTracks)
+            {
+                try
+                {
+                    var events = track.mEventList;
+                    if (events == null || events.Count > 0) continue; // 게임이 에셋을 다시 읽어 채웠으면 건드리지 않는다
+                    for (int i = 0; i < backup.Count; i++) events.Add(backup[i]);
+                    restored++;
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Verbose($"[HwaAssetManager] 숙주 차트 트랙 원복 생략 ({ex.GetType().Name})");
+                }
+            }
+            ModLog.Verbose($"[HwaAssetManager] 비워 둔 숙주 차트 트랙 {restored}/{_clearedHostTracks.Count}개 원복");
+            _clearedHostTracks.Clear();
+        }
+
+        /// <summary>
+        /// 곡 목록 진입 시 호출: 커스텀 곡 플레이 중 바꿔 둔 숙주 Koreography.SourceClip과 비워 둔 차트 트랙을 원래대로 되돌립니다.
+        /// </summary>
         public static void RestoreHostKoreography()
         {
+            RestoreHostTracks();
+
             var koreo = _patchedKoreo;
             var original = _originalSourceClip;
             _patchedKoreo = null;
@@ -477,7 +527,7 @@ namespace DEFLATE_custom_chart.Hooks
                                 bool isHiHat3 = string.Equals(trk.EventID, "hihat_3", StringComparison.OrdinalIgnoreCase);
                                 if (!isHiHat3)
                                 {
-                                    trk.mEventList.Clear();
+                                    ClearHostTrack(trk);
                                 }
                             }
                         }

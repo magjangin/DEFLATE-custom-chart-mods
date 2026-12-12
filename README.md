@@ -96,7 +96,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 | `NoteSway` | `0` | 노트 좌우 흔들림 연출 (`NoteSwayAmplitude` / `NoteSwaySpeed` / `NoteSwayDamping` / `NoteSwayDampingTime`) |
 | `NoteSpeedChaos` | `0` | 노트마다/레인마다 낙하 속도를 다르게 (`NoteSpeedChaosMin` / `NoteSpeedChaosMax` / `NoteSpeedChaosPerLane`) |
 | `LogLevel` | `0` | 로그 상세도. `0` 요약(곡당 한 줄 + 경고/오류), `1` 상세(레인별 주입·에셋 교체), `2` 디버그(커서 이동·10초 진행률·레인 배치/원곡 차트 진단) |
-| `SmokeTest` | `0` | [개발용] 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고 로그에 `[SmokeTest] PASS/FAIL`을 남김. 게임 업데이트 후 점검할 때만 켜고 끝나면 0으로 |
+| `SmokeTest` | `0` | [개발용] 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고 로그에 `[SmokeTest] PASS/FAIL`을 남김. 켜져 있는 동안 게임 전체가 소리 없이 돎. 게임 업데이트 후 점검할 때만 켜고 끝나면 0으로 |
 
 > 키 이름을 잘못 쓰면(예: `NoteSwy=1`) 그 줄은 무시되고 로그에 `[ModConfig] … 알 수 없는 설정 키` 경고와 비슷한 키 제안이 남습니다. 값 뒤 주석(`AutoPlay=1 # 켜짐`), `:` 구분자, 따옴표, 전각 글자(`＝`·`１`)는 그대로 읽습니다. `키=값`으로 읽히지 않는 줄과, 같은 키가 다른 값으로 여러 번 나온 경우(마지막 값 사용)도 로그에 남습니다.
 

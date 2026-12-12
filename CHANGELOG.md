@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.85] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 숙주 원곡 노트 원복, 소리 없는 스모크 테스트, 인수인계 정리
+- **`Hooks/InGameRhythmHooks.cs`:** BMS가 없는 커스텀 곡을 플레이하면 사본의 바탕이 된 원곡의 차트 트랙을 비우는데, 이 차트는 게임이 캐시해 함께 쓰는 에셋입니다. 음악은 곡 목록으로 돌아올 때 되돌렸지만 노트는 되돌리지 않아, 같은 실행에서 그 원곡을 고르면 노트가 빠질 수 있었습니다. 비우기 전 내용을 보관했다가 함께 되돌립니다.
+- **`Core/SmokeTest.cs`:** `SmokeTest=1`이면 게임 전체를 소리 없이 돌립니다(`AudioListener`와 영상 소리). 판정 기준은 그대로입니다.
+- **문서:** `AGENTS.md`에 실기 확인 상태(마지막으로 게임에서 돌린 버전은 v1.1.4)와 Invariant 모드 규칙을 추가하고, 낡은 테스트 수·검증 상태 표기를 고쳤습니다.
+- **게임에서 아직 확인하지 않음:** 위 두 코드 변경은 빌드와 코드 검토까지만 했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **282개**(`282/282`) + Python 툴링 `unittest` **44개**(`44/44`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.84] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
