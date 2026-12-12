@@ -86,10 +86,10 @@ namespace DEFLATE_custom_chart.Core
         public static string FindByComposedName(System.Collections.Generic.IEnumerable<string> files, string fileName)
         {
             if (files == null || string.IsNullOrEmpty(fileName)) return null;
-            string wanted = TextDecoder.ComposeHangul(fileName);
+            string wanted = TextNormalizer.Compose(fileName);
             foreach (string file in files)
             {
-                string name = TextDecoder.ComposeHangul(LastPathSegment(file.AsSpan()).ToString());
+                string name = TextNormalizer.Compose(LastPathSegment(file.AsSpan()).ToString());
                 if (string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) return file;
             }
             return null;
@@ -99,7 +99,7 @@ namespace DEFLATE_custom_chart.Core
         public static int CoverRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            ReadOnlySpan<char> pathSpan = TextDecoder.ComposeHangul(path).AsSpan();
+            ReadOnlySpan<char> pathSpan = TextNormalizer.Compose(path).AsSpan();
             ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
             if (!IsSupportedImageExtensionSpan(ext)) return 0;
 
@@ -115,7 +115,7 @@ namespace DEFLATE_custom_chart.Core
         public static int BgaRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            ReadOnlySpan<char> pathSpan = TextDecoder.ComposeHangul(path).AsSpan();
+            ReadOnlySpan<char> pathSpan = TextNormalizer.Compose(path).AsSpan();
             ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
             if (ext.IsEmpty) return 0;
 
