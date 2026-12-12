@@ -54,6 +54,10 @@ namespace DEFLATE_custom_chart.Core.Bms
     public class BmsNote
     {
         public int Measure { get; set; }
+
+        /// <summary>파일에서 읽은 순서. 같은 자리(Tick)·같은 채널·같은 마디의 노트 순서를 정하는 데만 쓴다.</summary>
+        internal int Order { get; set; }
+
         public double Tick { get; set; }
         public double TimeSeconds { get; set; }
         public int SamplePosition { get; set; }
