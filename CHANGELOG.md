@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.74] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 같은 제목·앨범의 곡이 둘 이상일 때 사본이 중복 주입되던 문제
+- **`Core/InjectedCloneMatcher.cs`(신설, 순수 .NET):** 곡 목록에 이미 들어 있는 사본을 hwa/ 곡과 일대일로 짝짓는 규칙. 앨범이 맞고 아직 짝짓지 않은 곡 가운데 폴더 이름까지 같은 곡을 먼저 고릅니다.
+- **`Hooks/SongInjectorHooks.cs` · `Core/CustomSongLibrary.cs`:** 예전 `FindByTitleAndAlbum`은 늘 첫 곡만 돌려줘, 같은 곡을 매퍼별 폴더로 나눠 두면 두 번째 사본이 버려지고 두 번째 곡은 "아직 주입 안 됨"으로 남아 사본이 또 만들어졌습니다. `MatchExistingClone`이 주입 때 등록한 ID → 제목·앨범·폴더 이름 순으로 찾고, 이미 짝지은 곡은 건너뜁니다.
+- 사본 이름 표식(`_Custom_`)을 만드는 곳과 읽는 곳을 `InjectedCloneMatcher` 하나로 모았습니다.
+- **테스트:** `InjectedCloneMatcherTests` 11개(같은 제목·앨범 2곡, 폴더 이름을 모를 때, 앨범 불일치, `(Clone)` 꼬리, 폴더 이름에 표식이 든 경우).
+
+### 테스트 & 품질
+- C# 단위 테스트 **206개**(`206/206`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.73] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

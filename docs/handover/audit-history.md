@@ -1432,3 +1432,20 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 195/195, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 82. 73차 심층 감사 기록 (2026-12-12, v1.1.74)
+
+범위: 곡 목록 재구성 때 기존 사본을 재사용하는 경로(`MainTrackList.Start` Postfix).
+
+**발견한 문제**
+- `CustomSongLibrary.FindByTitleAndAlbum`은 같은 제목·앨범의 곡이 여럿이어도 첫 곡만 돌려줬다. 사본 두 개가 모두 첫 곡에 걸려 두 번째는 `reused.Add` 실패로 버려지고, 두 번째 곡은 `pending`에 남아 재구성 때마다 사본이 하나씩 더 생길 수 있었다.
+
+**적용한 변경**
+- `InjectedCloneMatcher`(순수 .NET) 신설: 사본 이름 표식·폴더 이름 추출·짝짓기 규칙을 한곳에 두고 단위 테스트 11개 추가.
+- `CustomSongLibrary.MatchExistingClone`: 등록된 ID → 제목·앨범·폴더 이름 순, 이미 짝지은 곡 제외.
+- 사본이 목록에 남은 채 `Start`가 다시 불리는 상황 자체는 게임에서 재현하지 않았다(규칙만 단위 테스트로 확인).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 206/206, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
