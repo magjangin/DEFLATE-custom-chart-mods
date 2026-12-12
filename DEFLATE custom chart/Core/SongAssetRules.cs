@@ -28,6 +28,43 @@ namespace DEFLATE_custom_chart.Core
             return string.IsNullOrEmpty(name) ? trimmed : name;
         }
 
+        /// <summary>
+        /// 곡 에셋 후보에서 빼야 할 OS 부산물 파일인지 판정합니다(경로 또는 파일 이름 모두 받음).
+        /// macOS가 FAT/exFAT 드라이브·zip에 남기는 AppleDouble 파일(<c>._cover.png</c>, <c>._song.bms</c>)은 확장자는 진짜와 같지만
+        /// 내용은 수 KB짜리 리소스 포크 메타데이터입니다. 정렬상 진짜 파일보다 앞서(<c>'.'</c>가 영문자·숫자보다 작음) 같은 순위면
+        /// 먼저 잡힌 쪽이 이기는 커버·BGA·BMS 선별에서 진짜를 밀어내, 커버가 깨지거나 차트가 비어 보였습니다(v1.1.72 제외).
+        /// </summary>
+        public static bool IsIgnoredFileName(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return true;
+            ReadOnlySpan<char> name = LastPathSegment(path.AsSpan());
+            if (name.IsEmpty) return true;
+            return name.StartsWith("._".AsSpan(), StringComparison.Ordinal) ||
+                   name.Equals(".DS_Store".AsSpan(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 곡·앨범으로 훑지 않을 시스템/도구 폴더인지 판정합니다. Windows에서 macOS zip을 풀면 생기는 <c>__MACOSX/</c>는
+        /// 곡 폴더 구조를 AppleDouble 파일로 그대로 흉내 내 "곡 없는 앨범" 경고를 쏟아냈고, <c>.git</c>·<c>.Trashes</c> 같은
+        /// '.'로 시작하는 숨김 폴더와 휴지통·시스템 폴더도 곡일 리 없습니다(v1.1.72 제외).
+        /// </summary>
+        public static bool IsIgnoredDirectoryName(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return true;
+            ReadOnlySpan<char> name = LastPathSegment(path.AsSpan().TrimEnd(AnyDirectorySeparator.AsSpan()));
+            if (name.IsEmpty) return true;
+            return name[0] == '.' ||
+                   name.Equals("__MACOSX".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("$RECYCLE.BIN".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("System Volume Information".AsSpan(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static ReadOnlySpan<char> LastPathSegment(ReadOnlySpan<char> path)
+        {
+            int lastSeparator = path.LastIndexOfAny(AnyDirectorySeparator.AsSpan());
+            return lastSeparator >= 0 ? path.Slice(lastSeparator + 1) : path;
+        }
+
         /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
         public static string BuildFileUri(string filePath)
         {
