@@ -1379,3 +1379,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 79. 70차 심층 감사 기록 (2026-12-12, v1.1.71)
+
+범위: 두 번째 15연속 감사(v1.1.71~v1.1.85) 시작. `Core/CustomSongLibrary.cs` `Scan`의 폴더 단위 예외 전파 경로 점검.
+
+**발견한 문제**
+- `CustomSongEntry.TryCreate`가 던지는 파일 시스템 예외(권한·경로 길이·클라우드 동기화 잠금)가 `Scan` 밖으로 전파돼, 폴더 하나 때문에 커스텀 곡 전체가 0곡이 되고 로그에는 `DeflateMod`의 "에셋 초기화 중 치명적 예외" 한 줄만 남았다.
+- `hwa/` 하위 폴더 조회 실패 시 `LogCatalog` 없이 반환돼 이미 잡은 루트 곡도 요약에 나타나지 않았다.
+
+**적용한 변경**
+- `CustomSongLibrary.TryCreateIsolated` 신설: 루트·단독 곡·앨범 곡 폴더마다 예외를 격리해 경고 후 건너뛰고 `failedFolders`로 집계. 읽지 못한 폴더는 앨범으로 재스캔하지 않음.
+- `LogCatalog(elapsedMs, failedFolders)`: 요약 줄에 건너뛴 폴더 수 표기, 하위 폴더 조회 실패 경로에서도 호출.
+- `docs/custom_asset_modding_guide.md` 폴더 판정 규칙 표에 해당 동작 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 181/181, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
