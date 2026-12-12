@@ -1589,3 +1589,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 270/270, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 91. 82차 심층 감사 기록 (2026-12-12, v1.1.83)
+
+범위: 테스트 환경과 게임 안 .NET의 차이(`MelonLoader.runtimeconfig.json`).
+
+**발견한 문제(재현)**
+- 테스트를 `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`로 돌리니 270개 중 7개가 실패했다: 자모 합치기·전각 키 6개와 로캘 테스트 1개(`de-DE` 생성 불가). .NET 6.0.36으로 같은 조건의 작은 프로그램에서도 `Normalize(FormC)`·`Normalize(FormKC)`가 원문을 그대로 돌려주는 것을 확인했다.
+- 즉 v1.1.75·v1.1.82의 해당 항목은 배포된 DLL에서 효과가 없었다.
+
+**적용한 변경**
+- `TextNormalizer.Compose`(정준 합성: 한글은 계산, 나머지는 표 291쌍)와 `ToHalfWidth`(U+FF01–FF5E, 전각 공백). 소수 민족 키릴 문자 등 583자는 지원하지 않고 그대로 둔다(판정에 쓰지 않음).
+- 테스트 프로젝트 `InvariantGlobalization`·`PredefinedCulturesOnly`. 로캘 테스트는 소수점이 콤마인 `CultureInfo` 복제본으로 바꿨다.
+- 게임을 실행해 확인한 것은 아니며, 같은 버전의 .NET과 같은 설정에서 확인했다.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 273/273, Python 44/44, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

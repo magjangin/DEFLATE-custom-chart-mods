@@ -267,7 +267,7 @@ namespace DEFLATE_custom_chart.Core
             foreach (var line in lines)
             {
                 if (line == null) continue;
-                string trimmed = NormalizeWidth(line.TrimStart('\uFEFF')).Trim();
+                string trimmed = TextNormalizer.ToHalfWidth(line.TrimStart('\uFEFF')).Trim();
                 if (string.IsNullOrEmpty(trimmed) || IsCommentStart(trimmed, 0)) continue;
 
                 int sepIdx = trimmed.IndexOfAny(KeyValueSeparators);
@@ -345,26 +345,6 @@ namespace DEFLATE_custom_chart.Core
                 }
             }
             return value.Trim().Trim('"', '\'').Trim();
-        }
-
-        /// <summary>
-        /// 한글 입력 상태에서 전각으로 들어간 <c>＝</c>·<c>１</c>·<c>：</c>와, 자모가 분리된 한글(macOS 편집기)을 보통 글자로 맞춥니다.
-        /// </summary>
-        private static string NormalizeWidth(string line)
-        {
-            foreach (char c in line)
-            {
-                if (c < 0x80) continue;
-                try
-                {
-                    return line.Normalize(System.Text.NormalizationForm.FormKC);
-                }
-                catch (ArgumentException)
-                {
-                    return line; // 깨진 서로게이트 등 정규화할 수 없는 줄은 그대로 읽는다.
-                }
-            }
-            return line;
         }
 
         internal static float SanitizeFloat(float value, float min, float max, float fallback)

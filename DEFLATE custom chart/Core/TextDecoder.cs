@@ -122,33 +122,7 @@ namespace DEFLATE_custom_chart.Core
 
         /// <summary>공유 정적 상태를 변경하지 않고 디코딩 결과와 선택된 인코딩 이름을 함께 반환하는 스레드 안전 오버로드.</summary>
         public static string Decode(byte[] bytes, Preference preference, out string encodingName) =>
-            ComposeHangul(DecodeRaw(bytes, preference, out encodingName));
-
-        /// <summary>
-        /// macOS가 풀어 쓴 글자(NFD: <c>킥</c> → <c>ㅋ+ㅣ+ㄱ</c> 조합용 자모 3개)를 한 글자로 합칩니다(NFC).
-        /// 맥에서 만든 곡은 파일 이름도 내용도 이렇게 되어 있어 <c>킥</c>·<c>홀드 시작</c>·<c>제목</c> 같은 판정이 모두 빗나가고 화면 글자도 깨졌습니다(v1.1.82).
-        /// 조합용 자모·결합 부호가 없는 글은 손대지 않습니다(한자 호환 글자가 NFC로 바뀌는 것 방지).
-        /// </summary>
-        public static string ComposeHangul(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return text;
-            foreach (char c in text)
-            {
-                bool decomposed = (c >= 0x1100 && c <= 0x11FF) // 조합용 한글 자모
-                    || (c >= 0x0300 && c <= 0x036F)            // 결합 부호(é = e + ´)
-                    || c == 0x3099 || c == 0x309A;             // 가나 탁점·반탁점
-                if (!decomposed) continue;
-                try
-                {
-                    return text.Normalize(NormalizationForm.FormC);
-                }
-                catch (ArgumentException)
-                {
-                    return text; // 깨진 서로게이트가 섞인 글은 그대로 쓴다.
-                }
-            }
-            return text;
-        }
+            TextNormalizer.Compose(DecodeRaw(bytes, preference, out encodingName)); // 맥에서 만든 파일의 자모 분리(NFD)를 합친다
 
         private static string DecodeRaw(byte[] bytes, Preference preference, out string encodingName)
         {

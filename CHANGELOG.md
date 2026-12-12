@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.83] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 게임 안에서 동작하지 않던 전각·자모 처리 수정 (v1.1.75·v1.1.82 보완)
+- **원인:** MelonLoader가 게임 안에서 띄우는 .NET은 문화권 기능을 끈 모드(`System.Globalization.Invariant: true`)라 `string.Normalize`가 예외도 없이 원문을 그대로 돌려줍니다. 테스트는 보통 모드로 돌아 통과했지만, **게임 안에서는 v1.1.75의 전각 `config.txt` 읽기(`ＡｕｔｏＰｌａｙ＝１`)와 v1.1.82의 맥 파일(자모 분리) 지원이 동작하지 않았습니다.**
+- **`Core/TextNormalizer.cs`(신설):** 한글 자모·가나 탁점·악센트 합치기와 전각 → 반각 변환을 표와 계산으로 직접 합니다. 완성형 한글 11,172자 전부와 무작위 문자열 20만 개를 실제 유니코드 정규화와 대조해 일치를 확인했습니다.
+- **테스트를 게임과 같은 조건으로:** 테스트 프로젝트를 Invariant 모드로 바꿔, 같은 종류의 "테스트만 통과" 문제를 앞으로는 바로 잡습니다. `tools/test_repo_hygiene.py`가 모드 소스에서 `.Normalize(`를 다시 쓰거나 이 설정을 끄면 실패합니다.
+- **테스트:** C# 3개·Python 3개 추가. **문서:** `docs/handover/dead-ends.md` 24번.
+
+### 테스트 & 품질
+- C# 단위 테스트 **273개**(`273/273`) + Python 툴링 `unittest` **44개**(`44/44`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.82] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

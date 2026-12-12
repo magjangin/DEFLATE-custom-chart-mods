@@ -8,6 +8,7 @@ v1.1.36: CRLF 파일에 LF 기준 치환을 하다 `\r\r\n`(짝 없는 CR)이 �
 Windows PowerShell 5.1이 ANSI(CP949)로 읽어 한글 문자열·주석이 깨지는 문제도 함께 검사한다.
 """
 import os
+import re
 import subprocess
 import unittest
 
@@ -113,6 +114,34 @@ class RepoHygieneTests(unittest.TestCase):
                 if needs_bom(rel, fp.read()):
                     problems.append(rel)
         self.assertEqual(problems, [], "BOM 없는 비 ASCII .ps1 — PowerShell 5.1에서 한글이 깨짐")
+
+
+class InvariantGlobalizationTests(unittest.TestCase):
+    """MelonLoader의 .NET은 Invariant 모드라 string.Normalize가 조용히 아무 일도 하지 않는다(v1.1.83, dead-ends.md 24번)."""
+
+    NORMALIZE_CALL = re.compile(r"\.(?:Normalize|IsNormalized)\s*\(")
+
+    def test_call_detection(self):
+        self.assertTrue(self.NORMALIZE_CALL.search("line.Normalize(NormalizationForm.FormKC)"))
+        self.assertIsNone(self.NORMALIZE_CALL.search('/// <see cref="string.Normalize"/>'))
+
+    def test_mod_sources_do_not_call_string_normalize(self):
+        checked, bad = 0, []
+        for rel in tracked_text_files():
+            if not (rel.startswith("DEFLATE custom chart/") and rel.endswith(".cs")):
+                continue
+            checked += 1
+            with open(os.path.join(ROOT, rel), encoding="utf-8-sig") as fp:
+                for lineno, line in enumerate(fp, start=1):
+                    if not line.lstrip().startswith("//") and self.NORMALIZE_CALL.search(line):
+                        bad.append(f"{rel}:{lineno}")
+        self.assertGreater(checked, 0, "검사한 모드 소스가 없습니다")
+        self.assertEqual(bad, [], "게임 안에서는 동작하지 않습니다. TextNormalizer를 쓰세요")
+
+    def test_test_project_runs_in_invariant_mode(self):
+        path = os.path.join(ROOT, "tests", "DEFLATE.CustomChart.Tests", "DEFLATE.CustomChart.Tests.csproj")
+        with open(path, encoding="utf-8-sig") as fp:
+            self.assertIn("<InvariantGlobalization>true</InvariantGlobalization>", fp.read())
 
 
 if __name__ == "__main__":

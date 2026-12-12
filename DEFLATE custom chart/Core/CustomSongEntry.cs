@@ -83,8 +83,8 @@ namespace DEFLATE_custom_chart.Core
         {
             FolderPath = folderPath;
             // 화면에 나오고 이름 비교에도 쓰므로 자모 분리(NFD) 폴더 이름을 합친다. 실제 경로는 FolderPath를 그대로 쓴다.
-            AlbumFolderName = TextDecoder.ComposeHangul(albumFolderName);
-            FolderName = TextDecoder.ComposeHangul(GetDirectoryName(folderPath));
+            AlbumFolderName = TextNormalizer.Compose(albumFolderName);
+            FolderName = TextNormalizer.Compose(GetDirectoryName(folderPath));
         }
 
         private static long SafeFileLength(string path)

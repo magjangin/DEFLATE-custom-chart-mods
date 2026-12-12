@@ -982,7 +982,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         private void HandleBgmObjects(BmsChart chart, List<(int Measure, string Line)> bgmChannelLines, double[] measureStartTicks, int noteWidth)
         {
             // 맥에서 압축한 곡은 폴더의 파일 이름이 자모 분리(NFD) 상태라, 차트(읽을 때 합쳐짐)와 같은 꼴로 맞춰 비교한다.
-            string bgmStem = FileStem(TextDecoder.ComposeHangul(BgmFileName));
+            string bgmStem = FileStem(TextNormalizer.Compose(BgmFileName));
             if (bgmStem.Length == 0) return;
 
             HashSet<string> bgmKeys = null;
