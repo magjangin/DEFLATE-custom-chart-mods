@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.79] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 같은 자리에 겹친 노트 정리
+- **`Core/Bms/BmsParser.cs`:**
+  - 같은 줄이 두 번 들어간 롱노트 채널(5x/6x)에서 시작끼리 짝지어져 롱노트가 단타 2개로 깨지던 문제를 수정했습니다. 같은 채널·자리·번호의 오브젝트는 짝짓기 전에 하나로 줄입니다(`RemoveRepeatedObjects`).
+  - 1P/2P나 단타/롱노트 채널이 같은 레인 같은 자리에 겹치면 하나만 남깁니다(`MergeOverlappingNotes`). 레인 하나는 키 하나라 둘 다 칠 방법이 없어 반드시 미스가 났습니다. 롱노트를 우선하고 둘 다 롱노트면 긴 쪽을 남깁니다.
+  - 뺀 개수와 첫 위치를 `[BMS 경고]`로 알립니다. 홀드 끝과 다음 홀드 시작이 맞닿은 차트는 건드리지 않습니다.
+- **테스트:** 4개 추가(반복된 롱노트 줄, 분해능이 다른 같은 자리, 단타·롱노트 겹침, 맞닿은 홀드). **문서:** `docs/bms_mapping_spec.md`.
+
+### 테스트 & 품질
+- C# 단위 테스트 **242개**(`242/242`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.78] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
