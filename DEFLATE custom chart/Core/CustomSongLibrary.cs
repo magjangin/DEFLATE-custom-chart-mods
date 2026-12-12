@@ -90,8 +90,10 @@ namespace DEFLATE_custom_chart.Core
 
             if (!Directory.Exists(HwaDirectoryPath)) return;
 
+            int failedFolders = 0;
+
             // 1) hwa/ 루트에 직접 놓인 에셋 = 기존 방식의 단일 곡
-            var rootEntry = CustomSongEntry.TryCreate(HwaDirectoryPath, null, isRootLegacy: true);
+            var rootEntry = TryCreateIsolated(HwaDirectoryPath, null, "hwa/", ref failedFolders, isRootLegacy: true);
             if (rootEntry != null) AddScannedEntry(rootEntry);
 
             // 2) hwa/ 하위 폴더 순회 (앨범 폴더 / 단독 곡 폴더 자동 판별)
@@ -103,6 +105,9 @@ namespace DEFLATE_custom_chart.Core
             catch (Exception ex)
             {
                 MelonLogger.Error($"[커스텀 곡 라이브러리] hwa/ 하위 폴더 조회 실패: {ex.Message}");
+                // 루트 곡은 이미 잡았을 수 있으므로 카탈로그 요약은 남긴다(예전에는 여기서 요약 없이 끝나 0곡처럼 보였다).
+                sw.Stop();
+                LogCatalog(sw.ElapsedMilliseconds, failedFolders);
                 return;
             }
 
@@ -111,12 +116,15 @@ namespace DEFLATE_custom_chart.Core
             foreach (var dir in subDirs)
             {
                 // 폴더 안에 에셋이 직접 있으면 곡 폴더로 본다 (앨범 없음).
-                var direct = CustomSongEntry.TryCreate(dir, null);
+                int failedBefore = failedFolders;
+                var direct = TryCreateIsolated(dir, null, CustomSongEntry.GetDirectoryName(dir) + "/", ref failedFolders);
                 if (direct != null)
                 {
                     AddScannedEntry(direct);
                     continue;
                 }
+                // 이 폴더 자체를 읽지 못했으면(권한·경로 길이 등) 하위 폴더도 읽을 수 없을 가능성이 높다 — 앨범으로 다시 훑지 않는다.
+                if (failedFolders != failedBefore) continue;
 
                 // 에셋이 없고 하위 폴더만 있으면 앨범 폴더로 본다.
                 string albumName = CustomSongEntry.GetDirectoryName(dir);
@@ -127,6 +135,7 @@ namespace DEFLATE_custom_chart.Core
                 }
                 catch (Exception ex)
                 {
+                    failedFolders++;
                     MelonLogger.Warning($"[커스텀 곡 라이브러리] 앨범 폴더 '{albumName}' 조회 실패: {ex.Message}");
                     continue;
                 }
@@ -143,9 +152,11 @@ namespace DEFLATE_custom_chart.Core
                 int addedInAlbum = 0;
                 foreach (var songDir in songDirs)
                 {
-                    var song = CustomSongEntry.TryCreate(songDir, albumName);
+                    string songLabel = $"{albumName}/{CustomSongEntry.GetDirectoryName(songDir)}";
+                    int failedBeforeSong = failedFolders;
+                    var song = TryCreateIsolated(songDir, albumName, songLabel, ref failedFolders);
                     if (song != null) { AddScannedEntry(song); addedInAlbum++; }
-                    else ModLog.Verbose($"[커스텀 곡 라이브러리] 곡 에셋(info.txt/BMS/PNG/MP4)이 없어 건너뜀: '{albumName}/{CustomSongEntry.GetDirectoryName(songDir)}'");
+                    else if (failedFolders == failedBeforeSong) ModLog.Verbose($"[커스텀 곡 라이브러리] 곡 에셋(info.txt/BMS/PNG/MP4)이 없어 건너뜀: '{songLabel}'");
                 }
 
                 if (addedInAlbum == 0)
@@ -155,7 +166,27 @@ namespace DEFLATE_custom_chart.Core
             }
 
             sw.Stop();
-            LogCatalog(sw.ElapsedMilliseconds);
+            LogCatalog(sw.ElapsedMilliseconds, failedFolders);
+        }
+
+        /// <summary>
+        /// 곡 폴더 하나를 예외 격리해 읽습니다. 예전에는 폴더 하나에서 <c>Directory.GetFiles</c>가
+        /// <see cref="UnauthorizedAccessException"/>·<see cref="PathTooLongException"/>·<see cref="IOException"/>을 던지면(권한 없는 폴더,
+        /// 260자를 넘는 경로, 동기화 중인 클라우드 폴더 등) <see cref="Scan"/> 전체가 중단돼 <b>모든 커스텀 곡이 사라졌습니다</b>
+        /// (예외는 <c>DeflateMod.OnInitializeMelon</c>까지 올라가 "에셋 초기화 중 치명적 예외" 한 줄만 남음). 이제 그 폴더만 건너뜁니다.
+        /// </summary>
+        private static CustomSongEntry TryCreateIsolated(string folderPath, string albumFolderName, string label, ref int failedFolders, bool isRootLegacy = false)
+        {
+            try
+            {
+                return CustomSongEntry.TryCreate(folderPath, albumFolderName, isRootLegacy);
+            }
+            catch (Exception ex)
+            {
+                failedFolders++;
+                MelonLogger.Warning($"[커스텀 곡 라이브러리] '{label}' 폴더를 읽지 못해 건너뜁니다 ({ex.GetType().Name}: {ex.Message}). 나머지 곡은 계속 스캔합니다.");
+                return null;
+            }
         }
 
         private static void AddScannedEntry(CustomSongEntry entry)
@@ -193,11 +224,12 @@ namespace DEFLATE_custom_chart.Core
             }
         }
 
-        private static void LogCatalog(long elapsedMs)
+        private static void LogCatalog(long elapsedMs, int failedFolders)
         {
             ModLog.Verbose("==================================================");
             // 스캔(폴더 분류 + info.txt + BMS 파싱)은 게임 시작 중 메인 스레드에서 돈다. 곡이 많아 느려지면 이 시간으로 판단한다.
-            MelonLogger.Msg($"[커스텀 곡 라이브러리] hwa/ 스캔 완료 — 총 {Entries.Count}곡 ({elapsedMs}ms)");
+            MelonLogger.Msg($"[커스텀 곡 라이브러리] hwa/ 스캔 완료 — 총 {Entries.Count}곡 ({elapsedMs}ms)"
+                + (failedFolders > 0 ? $" | 읽지 못해 건너뛴 폴더 {failedFolders}개(위 경고 참고)" : string.Empty));
 
             var albumOrder = new List<string>();
             var groups = new Dictionary<string, List<CustomSongEntry>>(StringComparer.Ordinal);
