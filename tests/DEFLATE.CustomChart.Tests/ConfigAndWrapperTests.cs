@@ -293,8 +293,11 @@ namespace DEFLATE_custom_chart.Tests
             var previous = System.Globalization.CultureInfo.CurrentCulture;
             try
             {
-                // 독일어 로캘: 1.5.ToString() == "1,5" (예전 동작)
-                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                // 독일어처럼 소수점이 콤마인 로캘: 1.5.ToString() == "1,5" (예전 동작). 테스트는 게임처럼 Invariant 모드라 "de-DE"를 만들 수 없어 직접 꾸민다.
+                var comma = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+                comma.NumberFormat.NumberDecimalSeparator = ",";
+                System.Globalization.CultureInfo.CurrentCulture = comma;
+                Assert.Equal("1,5", 1.5f.ToString());
                 Assert.True(ValueConversionHelper.TryConvertValue(1.5f, out string text));
                 Assert.Equal("1.5", text);
                 Assert.True(ValueConversionHelper.TryAdaptValueForTargetType(-2.25, typeof(string), out object adapted));

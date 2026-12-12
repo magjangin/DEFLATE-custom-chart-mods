@@ -79,5 +79,9 @@
 23. **순수 .NET 헬퍼가 `System.IO.Path`의 플랫폼 구분자에 의존 (CI만 실패):**
    - `Path.GetFileName(@"C:\hwa\Album\MySong")`은 Windows에서 `MySong`, Linux에서 문자열 전체를 돌려줍니다. CI가 v1.1.19~v1.1.26 동안 꺼져 있어(워크플로 `uses:` 오타) 이 차이를 못 봤습니다.
    - **해결:** 경로 문자열 가공은 `\`·`/`를 모두 구분자로 직접 처리(v1.1.28 `SongAssetRules.GetDirectoryName`). CI가 실제로 도는지(`gh run list`의 소요 시간이 0초가 아닌지)도 릴리즈 때 확인하세요.
+24. **`string.Normalize()`로 전각·자모 분리를 처리 (테스트는 통과, 게임에서는 무효):**
+   - `MelonLoader/net6/MelonLoader.runtimeconfig.json`이 `System.Globalization.Invariant: true`입니다. 이 모드의 .NET 6은 `Normalize`가 **예외 없이 원문을 그대로 돌려줍니다.** 보통 모드로 돌던 단위 테스트는 모두 통과했지만 v1.1.75(전각 설정 읽기)와 v1.1.82(맥에서 만든 곡의 자모 합치기)는 게임 안에서 아무 일도 하지 않았습니다.
+   - `new CultureInfo("de-DE")` 같은 문화권 생성도 예외가 납니다(`PredefinedCulturesOnly`).
+   - **해결(v1.1.83):** 표로 직접 합치는 `Core/TextNormalizer.cs`. 테스트 프로젝트에 `<InvariantGlobalization>true</InvariantGlobalization>`을 켜 게임과 같은 조건으로 돌리고, `tools/test_repo_hygiene.py`가 모드 소스의 `.Normalize(` 호출과 이 설정이 꺼지는 것을 막습니다.
 
 ---

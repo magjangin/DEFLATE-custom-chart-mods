@@ -10,7 +10,49 @@ namespace DEFLATE_custom_chart.Tests
     /// <summary>맥에서 만든 곡(자모가 분리된 NFD 한글)과 전각 문자가 섞인 info.txt (v1.1.82).</summary>
     public class ComposedTextTests
     {
-        private static string Nfd(string text) => text.Normalize(NormalizationForm.FormD);
+        /// <summary>완성형 한글을 자모로 푼다. 테스트도 게임처럼 Invariant 모드라 <c>string.Normalize</c>는 아무 일도 하지 않는다.</summary>
+        private static string Nfd(string text)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in text)
+            {
+                int s = c - 0xAC00;
+                if (s < 0 || s >= 11172) { sb.Append(c); continue; }
+                sb.Append((char)(0x1100 + s / 588)).Append((char)(0x1161 + s % 588 / 28));
+                if (s % 28 != 0) sb.Append((char)(0x11A7 + s % 28));
+            }
+            return sb.ToString();
+        }
+
+        [Fact]
+        public void 테스트는_게임_안의_NET과_같은_Invariant_모드로_돈다()
+        {
+            // MelonLoader.runtimeconfig.json: System.Globalization.Invariant = true. 이 모드에서는 Normalize가 원문을 그대로 돌려준다.
+            // 이 테스트가 실패하면 나머지 테스트가 통과해도 게임에서 동작한다는 근거가 되지 않는다.
+            Assert.Equal("\u1100\u1161", "\u1100\u1161".Normalize(NormalizationForm.FormC));
+        }
+
+        [Fact]
+        public void 모든_완성형_한글과_가나_탁점_악센트를_합친다()
+        {
+            for (int c = 0xAC00; c < 0xAC00 + 11172; c++)
+            {
+                string syllable = ((char)c).ToString();
+                Assert.Equal(syllable, TextNormalizer.Compose(Nfd(syllable)));
+            }
+            Assert.Equal("ガールズ パプ ヴ がぎ ゞヾ", TextNormalizer.Compose("カ\u3099ールス\u3099 ハ\u309Aフ\u309A ウ\u3099 か\u3099き\u3099 ゝ\u3099ヽ\u3099"));
+            Assert.Equal("Café Yūki ñ Ёй", TextNormalizer.Compose("Cafe\u0301 Yu\u0304ki n\u0303 Е\u0308и\u0306"));
+            // 합칠 짝이 없는 결합 부호·홀로 있는 자모는 그대로 둔다.
+            Assert.Equal("x\u0301 \u1161가\u11A7 각\u11A8 あ\u3099", TextNormalizer.Compose("x\u0301 \u1161가\u11A7 각\u11A8 あ\u3099"));
+        }
+
+        [Fact]
+        public void 전각_영문_숫자_기호를_보통_글자로_바꾼다()
+        {
+            Assert.Equal("AutoPlay=1 # 주석~", TextNormalizer.ToHalfWidth("ＡｕｔｏＰｌａｙ＝１　＃ " + Nfd("주석") + "～"));
+            Assert.Equal("ｷｯｸ、。", TextNormalizer.ToHalfWidth("ｷｯｸ、。")); // 반각 가나와 일본어 문장 부호는 대상이 아니다
+            Assert.Null(TextNormalizer.ToHalfWidth(null));
+        }
 
         [Fact]
         public void 자모가_분리된_차트도_킥_레인과_홀드를_읽는다()
@@ -71,9 +113,9 @@ namespace DEFLATE_custom_chart.Tests
             // 제목의 전각 글자는 만든 사람이 고른 모양이므로 바꾸지 않는다. 호환 한자(U+F900 구역)도 NFC로 바뀌지 않아야 한다.
             Assert.Equal("ＡＢＣ：夜", SongInfoParser.Parse(new[] { "title：ＡＢＣ：夜" }).Title);
             const string compatibility = "\uF9D1 曲名 ｷｯｸ";
-            Assert.Same(compatibility, TextDecoder.ComposeHangul(compatibility));
-            Assert.Null(TextDecoder.ComposeHangul(null));
-            Assert.Equal("\u1112\uD800", TextDecoder.ComposeHangul("\u1112\uD800")); // 깨진 서로게이트는 예외 없이 그대로
+            Assert.Same(compatibility, TextNormalizer.Compose(compatibility));
+            Assert.Null(TextNormalizer.Compose(null));
+            Assert.Equal("\u1112\uD800", TextNormalizer.Compose("\u1112\uD800")); // 깨진 서로게이트는 예외 없이 그대로
         }
     }
 }

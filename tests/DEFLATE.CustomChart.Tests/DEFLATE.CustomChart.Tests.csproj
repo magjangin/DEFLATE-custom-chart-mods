@@ -10,11 +10,16 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- 게임 안의 .NET과 같은 조건(MelonLoader/net6/MelonLoader.runtimeconfig.json). 끄면 string.Normalize 등이 테스트에서만 동작해
+         "테스트는 통과하는데 게임에서는 안 되는" 코드를 못 잡는다(v1.1.83). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PredefinedCulturesOnly>true</PredefinedCulturesOnly>
     <RootNamespace>DEFLATE_custom_chart.Tests</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="..\..\DEFLATE custom chart\Core\Bms\*.cs" Link="Linked\Bms\%(Filename)%(Extension)" />
+    <Compile Include="..\..\DEFLATE custom chart\Core\TextNormalizer.cs" Link="Linked\TextNormalizer.cs" />
     <Compile Include="..\..\DEFLATE custom chart\Core\TextDecoder.cs" Link="Linked\TextDecoder.cs" />
     <Compile Include="..\..\DEFLATE custom chart\Core\SongInfoParser.cs" Link="Linked\SongInfoParser.cs" />
     <Compile Include="..\..\DEFLATE custom chart\Core\SongAssetRules.cs" Link="Linked\SongAssetRules.cs" />
