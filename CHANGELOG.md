@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.84] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 난이도 숫자 처리
+- **`Core/SongInfoParser.cs`:**
+  - `hard = 2026ver`처럼 난이도가 아닌 큰 숫자를 적으면 별 이미지를 2,026개 만들었고, 곡이나 난이도를 바꿀 때마다 되풀이했습니다. 0~99만 받고, 별 이미지는 30개까지만 만듭니다(옆의 숫자는 그대로 표시).
+  - `easy = 없음`처럼 읽지 못한 난이도는 조용히 기본값 8이 됐습니다. 어느 줄인지 로그에 경고로 알립니다.
+  - `info.txt`에 난이도가 없으면 차트의 `#PLAYLEVEL`을 씁니다(`info.txt` → `#PLAYLEVEL` → 8). 예전에는 읽기만 하고 쓰지 않았습니다. `#PLAYLEVEL 1`은 편집기들이 기본으로 써 넣는 값이라 적지 않은 것으로 봅니다.
+- **테스트:** 9개 추가. **문서:** `README.md`.
+
+### 테스트 & 품질
+- C# 단위 테스트 **282개**(`282/282`) + Python 툴링 `unittest` **44개**(`44/44`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.83] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

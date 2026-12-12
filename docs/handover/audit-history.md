@@ -1607,3 +1607,21 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 273/273, Python 44/44, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 92. 83차 심층 감사 기록 (2026-12-12, v1.1.84)
+
+범위: 난이도(별) 값의 입력부터 화면 표시까지.
+
+**발견한 문제**
+- `TryParseLevel`은 첫 정수를 상한 없이 받았고, 그 값이 `DiffStarsCtrl.GenerateStarImages`로 바로 갔다(별 하나 = `Image` 오브젝트 하나). 1.2의 원곡 별 범위는 확인하지 못해 상한은 넉넉히 30으로 잡았다.
+- 숫자를 못 읽은 난이도 줄은 로그 없이 기본값이 됐다.
+- `BmsHeader.PlayLevel`은 파싱만 되고 쓰이는 곳이 없었다.
+
+**적용한 변경**
+- `SongInfoParser.SetLevel`(0~99)·`UnreadableLevels`·`ResolveLevel`·`StarImageCount`, `CustomSongEntry.ApplyLevels`.
+- 배포 곡(`easy/normal/hard = 8`, `#PLAYLEVEL 1`)은 ★8/8/8 그대로다.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 282/282, Python 44/44, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

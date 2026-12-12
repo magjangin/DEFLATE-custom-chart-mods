@@ -16,6 +16,35 @@ namespace DEFLATE_custom_chart.Tests
         private static SongInfo Parse(params string[] lines) => SongInfoParser.Parse(lines);
 
         [Fact]
+        public void 읽지_못한_난이도는_값을_바꾸지_않고_줄을_알려_준다()
+        {
+            var info = Parse("easy = 3", "easy = 없음", "normal = 2026ver", "hard = ★99", "nm = 99999999999");
+            Assert.Equal(3, info.EasyLevel);
+            Assert.Null(info.NormalLevel);
+            Assert.Equal(99, info.HardLevel);
+            Assert.Equal(new[] { "easy = 없음", "normal = 2026ver", "nm = 99999999999" }, info.UnreadableLevels);
+        }
+
+        [Theory]
+        [InlineData(5, 12, 5)]     // info.txt가 우선
+        [InlineData(0, 12, 0)]
+        [InlineData(null, 12, 12)] // 없으면 차트의 #PLAYLEVEL
+        [InlineData(null, 1, 8)]   // 1은 편집기 기본값이라 "안 적음"으로 본다
+        [InlineData(null, 0, 8)]
+        [InlineData(null, 2026, 8)]
+        [InlineData(null, null, 8)]
+        public void 난이도는_info_txt_차트_기본값_순으로_정한다(int? fromInfo, int? playLevel, int expected)
+        {
+            Assert.Equal(expected, SongInfoParser.ResolveLevel(fromInfo, playLevel, 8));
+        }
+
+        [Fact]
+        public void 별_이미지_수에는_상한이_있다()
+        {
+            Assert.Equal(new[] { 0, 0, 12, 30, 30 }, new[] { -1, 0, 12, 30, 99 }.Select(SongInfoParser.StarImageCount));
+        }
+
+        [Fact]
         public void 실제_배포_곡의_info_txt를_읽는다()
         {
             // hwa/どりーむもーど/info.txt 그대로 ("난이도 : easy, normal, hard"는 알 수 없는 키라 무시)

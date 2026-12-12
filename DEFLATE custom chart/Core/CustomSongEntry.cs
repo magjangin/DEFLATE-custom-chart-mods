@@ -240,6 +240,16 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>info.txt에 아티스트가 있었는지. 없으면 BMS #ARTIST로 채운다(<see cref="ParseBmsChart"/>).</summary>
         private bool _artistFromInfo;
 
+        /// <summary>info.txt에 적힌 난이도. 없으면 차트의 #PLAYLEVEL → 기본값 순으로 채운다(<see cref="ApplyLevels"/>).</summary>
+        private int? _easyLevelFromInfo, _normalLevelFromInfo, _hardLevelFromInfo;
+
+        private void ApplyLevels()
+        {
+            Meta.EasyLevel = SongInfoParser.ResolveLevel(_easyLevelFromInfo, GetChartForDifficulty(0)?.Header?.PlayLevel, Meta.EasyLevel);
+            Meta.NormalLevel = SongInfoParser.ResolveLevel(_normalLevelFromInfo, GetChartForDifficulty(1)?.Header?.PlayLevel, Meta.NormalLevel);
+            Meta.HardLevel = SongInfoParser.ResolveLevel(_hardLevelFromInfo, GetChartForDifficulty(2)?.Header?.PlayLevel, Meta.HardLevel);
+        }
+
         /// <summary>
         /// info.txt를 파싱합니다. 제목/앨범이 비어 있으면 폴더 이름 규칙으로 채웁니다.
         /// (제목 = 곡 폴더 이름, 앨범 = 상위 앨범 폴더 이름)
@@ -248,6 +258,7 @@ namespace DEFLATE_custom_chart.Core
         {
             Meta = new HwaAssetManager.HwaMetaInfo();
             _artistFromInfo = false;
+            _easyLevelFromInfo = _normalLevelFromInfo = _hardLevelFromInfo = null;
 
             bool titleFromFile = false;
             bool albumFromFile = false;
@@ -263,9 +274,13 @@ namespace DEFLATE_custom_chart.Core
                     if (info.Album != null) { Meta.Album = info.Album; albumFromFile = true; }
                     if (info.BgaAuthor != null) Meta.BgaAuthor = info.BgaAuthor;
                     if (info.ChartAuthor != null) Meta.ChartAuthor = info.ChartAuthor;
-                    if (info.EasyLevel.HasValue) Meta.EasyLevel = info.EasyLevel.Value;
-                    if (info.NormalLevel.HasValue) Meta.NormalLevel = info.NormalLevel.Value;
-                    if (info.HardLevel.HasValue) Meta.HardLevel = info.HardLevel.Value;
+                    _easyLevelFromInfo = info.EasyLevel;
+                    _normalLevelFromInfo = info.NormalLevel;
+                    _hardLevelFromInfo = info.HardLevel;
+                    foreach (var line in info.UnreadableLevels)
+                    {
+                        MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt의 난이도를 읽지 못했습니다: '{line}' — 0~{SongInfoParser.MaxLevel} 사이 숫자로 적어 주세요.");
+                    }
 
                     if (!string.IsNullOrEmpty(info.EasyChart))
                     {
@@ -369,6 +384,8 @@ namespace DEFLATE_custom_chart.Core
                     Meta.Artist = Chart.Header.Artist.Trim();
                 }
             }
+
+            ApplyLevels();
         }
 
         // =========================================================================
