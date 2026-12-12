@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.73] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `AssetManagerHooks` 오버라이드 콜백 예외 격리(숙주 곡 에셋 낙하 방지)
+- **`Hooks/AssetManagerHooks.cs`:**
+  - `TrackAssetManager.LoadAudioClip`의 캐시 즉시 경로와 `LoadVideoURL`은 커스텀 에셋으로 대체하기로 결정한 뒤 게임 콜백(`onSuccess`)을 Prefix의 바깥 `try` 안에서 직접 불렀습니다. 콜백이 던지면(씬 이탈로 파괴된 UI 등) `catch → return true`로 낙하해 **원본 로드가 숙주 곡 오디오·PV URL로 콜백을 한 번 더** 불러 커스텀 BGM/BGA 대신 숙주 곡이 재생될 수 있었습니다.
+  - 새 `InvokeCallbackSafely`로 콜백 예외를 그 자리에서 끝내고 대체 결정 후에는 항상 `return false`합니다. 비동기 로드 경로의 `onSuccess`/`onFail` 람다도 같은 도우미로 통일했습니다.
+- **문서:** `docs/handover/dead-ends.md` §5-3에 함정과 해결책 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **195개**(`195/195`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.72] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
