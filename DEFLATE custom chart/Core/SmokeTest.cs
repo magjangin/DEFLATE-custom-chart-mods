@@ -46,6 +46,38 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>스모크 테스트가 이번 실행에서 커스텀 곡 플레이를 시작시켰는지 (오토플레이 강제 판단용).</summary>
         public static bool IsRunning => Enabled && _playConfirmed;
 
+        private static bool _silenceStarted;
+
+        /// <summary>
+        /// 스모크 테스트는 사람이 듣지 않는 점검이므로 게임 전체를 소리 없이 돌린다(v1.1.85~). 첫 씬이 열릴 때 한 번 시작합니다.
+        /// 게임이 옵션을 적용하며 음량을 되돌릴 수 있어 계속 0으로 맞춥니다. 재생 자체는 그대로라 BGM 진행 판정에는 영향이 없습니다.
+        /// 영상 자체 소리는 <see cref="AudioListener"/>를 거치지 않아 <c>VideoPlayer.Play</c>/<c>Prepare</c> 훅에서 따로 끕니다.
+        /// </summary>
+        public static void StartSilence()
+        {
+            if (!Enabled || _silenceStarted) return;
+            _silenceStarted = true;
+            MelonLogger.Msg("[SmokeTest] 소리 없이 진행합니다(SmokeTest=1인 동안 게임 전체 음소거).");
+            MelonCoroutines.Start(KeepSilent());
+        }
+
+        private static IEnumerator KeepSilent()
+        {
+            while (true)
+            {
+                try
+                {
+                    if (AudioListener.volume != 0f) AudioListener.volume = 0f;
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[SmokeTest] 음소거 실패: {ex.Message}");
+                    yield break;
+                }
+                yield return null;
+            }
+        }
+
         /// <summary>곡 목록 준비 완료 시 호출. 첫 커스텀 곡을 선택하고 플레이를 시작합니다.</summary>
         public static void OnSongListReady(MainTrackList list, Func<MainTrackListBlock, bool> isCustomBlock)
         {
