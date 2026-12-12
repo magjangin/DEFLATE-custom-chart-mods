@@ -60,6 +60,15 @@ namespace DEFLATE_custom_chart.Core
             /// 예전에는 조용히 잘라 사용자가 설정이 왜 다르게 동작하는지 알 수 없었다(v1.1.30~ 경고).
             /// </summary>
             public List<(string Key, string RawValue, string AppliedValue)> AdjustedValues { get; } = new List<(string Key, string RawValue, string AppliedValue)>();
+
+            /// <summary>
+            /// 주석도 빈 줄도 아닌데 <c>키=값</c>으로 읽히지 않은 줄(예: <c>AutoPlay 1</c>). 예전에는 조용히 건너뛰고
+            /// 빠진 키로 보아 기본값을 덧붙였기 때문에, 켰다고 생각한 설정이 꺼진 채였다(v1.1.75~ 경고).
+            /// </summary>
+            public List<string> UnreadableLines { get; } = new List<string>();
+
+            /// <summary>같은 설정이 서로 다른 값으로 여러 번 나온 경우 (정식 키, 실제로 쓰인 마지막 값).</summary>
+            public List<(string Key, string UsedValue)> ConflictingKeys { get; } = new List<(string Key, string UsedValue)>();
         }
 
         private static readonly HashSet<string> TrueWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -254,18 +263,21 @@ namespace DEFLATE_custom_chart.Core
             var values = result.Values;
             // 수치 설정의 마지막 원래 값 (범위 조정 감지용, 중복 키는 마지막 값이 이긴다)
             Dictionary<Setting, (string Key, string Raw, double Parsed)> numericInputs = null;
+            var appliedValues = new Dictionary<Setting, string>();
             foreach (var line in lines)
             {
                 if (line == null) continue;
-                string trimmed = line.TrimStart('\uFEFF').Trim();
-                if (string.IsNullOrEmpty(trimmed) || trimmed[0] == '#' || trimmed.StartsWith("//", StringComparison.Ordinal)) continue;
+                string trimmed = NormalizeWidth(line.TrimStart('\uFEFF')).Trim();
+                if (string.IsNullOrEmpty(trimmed) || IsCommentStart(trimmed, 0)) continue;
 
-                int eqIdx = trimmed.IndexOf('=');
-                if (eqIdx < 0) continue;
-
-                string key = trimmed.Substring(0, eqIdx).Trim();
-                string val = trimmed.Substring(eqIdx + 1).Trim();
-                if (key.Length == 0) continue;
+                int sepIdx = trimmed.IndexOfAny(KeyValueSeparators);
+                string key = sepIdx < 0 ? string.Empty : trimmed.Substring(0, sepIdx).Trim();
+                if (key.Length == 0)
+                {
+                    result.UnreadableLines.Add(trimmed);
+                    continue;
+                }
+                string val = StripInlineComment(trimmed.Substring(sepIdx + 1));
 
                 result.SeenKeys.Add(key);
 
@@ -279,6 +291,13 @@ namespace DEFLATE_custom_chart.Core
                     result.InvalidValues.Add((key, val));
                     continue;
                 }
+                string applied = setting.Format(values);
+                if (appliedValues.TryGetValue(setting, out string earlier) && !string.Equals(earlier, applied, StringComparison.Ordinal))
+                {
+                    result.ConflictingKeys.RemoveAll(c => c.Key == setting.Key);
+                    result.ConflictingKeys.Add((setting.Key, val));
+                }
+                appliedValues[setting] = applied;
                 if (setting.Numeric != null)
                 {
                     numericInputs ??= new Dictionary<Setting, (string, string, double)>();
@@ -300,6 +319,52 @@ namespace DEFLATE_custom_chart.Core
                 }
             }
             return result;
+        }
+
+        // info.txt와 같은 구분자를 받는다(config.txt만 '='만 받아 'AutoPlay: 1'이 조용히 무시됐다).
+        private static readonly char[] KeyValueSeparators = { '=', ':' };
+
+        private static bool IsCommentStart(string text, int index)
+        {
+            char c = text[index];
+            return c == '#' || c == ';' || (c == '/' && index + 1 < text.Length && text[index + 1] == '/');
+        }
+
+        /// <summary>
+        /// 값 뒤에 붙은 주석(<c>1  # 켜짐</c>, <c>0.8 // 속도</c>, <c>1 ; 메모</c>)과 감싼 따옴표를 뗍니다.
+        /// 모든 설정 값은 불리언·수치라 <c>#</c>·<c>;</c>·<c>//</c>가 값의 일부일 수 없습니다.
+        /// </summary>
+        private static string StripInlineComment(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (IsCommentStart(value, i))
+                {
+                    value = value.Substring(0, i);
+                    break;
+                }
+            }
+            return value.Trim().Trim('"', '\'').Trim();
+        }
+
+        /// <summary>
+        /// 한글 입력 상태에서 전각으로 들어간 <c>＝</c>·<c>１</c>·<c>：</c>와, 자모가 분리된 한글(macOS 편집기)을 보통 글자로 맞춥니다.
+        /// </summary>
+        private static string NormalizeWidth(string line)
+        {
+            foreach (char c in line)
+            {
+                if (c < 0x80) continue;
+                try
+                {
+                    return line.Normalize(System.Text.NormalizationForm.FormKC);
+                }
+                catch (ArgumentException)
+                {
+                    return line; // 깨진 서로게이트 등 정규화할 수 없는 줄은 그대로 읽는다.
+                }
+            }
+            return line;
         }
 
         internal static float SanitizeFloat(float value, float min, float max, float fallback)

@@ -98,7 +98,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 | `LogLevel` | `0` | 로그 상세도. `0` 요약(곡당 한 줄 + 경고/오류), `1` 상세(레인별 주입·에셋 교체), `2` 디버그(커서 이동·10초 진행률·레인 배치/원곡 차트 진단) |
 | `SmokeTest` | `0` | [개발용] 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고 로그에 `[SmokeTest] PASS/FAIL`을 남김. 게임 업데이트 후 점검할 때만 켜고 끝나면 0으로 |
 
-> 키 이름을 잘못 쓰면(예: `NoteSwy=1`) 그 줄은 무시되고 로그에 `[ModConfig] … 알 수 없는 설정 키` 경고와 비슷한 키 제안이 남습니다.
+> 키 이름을 잘못 쓰면(예: `NoteSwy=1`) 그 줄은 무시되고 로그에 `[ModConfig] … 알 수 없는 설정 키` 경고와 비슷한 키 제안이 남습니다. 값 뒤 주석(`AutoPlay=1 # 켜짐`), `:` 구분자, 따옴표, 전각 글자(`＝`·`１`)는 그대로 읽습니다. `키=값`으로 읽히지 않는 줄과, 같은 키가 다른 값으로 여러 번 나온 경우(마지막 값 사용)도 로그에 남습니다.
 
 > **`BlockSave` 동작 안내:** `BlockSave=1`(기본값)이면 원곡·커스텀 곡 구분 없이 `GameData` 저장 호출(`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`/`SaveLocalOnlyData`/`SaveCharBlockStates`/`QueueDeferredSave`/`FlushDeferredSaveIfNeeded`)과 클라우드 업로드(`GameDataCloudSync.ScheduleAutoUpload`/`HandleGameDataSaved`/`UploadLatestSave`/`KeepLocalSave`)를 차단합니다(키 설정·볼륨·오프셋 등도 저장되지 않음). 게임 설정을 저장하거나 원곡 기록을 남기려면 `BlockSave=0`으로 두세요 — `BlockSave=0`이어도 **커스텀 곡 플레이 중에는** 세이브·랭킹·클라우드 동기화 오염을 막기 위해 자동으로 저장을 차단합니다.
 
@@ -107,7 +107,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 게임 설치 경로는 `.csproj`의 `GameDir` 속성 하나로 지정합니다 (기본값 `H:\steam\steamapps\common\DEFLATE\`). 다른 경로면 `dotnet build -p:GameDir=<게임 폴더>\`로 덮어쓰세요.
 - 참조 DLL은 `MelonLoader/Il2CppAssemblies/`에서 가져옵니다. 이 폴더는 MelonLoader 설치(또는 버전 업그레이드) 후 게임을 **한 번 실행해야** 생성됩니다.
 - 빌드가 끝나면 `DeployToMods` 타깃이 `<GameDir>Mods\`로 DLL을 복사합니다.
-- 단위 테스트(게임 불필요): `dotnet test tests/DEFLATE.CustomChart.Tests` (**206개**) 및 Python 툴링 단위 테스트(`python -m unittest discover -s tools -p "test_*.py"`, **41개**). GitHub Actions가 PR마다 두 테스트 스위트·`SignatureDumper` 빌드·`tools/*.py` 문법 검사·문서 링크(`check_docs.py`)·버전 마커 검사를 돌리며, `tools/release.ps1`은 빌드 전에 버전·문서 마커 일치(`python tools/bump_version.py --check`)·C#/Python 단위 테스트·`check_hook_targets.py` 대조(`Decompiled/` 존재 시)·`SignatureDumper` 빌드를 함께 실행합니다.
+- 단위 테스트(게임 불필요): `dotnet test tests/DEFLATE.CustomChart.Tests` (**217개**) 및 Python 툴링 단위 테스트(`python -m unittest discover -s tools -p "test_*.py"`, **41개**). GitHub Actions가 PR마다 두 테스트 스위트·`SignatureDumper` 빌드·`tools/*.py` 문법 검사·문서 링크(`check_docs.py`)·버전 마커 검사를 돌리며, `tools/release.ps1`은 빌드 전에 버전·문서 마커 일치(`python tools/bump_version.py --check`)·C#/Python 단위 테스트·`check_hook_targets.py` 대조(`Decompiled/` 존재 시)·`SignatureDumper` 빌드를 함께 실행합니다.
 - 게임 업데이트 후 훅이 깨질지 미리 보기: SignatureDumper로 `Decompiled/`를 다시 만든 뒤 `python tools/check_hook_targets.py`.
 
 ## 릴리즈

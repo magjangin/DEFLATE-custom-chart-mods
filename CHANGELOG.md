@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.75] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `config.txt`를 더 너그럽게 읽고, 못 읽은 줄은 알리기
+- **`Core/ModConfigParser.cs`:**
+  - 값 뒤 주석(`AutoPlay=1  # 켜짐`, `//`, `;`)을 떼고 읽습니다. 예전에는 값 전체가 `1  # 켜짐`이 되어 "잘못된 값"으로 처리되고 기본값이 쓰였습니다.
+  - `info.txt`처럼 `:` 구분자도 받습니다. 예전에는 `AutoPlay: 1`이 아무 안내 없이 무시된 뒤 빠진 키로 여겨져 `AutoPlay=0`이 파일 끝에 덧붙었습니다.
+  - 전각 글자(`ＡｕｔｏＰｌａｙ＝１`)·자모 분리 한글·감싼 따옴표를 보통 글자로 맞춥니다.
+  - `키=값`으로 읽히지 않는 줄(`UnreadableLines`)과 같은 설정이 다른 값으로 반복된 경우(`ConflictingKeys`)를 모아 돌려줍니다.
+- **`Core/ModConfig.cs`:** 위 두 경우를 로그 경고로 알립니다.
+- **테스트:** `ModConfigParserTests`에 11개 추가. **문서:** `README.md` 설정 절.
+
+### 테스트 & 품질
+- C# 단위 테스트 **217개**(`217/217`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.74] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
