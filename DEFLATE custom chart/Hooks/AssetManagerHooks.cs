@@ -306,6 +306,7 @@ namespace DEFLATE_custom_chart.Hooks
             try
             {
                 if (player == null) return;
+                if (SmokeTest.Enabled) HwaAssetManager.MuteVideoPlayer(player); // 무인 점검은 소리 없이
                 if (!HwaAssetManager.IsTargetTrackActive) return;
 
                 // 인게임/결과 화면에서는 audioCom이 BGM을 담당하므로 VideoPlayer 자체 오디오를 항상 음소거한다.
