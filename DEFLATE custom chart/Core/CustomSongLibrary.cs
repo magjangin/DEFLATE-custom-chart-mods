@@ -115,6 +115,13 @@ namespace DEFLATE_custom_chart.Core
 
             foreach (var dir in subDirs)
             {
+                // __MACOSX/·.git 등 시스템/도구 폴더는 곡·앨범으로 훑지 않는다 (SongAssetRules.IsIgnoredDirectoryName).
+                if (SongAssetRules.IsIgnoredDirectoryName(dir))
+                {
+                    ModLog.Verbose($"[커스텀 곡 라이브러리] 시스템/숨김 폴더라 건너뜀: '{CustomSongEntry.GetDirectoryName(dir)}/'");
+                    continue;
+                }
+
                 // 폴더 안에 에셋이 직접 있으면 곡 폴더로 본다 (앨범 없음).
                 int failedBefore = failedFolders;
                 var direct = TryCreateIsolated(dir, null, CustomSongEntry.GetDirectoryName(dir) + "/", ref failedFolders);
@@ -152,6 +159,7 @@ namespace DEFLATE_custom_chart.Core
                 int addedInAlbum = 0;
                 foreach (var songDir in songDirs)
                 {
+                    if (SongAssetRules.IsIgnoredDirectoryName(songDir)) continue;
                     string songLabel = $"{albumName}/{CustomSongEntry.GetDirectoryName(songDir)}";
                     int failedBeforeSong = failedFolders;
                     var song = TryCreateIsolated(songDir, albumName, songLabel, ref failedFolders);

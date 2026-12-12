@@ -152,6 +152,8 @@ namespace DEFLATE_custom_chart.Core
             {
                 string ext = Path.GetExtension(f);
                 if (string.IsNullOrEmpty(ext)) continue;
+                // macOS AppleDouble(._cover.png 등)·.DS_Store는 확장자만 같은 메타데이터 — 정렬상 진짜보다 먼저 잡히므로 후보에서 뺀다.
+                if (SongAssetRules.IsIgnoredFileName(f)) continue;
 
                 bool isOgg = SongAssetRules.IsOggExtension(ext);
                 if (SongAssetRules.IsSupportedAudioExtension(ext))

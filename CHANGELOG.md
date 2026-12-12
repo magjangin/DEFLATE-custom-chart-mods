@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.72] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### macOS AppleDouble(`._*`)·`.DS_Store` 및 시스템/숨김 폴더를 곡 스캔에서 제외
+- **`Core/SongAssetRules.cs` 신규 판정:**
+  - `IsIgnoredFileName`: macOS가 FAT/exFAT·zip에 남기는 AppleDouble(`._cover.png`, `._song.bms`)과 `.DS_Store`를 제외. 확장자는 진짜와 같지만 수 KB짜리 메타데이터라, 정렬상 진짜보다 앞서(`'.'` < 영문자) 같은 순위면 먼저 잡힌 쪽이 이기는 커버·BGA·BMS 선별에서 진짜를 밀어내 커버가 깨지거나 차트가 비어 보이던 문제를 막습니다.
+  - `IsIgnoredDirectoryName`: `__MACOSX/`(Windows에서 macOS zip을 풀면 생김), `.git`·`.Trashes` 등 '.'로 시작하는 숨김 폴더, `$RECYCLE.BIN`, `System Volume Information`을 곡·앨범으로 훑지 않습니다. 할당 없는 `ReadOnlySpan` 판정.
+- **적용 지점:** `CustomSongEntry.ScanFiles` 파일 루프, `CustomSongLibrary.Scan`의 하위 폴더·앨범 곡 폴더 루프(Verbose 로그로 건너뜀 표시).
+- **테스트:** `SongAssetRulesTests`에 두 판정의 `InlineData` 14개 추가(Windows `\`·`/` 경로, 대소문자, `_intro.ogg`·`__intro/` 같은 오탐 방지 사례 포함). `README.md` 테스트 수 **195개**로 갱신.
+- **문서:** `docs/custom_asset_modding_guide.md` 폴더 판정 규칙에 제외 대상 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **195개**(`195/195`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.71] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
