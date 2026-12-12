@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.81] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 일본어 info.txt가 깨져 읽히던 문제와 한국어 키음 이름 오판
+- **`Core/TextDecoder.cs`:**
+  - 메모장 ANSI(Shift-JIS)로 저장한 일본어 `info.txt`의 제목이 거의 항상 `궠궘귞`처럼 깨졌습니다. Shift-JIS와 CP949로 둘 다 읽히면 먼저 되는 쪽이 아니라 **더 자연스럽게 읽히는 쪽**을 고릅니다. 무작위 일본어 제목(1~8글자)을 제대로 읽는 비율이 1~12%에서 100%로 올랐습니다.
+  - 짧은 한국어(CP949) BMS도 같은 기준으로 봅니다. 1글자 29% → 96%, 2글자 84% → 99.8%.
+  - 비ASCII가 `킥.wav`뿐인 CP949 차트가 UTF-8(`ű.wav`)로 읽혀 킥 레인 판정이 빠지던 문제를 수정했습니다. `Yūki` 같은 진짜 UTF-8은 그대로 둡니다.
+- **테스트:** 사례 12개, 무작위 제목 4종 추가. **문서:** `docs/handover/dead-ends.md` 20번.
+
+### 테스트 & 품질
+- C# 단위 테스트 **263개**(`263/263`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.80] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
