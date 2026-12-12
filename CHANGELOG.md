@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.76] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### UTF-16으로 저장한 `config.txt`에 빠진 키를 덧붙이면 파일이 깨지던 문제
+- **`Core/TextDecoder.cs` `AppendLines`(신설):** 파일의 BOM을 보고 같은 인코딩(UTF-16 LE/BE, UTF-32 LE/BE, 그 밖은 UTF-8)으로 이어 씁니다. 옛 버전이 바이트를 섞어 놓아 글자 경계가 어긋난 파일은 경계를 맞춘 뒤 씁니다.
+- **`Core/ModConfig.cs`:** `AppendMissingKeys`가 `File.AppendAllLines`(늘 UTF-8) 대신 이것을 씁니다. 예전에는 메모장 "유니코드"로 저장한 파일 끝에 깨진 글자가 붙고, 덧붙인 키가 계속 "없는 키"로 보여 실행할 때마다 파일이 늘어났습니다.
+- **테스트:** 인코딩 7종 왕복 + 이미 섞인 파일 1건. 늘 UTF-8로 쓰는 옛 동작으로 되돌리면 5건이 실패하는 것을 확인했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **225개**(`225/225`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.75] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

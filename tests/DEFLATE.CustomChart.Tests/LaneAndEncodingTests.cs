@@ -74,6 +74,76 @@ namespace DEFLATE_custom_chart.Tests
     [Collection("TextDecoder")]
     public class TextDecoderTests
     {
+        public static TheoryData<string> AppendEncodings => new TheoryData<string> { "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "utf-32le", "utf-32be", "cp949" };
+
+        private static byte[] EncodeWithBom(string kind, string text)
+        {
+            Encoding enc = kind switch
+            {
+                "utf-8" => new UTF8Encoding(false),
+                "utf-8-bom" => new UTF8Encoding(true),
+                "utf-16le" => new UnicodeEncoding(false, true),
+                "utf-16be" => new UnicodeEncoding(true, true),
+                "utf-32le" => new UTF32Encoding(false, true),
+                "utf-32be" => new UTF32Encoding(true, true),
+                _ => Cp949(),
+            };
+            var bytes = new List<byte>(enc.GetPreamble());
+            bytes.AddRange(enc.GetBytes(text));
+            return bytes.ToArray();
+        }
+
+        private static Encoding Cp949()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(949);
+        }
+
+        [Theory]
+        [MemberData(nameof(AppendEncodings))]
+        public void 덧붙인_줄은_원래_파일의_인코딩으로_이어져_다시_읽힌다(string kind)
+        {
+            string path = Path.Combine(Path.GetTempPath(), "deflate-append-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                // 파일 끝에 줄바꿈이 없어도 앞줄에 붙지 않게 호출하는 쪽이 빈 줄을 먼저 넣는다(ModConfig.AppendMissingKeys와 같은 모양).
+                File.WriteAllBytes(path, EncodeWithBom(kind, "# 오토 플레이\r\nAutoPlay=1"));
+                TextDecoder.AppendLines(path, new[] { "", "# Added", "LogLevel=2" });
+                TextDecoder.AppendLines(path, new[] { "", "BlockSave=0" });
+
+                var lines = TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean);
+                Assert.Equal(new[] { "# 오토 플레이", "AutoPlay=1", "# Added", "LogLevel=2", "", "BlockSave=0" }, lines);
+                var parsed = ModConfigParser.ParseLines(lines);
+                Assert.Equal(2, parsed.Values.LogLevel);
+                Assert.Empty(parsed.UnreadableLines);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void 옛_버전이_UTF8을_섞어_길이가_홀수인_UTF16_파일에도_이어_쓸_수_있다()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "deflate-append-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                var bytes = new List<byte>(EncodeWithBom("utf-16le", "AutoPlay=1\r\n"));
+                bytes.AddRange(Encoding.ASCII.GetBytes("LogLevel=0\r\n\n")); // 13바이트: 글자 경계가 어긋난 상태
+                File.WriteAllBytes(path, bytes.ToArray());
+
+                TextDecoder.AppendLines(path, new[] { "", "LogLevel=2" });
+                var parsed = ModConfigParser.ParseLines(TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
+                Assert.True(parsed.Values.AutoPlay);
+                Assert.Equal(2, parsed.Values.LogLevel);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         static TextDecoderTests()
         {
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);

@@ -1466,3 +1466,19 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 217/217, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 84. 75차 심층 감사 기록 (2026-12-12, v1.1.76)
+
+범위: `ModConfig.AppendMissingKeys`의 파일 쓰기 경로와 인코딩.
+
+**발견한 문제**
+- 읽기는 `TextDecoder`가 UTF-16/UTF-32 BOM까지 처리하는데, 덧붙이기는 `File.AppendAllLines`(UTF-8 고정)였다. UTF-16 파일 뒤에 1바이트 글자가 붙어 그 부분이 깨진 글자로 읽히고, 키가 여전히 없다고 판단돼 실행마다 다시 덧붙었다.
+
+**적용한 변경**
+- `TextDecoder.AppendLines`: BOM으로 인코딩을 골라 이어 쓰고, 길이가 글자 단위의 배수가 아니면 먼저 맞춘다.
+- 테스트 8개. 옛 동작으로 되돌린 변형에서 UTF-16/32 5건 실패를 확인해 검출력을 검증.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 225/225, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
