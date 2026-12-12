@@ -22,7 +22,8 @@ namespace DEFLATE_custom_chart.Core.Bms
         private static readonly char[] WhitespaceChars = { ' ', '\t' };
 
         /// <summary>
-        /// 이 곡의 BGM 파일 이름(경로도 됨). 지정하면 노트 채널에 놓인 BGM 오브젝트를 노트로 만들지 않습니다(<see cref="RemoveBgmObjects"/>).
+        /// 이 곡의 BGM 파일 이름(경로도 됨). 지정하면 노트 채널에 놓인 BGM 오브젝트를 노트로 만들지 않고,
+        /// BGM이 0초가 아닌 곳에 놓였으면 경고합니다(<see cref="HandleBgmObjects"/>).
         /// </summary>
         public string BgmFileName { get; set; }
 
@@ -247,6 +248,9 @@ namespace DEFLATE_custom_chart.Core.Bms
             var rawChannelData = new List<RawMeasureChannel>();
             var measureLengths = new Dictionary<int, float>();
             int maxMeasure = 0;
+            var diagnostics = new BmsDiagnostics();
+            // BGM 시작 위치 확인용 01 채널 줄. BGM을 알 때만 모은다(줄 문자열 참조만 들고 있어 추가 할당 없음).
+            List<(int Measure, string Line)> bgmChannelLines = string.IsNullOrWhiteSpace(BgmFileName) ? null : new List<(int, string)>();
 
             // 1차 스캔: 헤더 및 마디/채널 데이터 수집
             var branches = new BranchState();
@@ -262,7 +266,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                     if (branches.TryHandleControlLine(line)) continue;
                     if (!branches.IsActive) continue;
 
-                    ParseLine(line, chart, rawChannelData, measureLengths, noteWidth, ref maxMeasure);
+                    if (bgmChannelLines != null && IsBgmChannelLine(line, out int bgmMeasure)) bgmChannelLines.Add((bgmMeasure, line));
+                    ParseLine(line, chart, rawChannelData, measureLengths, noteWidth, diagnostics, ref maxMeasure);
                 }
             }
 
@@ -279,7 +284,8 @@ namespace DEFLATE_custom_chart.Core.Bms
             var measureStartTicks = CalculateMeasureStartTicks(measureLengths, maxMeasure);
 
             // BPM 변경 및 STOP 이벤트 목록 수집 및 틱 순서 정렬 (타임라인 통합 계산)
-            BuildBpmTimeline(chart, rawChannelData, measureStartTicks, noteWidth);
+            BuildBpmTimeline(chart, rawChannelData, measureStartTicks, noteWidth, diagnostics);
+            diagnostics.AppendTo(chart);
 
             // 마디선 / 박자선 위치 계산 (인게임 라인바 주입용)
             GenerateBarLines(chart, measureStartTicks, safeSampleRate);
@@ -287,7 +293,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             // 노트 생성 및 틱/시간(Seconds)/샘플위치 계산
             GenerateNotes(chart, rawChannelData, measureStartTicks, noteWidth, safeSampleRate);
 
-            RemoveBgmObjects(chart);
+            HandleBgmObjects(chart, bgmChannelLines, measureStartTicks, noteWidth);
 
             // 이후 페어링 및 출력에서 정렬 재사용이 가능하도록 (Tick, Channel) 순으로 1회 인플레이스 정렬
             chart.Notes.Sort(CompareNotesByTickThenChannel);
@@ -322,6 +328,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             List<RawMeasureChannel> rawChannelData,
             Dictionary<int, float> measureLengths,
             int noteWidth,
+            BmsDiagnostics diagnostics,
             ref int maxMeasure)
         {
             // BMS 본문의 대다수를 차지하는 #XXXYY:ZZZZ 채널 라인을 헤더 StartsWith 체인보다 먼저 판별한다.
@@ -343,6 +350,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                         }
                         measureLengths[measure] = lenMult;
                     }
+                    else
+                    {
+                        diagnostics.AddBadMeasureLength(measure, data);
+                    }
                 }
                 else if (channel == "03" || channel == "08" || channel == "09" || BmsLaneMapper.IsNoteChannel(channel))
                 {
@@ -353,6 +364,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                         Channel = channel,
                         Data = line.Substring(7).Trim()
                     });
+                }
+                else if (BmsDiagnostics.IsUnsupportedNoteChannel(channel))
+                {
+                    diagnostics.AddIgnoredNotes(channel, line, 7, noteWidth);
                 }
                 return;
             }
@@ -377,9 +392,15 @@ namespace DEFLATE_custom_chart.Core.Bms
             else if (MatchesHeaderDirective(line, "#BPM") && line.Length > 4 && char.IsWhiteSpace(line[4]))
             {
                 // "#BPM 150" / "#BPM\t150" (공백·탭 모두) ➔ 초기 BPM
-                if (TryParseBmsFloat(ExtractHeaderValue(line, "#BPM"), out float bpm) && float.IsFinite(bpm) && bpm > 0f)
+                string bpmText = ExtractHeaderValue(line, "#BPM");
+                if (TryParseBmsFloat(bpmText, out float bpm) && float.IsFinite(bpm) && bpm > 0f)
                 {
                     chart.Header.InitialBpm = bpm;
+                    diagnostics.SawInitialBpm = true;
+                }
+                else
+                {
+                    diagnostics.BadInitialBpm = bpmText;
                 }
             }
             else if (MatchesHeaderDirective(line, "#PLAYLEVEL"))
@@ -515,7 +536,8 @@ namespace DEFLATE_custom_chart.Core.Bms
             BmsChart chart,
             List<RawMeasureChannel> rawChannels,
             double[] measureStartTicks,
-            int noteWidth)
+            int noteWidth,
+            BmsDiagnostics diagnostics)
         {
             chart.BpmEvents.Clear();
             chart.StopEvents.Clear();
@@ -573,6 +595,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                         {
                             anchors.Add(new TimelineAnchor { Tick = eventTick, OrderIndex = order++, NewBpm = tableBpm, StopValue = null });
                         }
+                        else
+                        {
+                            diagnostics.AddUndefinedBpm(key);
+                        }
                     }
                     else if (raw.Channel == "09")
                     {
@@ -583,9 +609,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                         {
                             stopVal = tblVal;
                         }
-                        else if (byte.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexStop))
+                        else
                         {
-                            stopVal = hexStop;
+                            diagnostics.AddUndefinedStop(key);
+                            if (byte.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexStop)) stopVal = hexStop;
                         }
 
                         if (stopVal > 0)
@@ -868,11 +895,14 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// 차트에 <b>한 번만</b> 나올 때만 BGM으로 봅니다 — 여러 번 쓰인 키음의 노트를 지우지 않기 위함입니다.
         /// 확장자는 비교하지 않습니다(BMS에는 <c>music.wav</c>, 폴더에는 <c>music.ogg</c>인 경우가 흔함).
         /// </para>
+        /// <para>
+        /// 게임은 BGM을 늘 0초부터 재생합니다. 차트가 BGM을 뒤(예: 1마디)에 놓았으면 노트가 그만큼 늦게 나오므로 시작 위치를 알려 줍니다(v1.1.78~).
+        /// </para>
         /// </summary>
-        private void RemoveBgmObjects(BmsChart chart)
+        private void HandleBgmObjects(BmsChart chart, List<(int Measure, string Line)> bgmChannelLines, double[] measureStartTicks, int noteWidth)
         {
             string bgmStem = FileStem(BgmFileName);
-            if (bgmStem.Length == 0 || chart.Notes.Count == 0) return;
+            if (bgmStem.Length == 0) return;
 
             HashSet<string> bgmKeys = null;
             foreach (var kv in chart.Header.WavTable)
@@ -884,15 +914,60 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             if (bgmKeys == null) return;
 
+            double bgmStart = double.PositiveInfinity;
             int count = 0;
             foreach (var note in chart.Notes)
             {
                 if (bgmKeys.Contains(note.NoteValue)) count++;
             }
-            if (count == 0 || (count > 1 && !SongAssetRules.HasBgmKeyword(bgmStem))) return;
+            if (count == 1 || (count > 1 && SongAssetRules.HasBgmKeyword(bgmStem)))
+            {
+                foreach (var note in chart.Notes)
+                {
+                    if (bgmKeys.Contains(note.NoteValue)) bgmStart = Math.Min(bgmStart, note.TimeSeconds);
+                }
+                chart.Notes.RemoveAll(n => bgmKeys.Contains(n.NoteValue));
+                chart.BgmObjectCount = count;
+            }
 
-            chart.Notes.RemoveAll(n => bgmKeys.Contains(n.NoteValue));
-            chart.BgmObjectCount = count;
+            if (bgmChannelLines != null)
+            {
+                foreach (var (measure, line) in bgmChannelLines)
+                {
+                    double tick = FirstObjectTick(line, measure, bgmKeys, measureStartTicks, noteWidth);
+                    if (tick >= 0.0) bgmStart = Math.Min(bgmStart, CalculateTimeAtTick(tick, chart.BpmEvents));
+                }
+            }
+
+            if (bgmStart > BgmStartToleranceSeconds && !double.IsPositiveInfinity(bgmStart))
+            {
+                chart.Warnings.Add($"BGM({Path.GetFileName(BgmFileName.Trim().Replace('\\', '/'))})이 {bgmStart.ToString("F3", CultureInfo.InvariantCulture)}초에 놓여 있지만 게임은 곡을 0초부터 재생함 — 노트가 그만큼 늦게 나옴(BGM을 #000 마디 맨 앞에 두거나 노트를 앞당길 것)");
+            }
+        }
+
+        /// <summary>이보다 짧은 BGM 시작 지연은 알리지 않습니다(판정 오차보다 작음).</summary>
+        private const double BgmStartToleranceSeconds = 0.010;
+
+        private static bool IsBgmChannelLine(string line, out int measure)
+        {
+            measure = 0;
+            return line.Length > 7 && line[6] == ':' && line[4] == '0' && line[5] == '1' && TryParse3Digits(line, 1, out measure);
+        }
+
+        /// <summary>01 채널 한 줄에서 주어진 번호가 처음 나오는 틱. 없으면 -1.</summary>
+        private static double FirstObjectTick(string line, int measure, HashSet<string> keys, double[] measureStartTicks, int noteWidth)
+        {
+            string data = line.Substring(7).Trim();
+            if (data.Length == 0 || data.Length % noteWidth != 0 || measure + 1 >= measureStartTicks.Length) return -1.0;
+            int objectCount = data.Length / noteWidth;
+            for (int i = 0; i < objectCount; i++)
+            {
+                if (IsAllZeros(data, i * noteWidth, noteWidth)) continue;
+                if (!keys.Contains(ToUpperInvariantIfNeeded(data.Substring(i * noteWidth, noteWidth)))) continue;
+                double start = measureStartTicks[measure];
+                return start + (measureStartTicks[measure + 1] - start) * i / objectCount;
+            }
+            return -1.0;
         }
 
         private static string FileStem(string path)

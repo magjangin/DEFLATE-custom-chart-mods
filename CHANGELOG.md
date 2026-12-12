@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.78] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 차트에서 조용히 버려지던 것들을 로그로 알리기
+- **`Core/Bms/BmsDiagnostics.cs`(신설, 순수 .NET):** 파싱 중 읽었지만 쓰지 못한 것을 종류마다 한 줄로 묶어 `[BMS 경고]`로 남깁니다.
+  - 게임에 레인이 없는 채널(`15`·`18`·`19` 등)의 노트 수와 채널별 개수. 7키 차트를 넣으면 노트가 아무 말 없이 사라졌습니다.
+  - `#BPM` 정의가 없는 08 채널 번호, `#STOP` 정의가 없는 09 채널 번호, 읽을 수 없는 `#xxx02` 마디 배율, `#BPM` 헤더 누락·오타(130으로 계산), 지원하지 않는 `#LNTYPE`.
+- **`Core/Bms/BmsParser.cs`:** BGM이 0초가 아닌 곳(01 채널 또는 노트 채널)에 놓였으면 몇 초 늦는지 알립니다. 게임은 BGM을 늘 0초부터 재생하므로 노트가 그만큼 늦게 나옵니다. 노트 시간은 바꾸지 않습니다.
+- 파싱 결과(노트·시간)는 그대로이며 실제 배포 곡에서는 새 경고가 나오지 않습니다.
+- **테스트:** 8개 추가, 15번 채널을 "조용히 무시"로 고정했던 테스트 1개는 새 동작에 맞게 나눔. **문서:** `docs/custom_asset_modding_guide.md` 트러블슈팅 2행.
+
+### 테스트 & 품질
+- C# 단위 테스트 **238개**(`238/238`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.77] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

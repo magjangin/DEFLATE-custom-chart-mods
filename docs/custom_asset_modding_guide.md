@@ -127,4 +127,6 @@ player.Play();
 | **인게임/로딩 씬 커버 복원 현상** | 게임 내 비동기 처리가 후속으로 원본 `GameData` 커버를 재할당함 | 로딩 씬은 `Start` / `InitializeAndPlayAnimations` / `HandleEmptyFields` Postfix에서 재적용, 인게임은 `RhythmGameController.Start` / `CoverArtController.Initialize` Postfix에서 재적용 |
 | **곡 리스트 전체 커버 교체 문제** | `SetSelected` 혹은 전역 `TrackCover` Getter에 무차별 훅을 걺 | `MainTrackList.tracks` 타겟 데이터 객체의 `MainTrackListBlock.TrackCover` 핀포인트 주입으로 변경 |
 | **HUD 갱신 시 이미지 떨림/프레임 드랍** | `RefreshSongMetaUI` 등 매 프레임 실행 루프에서 스프라이트 재할당 | `if (targetImage.sprite == sprite) return;` 중복 세팅 방지 검사 적용 |
+| **노트 일부가 게임에 안 나옴** | DEFLATE에 레인이 없는 채널(`15`·`17`·`18`·`19` 등)에 노트를 둠 | 로그의 `[BMS 경고] … 레인이 없는 채널의 노트 N개를 버림`에서 채널을 확인해 `16·11·12·13·14`로 옮김 |
+| **처음부터/중간부터 싱크가 밀림** | `#BPM` 누락, 정의 없는 `#BPMxx` 번호, 읽을 수 없는 `#xxx02`, 0초가 아닌 곳에 놓인 BGM | 로그의 `[BMS 경고]`가 무엇이 빠졌는지 한 줄씩 알려 줌(v1.1.78~). 게임은 BGM을 늘 0초부터 재생하므로 BGM은 `#000` 마디 맨 앞에 둠 |
 | **`info.txt` / `config.txt` 첫 줄 키 무시** | 메모장 등에서 UTF-8 BOM(`\uFEFF`)이 파일 선두에 기록됨 | 파서에서 `TrimStart('\uFEFF')`로 BOM을 자동 제거하여 정상 인식 |

@@ -215,9 +215,67 @@ namespace DEFLATE_custom_chart.Tests
         [Fact]
         public void BGM_BGA_채널은_노트로_만들지_않는다()
         {
-            var chart = Parse("#BPM 120", "#WAV01 a.wav", "#00101:01010101", "#00104:01", "#00115:01");
+            // 투명 노트(3x/4x)·지뢰(Dx)도 치는 노트가 아니라 조용히 무시한다.
+            var chart = Parse("#BPM 120", "#WAV01 a.wav", "#00101:01010101", "#00104:01", "#00131:01", "#001D1:01");
             Assert.Empty(chart.Notes);
             Assert.Empty(chart.Warnings);
+        }
+
+        [Fact]
+        public void 게임에_레인이_없는_채널의_노트는_버리고_채널별_개수를_알린다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 a.wav", "#00118:01000101", "#00218:01", "#00115:0001", "#00119:0000", "#00116:01");
+            Assert.Single(chart.Notes);
+            string warning = Assert.Single(chart.Warnings);
+            Assert.Contains("노트 5개", warning);
+            Assert.Contains("15: 1개, 18: 4개", warning);
+            Assert.DoesNotContain("19", warning); // 빈 줄은 세지 않는다
+
+            // 3자리 확장 차트에서도 오브젝트 폭대로 센다.
+            chart = Parse("#BPM 120", "#WAV001 a.wav", "#00118:001000001", "#00116:001");
+            Assert.Contains("18: 2개", Assert.Single(chart.Warnings));
+        }
+
+        [Fact]
+        public void 정의가_없는_변속과_정지_번호를_알린다()
+        {
+            var chart = Parse("#BPM 120", "#BPM01 240", "#00108:01020002", "#00209:ZZ", "#00316:01");
+            Assert.Equal(2, chart.Warnings.Count);
+            Assert.Contains(chart.Warnings, w => w.Contains("#BPM 정의가 없는 변속 2개") && w.Contains("02: 2개"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#STOP 정의가 없는 정지 1개") && w.Contains("ZZ"));
+        }
+
+        [Fact]
+        public void BPM_헤더가_없거나_읽을_수_없으면_기본값으로_계산했다고_알린다()
+        {
+            Assert.Contains("#BPM이 없어 130", Assert.Single(Parse("#00116:01").Warnings));
+            Assert.Contains("'빠르게'", Assert.Single(Parse("#BPM 빠르게", "#00116:01").Warnings));
+            // 0틱에서 03/08 채널이 BPM을 정하면 헤더가 없어도 계산은 맞으므로 알리지 않는다.
+            Assert.Empty(Parse("#00003:78", "#00116:01").Warnings);
+            Assert.NotEmpty(Parse("#00103:78", "#00116:01").Warnings);
+        }
+
+        [Fact]
+        public void 읽을_수_없는_마디_배율과_지원하지_않는_LNTYPE을_알린다()
+        {
+            var chart = Parse("#BPM 120", "#LNTYPE 2", "#00102:반", "#00202:-1", "#00302:0.5", "#00416:01");
+            Assert.Contains(chart.Warnings, w => w.Contains("마디 배율 2개") && w.Contains("#00102:반") && w.Contains("#00202:-1"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#LNTYPE 2"));
+            Assert.Equal(2, chart.Warnings.Count);
+        }
+
+        [Theory]
+        [InlineData("#00101:0002", "3.000")]  // 01 채널, 1마디 중간 = 3초
+        [InlineData("#00221:02", "4.000")]    // 2P 채널에 둔 BGM도 같은 기준
+        [InlineData("#00001:02", null)]       // 0초면 알리지 않는다
+        [InlineData("#00101:01", null)]       // BGM이 아닌 배경 키음
+        public void BGM이_0초가_아닌_곳에_놓였으면_늦어지는_만큼을_알린다(string bgmLine, string seconds)
+        {
+            var parser = new BmsParser { BgmFileName = @"C:\hwa\곡\music.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 music.wav", bgmLine, "#00316:01"));
+            Assert.Single(chart.Notes);
+            if (seconds == null) Assert.Empty(chart.Warnings);
+            else Assert.Contains($"BGM(music.ogg)이 {seconds}초", Assert.Single(chart.Warnings));
         }
 
         [Fact]
