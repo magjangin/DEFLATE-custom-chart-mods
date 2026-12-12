@@ -257,7 +257,7 @@ namespace DEFLATE_custom_chart.Core
             if (starsCtrl == null) return;
             try
             {
-                starsCtrl.GenerateStarImages(starCount, new Il2CppSystem.Nullable<Color>());
+                starsCtrl.GenerateStarImages(SongInfoParser.StarImageCount(starCount), new Il2CppSystem.Nullable<Color>());
             }
             catch (Exception ex)
             {

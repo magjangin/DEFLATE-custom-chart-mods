@@ -13,6 +13,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         public string Artist { get; set; } = string.Empty;
         public string Genre { get; set; } = string.Empty;
         public float InitialBpm { get; set; } = 130.0f;
+        /// <summary><c>#PLAYLEVEL</c>. 1은 편집기들이 값을 안 정한 차트에 써 넣는 기본값이기도 하다(<see cref="SongInfoParser.ResolveLevel"/>).</summary>
         public int PlayLevel { get; set; } = 1;
         public int Player { get; set; } = 1;
         public float Total { get; set; } = 100.0f;

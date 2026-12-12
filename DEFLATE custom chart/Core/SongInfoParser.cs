@@ -18,6 +18,9 @@ namespace DEFLATE_custom_chart.Core
         public string EasyChart;
         public string NormalChart;
         public string HardChart;
+
+        /// <summary>난이도 키인데 값에서 0~<see cref="SongInfoParser.MaxLevel"/> 숫자를 읽지 못한 줄 (<c>hard = 없음</c>, <c>hard = 2026ver</c>).</summary>
+        public readonly List<string> UnreadableLevels = new List<string>();
     }
 
     /// <summary>
@@ -117,9 +120,36 @@ namespace DEFLATE_custom_chart.Core
             else if (Has(key, "아티스트") || Has(key, "artist") || Has(key, "작곡") || Has(key, "composer")) SetText(ref info.Artist, val);
             else if (Has(key, "앨범") || Has(key, "album")) SetText(ref info.Album, val);
             else if (Has(key, "매퍼") || Has(key, "mapper") || Has(key, "채보") || Has(key, "charter") || Has(key, "제작자") || Has(key, "maker")) SetText(ref info.ChartAuthor, val);
-            else if (EasyKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.EasyLevel = v; }
-            else if (NormalKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.NormalLevel = v; }
-            else if (HardKeys.Contains(key)) { if (TryParseLevel(val, out int v)) info.HardLevel = v; }
+            else if (EasyKeys.Contains(key)) SetLevel(info, ref info.EasyLevel, key, val);
+            else if (NormalKeys.Contains(key)) SetLevel(info, ref info.NormalLevel, key, val);
+            else if (HardKeys.Contains(key)) SetLevel(info, ref info.HardLevel, key, val);
+        }
+
+        private static void SetLevel(SongInfo info, ref int? target, string key, string val)
+        {
+            if (TryParseLevel(val, out int level) && level <= MaxLevel) target = level;
+            else info.UnreadableLevels.Add($"{key} = {val}");
+        }
+
+        /// <summary>난이도로 받아들이는 최댓값. 이보다 크면 날짜·버전 같은 다른 숫자를 잘못 읽은 것으로 본다.</summary>
+        public const int MaxLevel = 99;
+
+        /// <summary>
+        /// 화면에 만들 별 이미지 수. 게임의 <c>DiffStarsCtrl.GenerateStarImages</c>는 별 하나마다 <c>Image</c> 오브젝트를 새로 만들고
+        /// 곡·난이도를 바꿀 때마다 다시 부르므로 상한을 둔다(옆의 숫자는 실제 난이도 그대로 나온다).
+        /// </summary>
+        public static int StarImageCount(int level) => level < 0 ? 0 : level > MaxStarImages ? MaxStarImages : level;
+
+        private const int MaxStarImages = 30;
+
+        /// <summary>
+        /// 난이도 값의 출처 순서: <c>info.txt</c> → 차트의 <c>#PLAYLEVEL</c> → 기본값(v1.1.84~).
+        /// <c>#PLAYLEVEL 1</c>은 편집기들이 값을 정하지 않은 차트에 써 넣는 기본값이라 "적혀 있지 않음"으로 본다.
+        /// </summary>
+        public static int ResolveLevel(int? fromInfo, int? chartPlayLevel, int fallback)
+        {
+            if (fromInfo.HasValue) return fromInfo.Value;
+            return chartPlayLevel > 1 && chartPlayLevel <= MaxLevel ? chartPlayLevel.Value : fallback;
         }
 
         private static readonly string[] EasyDifficultyKeywords = { "easy", "ez", "이지", "쉬움" };
