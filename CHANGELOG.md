@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.82] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 맥에서 만든 곡과 전각 콜론 info.txt
+- **맥에서 압축한 곡(자모가 분리된 NFD 한글):** 글자는 같아 보여도 코드가 달라 `킥.wav`가 하이햇 레인으로 가고 `홀드 시작/끝`이 단타 2개가 됐습니다. 제목·커버·BGM·난이도 파일 이름 판정도 모두 빗나갔습니다. 파일을 읽을 때와 이름을 비교할 때 한 글자로 합칩니다(`TextDecoder.ComposeHangul`). `info.txt`에 적은 차트 파일 이름도 디스크의 실제 이름과 자모 분리 여부를 무시하고 찾습니다.
+- **`info.txt`의 전각 글자:** `제목：봄`처럼 한글·일본어 입력 상태의 `：`·`＝`를 쓰면 그 줄이 조용히 무시됐습니다. 이제 읽습니다. `easy：８` 같은 전각 숫자도 됩니다. 제목 같은 값의 전각 글자는 만든 사람이 고른 모양이라 바꾸지 않습니다.
+- **테스트:** `ComposedTextTests.cs` 7개. **문서:** `README.md`.
+
+### 테스트 & 품질
+- C# 단위 테스트 **270개**(`270/270`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.81] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
