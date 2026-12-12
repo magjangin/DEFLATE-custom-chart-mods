@@ -32,6 +32,53 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Empty(result.InvalidValues);
         }
 
+        [Theory]
+        [InlineData("AutoPlay=1  # 켜짐")]
+        [InlineData("AutoPlay = true // 켜 둠")]
+        [InlineData("AutoPlay=on;메모")]
+        [InlineData("AutoPlay: 1")]
+        [InlineData("AutoPlay=\"1\"")]
+        [InlineData("ＡｕｔｏＰｌａｙ＝１")]
+        [InlineData("AutoPlay：켜짐　＃ 전각 주석")]
+        [InlineData("AutoPlay=\u110F\u1167\u110C\u1175\u11B7")] // 자모 분리(NFD) "켜짐"
+        public void 줄_끝_주석_콜론_따옴표_전각_글자를_받아들인다(string line)
+        {
+            var result = ModConfigParser.ParseLines(new[] { line });
+            Assert.True(result.Values.AutoPlay);
+            Assert.Contains("AutoPlay", result.SeenKeys);
+            Assert.Empty(result.InvalidValues);
+            Assert.Empty(result.UnknownKeys);
+            Assert.Empty(result.UnreadableLines);
+        }
+
+        [Fact]
+        public void 수치_뒤의_주석은_값과_범위_조정_기록에_섞이지_않는다()
+        {
+            var result = ModConfigParser.ParseLines(new[] { "NoteSwayAmplitude=32.5 # 픽셀", "LogLevel=9 // 최대" });
+            Assert.Equal(32.5f, result.Values.NoteSwayAmplitude);
+            Assert.Equal(new[] { ("LogLevel", "9", "2") }, result.AdjustedValues);
+        }
+
+        [Fact]
+        public void 키_값으로_읽히지_않는_줄은_모아서_알린다()
+        {
+            var result = ModConfigParser.ParseLines(new[] { "AutoPlay 1", "=1", "", "   ", "# 주석", "; 주석", "//주석", "BlockSave=1" });
+            Assert.Equal(new[] { "AutoPlay 1", "=1" }, result.UnreadableLines);
+            Assert.False(result.Values.AutoPlay);
+            Assert.True(result.Values.BlockSave);
+        }
+
+        [Fact]
+        public void 같은_설정이_다른_값으로_반복되면_마지막_값을_쓰고_알린다()
+        {
+            var result = ModConfigParser.ParseLines(new[] { "AutoPlay=1", "LogLevel=1", "AutoMode=0", "LogLevel=1", "NoteSway=0", "NoteSway=off" });
+            Assert.False(result.Values.AutoPlay);
+            Assert.Equal(new[] { ("AutoPlay", "0") }, result.ConflictingKeys); // 값이 같으면 충돌이 아니다
+
+            result = ModConfigParser.ParseLines(new[] { "LogLevel=0", "LogLevel=1", "LogLevel=2" });
+            Assert.Equal(new[] { ("LogLevel", "2") }, result.ConflictingKeys);
+        }
+
         [Fact]
         public void AutoMode_하위호환과_수치_클램프_비유한_방어를_적용한다()
         {

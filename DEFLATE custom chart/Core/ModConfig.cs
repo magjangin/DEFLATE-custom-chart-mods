@@ -158,6 +158,8 @@ namespace DEFLATE_custom_chart.Core
             WarnUnknownKeys(parsed.UnknownKeys);
             WarnInvalidValues(parsed.InvalidValues);
             WarnAdjustedValues(parsed.AdjustedValues);
+            WarnUnreadableLines(parsed.UnreadableLines);
+            WarnConflictingKeys(parsed.ConflictingKeys);
             return parsed.SeenKeys;
         }
 
@@ -198,6 +200,31 @@ namespace DEFLATE_custom_chart.Core
                 parts.Add($"{item.Key}={item.RawValue} → {item.AppliedValue}");
             }
             MelonLogger.Warning($"[ModConfig] config.txt 설정 값이 허용 범위를 벗어나 조정했습니다: {string.Join(", ", parts)}");
+        }
+
+        private static void WarnUnreadableLines(List<string> unreadableLines)
+        {
+            if (unreadableLines.Count == 0) return;
+            const int MaxShown = 5;
+            var parts = new List<string>(Math.Min(unreadableLines.Count, MaxShown));
+            foreach (var line in unreadableLines)
+            {
+                if (parts.Count == MaxShown) break;
+                parts.Add($"'{(line.Length > 40 ? line.Substring(0, 40) + "…" : line)}'");
+            }
+            string more = unreadableLines.Count > MaxShown ? $" 외 {unreadableLines.Count - MaxShown}줄" : string.Empty;
+            MelonLogger.Warning($"[ModConfig] config.txt에서 '키=값' 형식이 아니라 읽지 못한 줄이 있습니다(설명은 앞에 #을 붙이세요): {string.Join(", ", parts)}{more}");
+        }
+
+        private static void WarnConflictingKeys(List<(string Key, string UsedValue)> conflictingKeys)
+        {
+            if (conflictingKeys.Count == 0) return;
+            var parts = new List<string>(conflictingKeys.Count);
+            foreach (var item in conflictingKeys)
+            {
+                parts.Add($"{item.Key}={item.UsedValue}");
+            }
+            MelonLogger.Warning($"[ModConfig] config.txt에 같은 설정이 서로 다른 값으로 여러 번 있어 마지막 값을 씁니다: {string.Join(", ", parts)}");
         }
 
         public static void Save()
