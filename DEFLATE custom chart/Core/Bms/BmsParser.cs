@@ -385,8 +385,14 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         private static int CompareNotesByTickThenChannel(BmsNote a, BmsNote b)
         {
-            int tickCmp = a.Tick.CompareTo(b.Tick);
-            return tickCmp != 0 ? tickCmp : string.CompareOrdinal(a.Channel, b.Channel);
+            int cmp = a.Tick.CompareTo(b.Tick);
+            if (cmp != 0) return cmp;
+            cmp = string.CompareOrdinal(a.Channel, b.Channel);
+            if (cmp != 0) return cmp;
+            // List.Sort는 같은 값의 순서를 보장하지 않는다. 길이 0 마디처럼 한 채널의 노트가 한 자리에 모이면 롱노트 짝이 실행 조건에 따라
+            // 달라질 수 있어 마디 → 읽은 순서로 고정한다(v1.1.80).
+            cmp = a.Measure.CompareTo(b.Measure);
+            return cmp != 0 ? cmp : a.Order.CompareTo(b.Order);
         }
 
         private void ParseLine(
@@ -591,6 +597,10 @@ namespace DEFLATE_custom_chart.Core.Bms
         {
             public double Tick;
             public int OrderIndex;
+            /// <summary>길이 0 마디가 있으면 서로 다른 마디의 이벤트가 같은 Tick에 모인다 — 앞 마디 것을 먼저 적용한다.</summary>
+            public int Measure;
+            /// <summary>같은 자리에서의 적용 순서: 0 = 헤더·03 채널 BPM, 1 = 08 채널 BPM, 2 = 정지.</summary>
+            public int Rank;
             public float? NewBpm;
             public double? StopValue;
         }
@@ -651,7 +661,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         // 03 채널: 16진수 직접 지정 BPM
                         if (byte.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexBpm) && hexBpm > 0)
                         {
-                            anchors.Add(new TimelineAnchor { Tick = eventTick, OrderIndex = order++, NewBpm = (float)hexBpm, StopValue = null });
+                            anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, NewBpm = (float)hexBpm, StopValue = null });
                         }
                     }
                     else if (raw.Channel == "08")
@@ -660,7 +670,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         string key = ToUpperInvariantIfNeeded(val);
                         if (chart.Header.BpmTable.TryGetValue(key, out float tableBpm) && tableBpm > 0f)
                         {
-                            anchors.Add(new TimelineAnchor { Tick = eventTick, OrderIndex = order++, NewBpm = tableBpm, StopValue = null });
+                            anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, Rank = 1, NewBpm = tableBpm, StopValue = null });
                         }
                         else
                         {
@@ -684,20 +694,22 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                         if (stopVal > 0)
                         {
-                            anchors.Add(new TimelineAnchor { Tick = eventTick, OrderIndex = order++, NewBpm = null, StopValue = stopVal });
+                            anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, Rank = 2, NewBpm = null, StopValue = stopVal });
                         }
                     }
                 }
             }
 
-            // Tick 순서대로 정렬 (동일 Tick 시 BPM(03/08)이 STOP(09)보다 먼저 적용되도록 정렬, 같은 종류는 출현 순서 OrderIndex 유지)
+            // Tick 순서대로 정렬. 같은 자리에서는 03 → 08 → STOP(09) 순으로 적용하고, 같은 종류는 출현 순서(OrderIndex)를 지킨다.
+            // 03과 08이 같은 자리에서 다른 BPM을 정하면 소수까지 적을 수 있는 08이 이긴다. 예전에는 파일의 줄 순서로 갈려,
+            // 같은 차트도 편집기가 줄을 다시 정렬하면 그 뒤 싱크가 통째로 달라졌다(v1.1.80, 무작위 시험에서 발견).
             anchors.Sort((a, b) =>
             {
                 int cmp = a.Tick.CompareTo(b.Tick);
                 if (cmp != 0) return cmp;
-                int aIsStop = a.StopValue.HasValue ? 1 : 0;
-                int bIsStop = b.StopValue.HasValue ? 1 : 0;
-                cmp = aIsStop.CompareTo(bIsStop);
+                cmp = a.Measure.CompareTo(b.Measure);
+                if (cmp != 0) return cmp;
+                cmp = a.Rank.CompareTo(b.Rank);
                 return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
             });
 
@@ -941,6 +953,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     chart.Notes.Add(new BmsNote
                     {
                         Measure = raw.Measure,
+                        Order = chart.Notes.Count,
                         Tick = noteTick,
                         TimeSeconds = timeSec,
                         SamplePosition = samplePos,
