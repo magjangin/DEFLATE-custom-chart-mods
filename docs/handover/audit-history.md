@@ -1570,3 +1570,22 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 263/263, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 90. 81차 심층 감사 기록 (2026-12-12, v1.1.82)
+
+범위: 파일 이름·텍스트의 유니코드 표기 차이(맥에서 만든 곡, 전각 입력).
+
+**발견한 문제(재현)**
+- NFD 차트: `킥.wav` → hihat_2(정상 kick_left), 홀드 시작/끝 → 단타 2개. .NET의 `IndexOf(…, OrdinalIgnoreCase)`는 NFC와 NFD를 다른 글자로 본다.
+- NFD 파일 이름: `커버.jpg` 후보 제외, `노래.ogg`를 BGM으로 알아보지 못해 0초 가짜 노트 발생, `_쉬움`/`_하드` 난이도 미판정, `info.txt`가 지정한 차트를 못 찾음.
+- `제목：봄`(전각 콜론)은 구분자가 없는 줄로 보고 버렸다. config.txt 쪽은 v1.1.75에서 고쳤지만 info.txt에는 없었다.
+
+**적용한 변경**
+- `TextDecoder.Decode` 결과와 이름 비교 지점(`CoverRank`·`BgaRank`·`DetectChartDifficultyFromFileName`·`BgmFileName`·폴더 이름)에 `ComposeHangul`. 조합용 자모·결합 부호가 없는 글은 그대로 돌려줘 호환 한자가 바뀌지 않는다. 실제 경로(`FolderPath` 등)는 바꾸지 않는다.
+- `SongAssetRules.FindByComposedName`: `File.Exists` 실패 때만 같은 폴더에서 다시 찾는다.
+- `SongInfoParser`: 전각 구분자, 키·난이도 숫자만 NFKC.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 270/270, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
