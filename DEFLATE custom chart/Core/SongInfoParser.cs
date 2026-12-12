@@ -36,7 +36,7 @@ namespace DEFLATE_custom_chart.Core
     /// </summary>
     public static class SongInfoParser
     {
-        private static readonly char[] Separators = { ':', '=' };
+        private static readonly char[] Separators = { ':', '=', '：', '＝' };
 
         private static readonly HashSet<string> EasyKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "easy", "ez", "이지" };
         private static readonly HashSet<string> NormalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "normal", "nm", "노멀", "노말" };
@@ -57,13 +57,31 @@ namespace DEFLATE_custom_chart.Core
                 int sepIdx = trimmedLine.IndexOfAny(Separators);
                 if (sepIdx < 0) continue;
 
-                string key = trimmedLine.Substring(0, sepIdx).Trim().ToLowerInvariant();
+                string key = NormalizeWidth(trimmedLine.Substring(0, sepIdx)).Trim().ToLowerInvariant();
                 string val = trimmedLine.Substring(sepIdx + 1).Trim();
                 if (key.Length == 0 || val.Length == 0) continue;
 
                 Apply(info, key, val);
             }
             return info;
+        }
+
+        /// <summary>한글·일본어 입력 상태에서 전각으로 들어간 글자(<c>ｔｉｔｌｅ</c>, <c>８</c>)와 자모가 분리된 한글을 보통 글자로 맞춥니다(키와 숫자 값에만 씀).</summary>
+        private static string NormalizeWidth(string text)
+        {
+            foreach (char c in text)
+            {
+                if (c < 0x80) continue;
+                try
+                {
+                    return text.Normalize(System.Text.NormalizationForm.FormKC);
+                }
+                catch (ArgumentException)
+                {
+                    return text; // 깨진 서로게이트 등 정규화할 수 없는 글은 그대로 읽는다.
+                }
+            }
+            return text;
         }
 
         private static string TrimQuotes(string val)
@@ -158,7 +176,7 @@ namespace DEFLATE_custom_chart.Core
         internal static int DetectChartDifficultyFromFileName(string fileNameOrStem)
         {
             if (string.IsNullOrWhiteSpace(fileNameOrStem)) return -1;
-            string stem = System.IO.Path.GetFileNameWithoutExtension(fileNameOrStem);
+            string stem = TextDecoder.ComposeHangul(System.IO.Path.GetFileNameWithoutExtension(fileNameOrStem));
             if (HasDifficultyKeyword(stem, EasyDifficultyKeywords)) return 0;
             if (HasDifficultyKeyword(stem, NormalDifficultyKeywords)) return 1;
             if (HasDifficultyKeyword(stem, HardDifficultyKeywords)) return 2;
@@ -185,6 +203,7 @@ namespace DEFLATE_custom_chart.Core
         {
             level = 0;
             if (string.IsNullOrEmpty(val)) return false;
+            val = NormalizeWidth(val);
             int i = 0;
             while (i < val.Length && !char.IsDigit(val[i])) i++;
             int start = i;

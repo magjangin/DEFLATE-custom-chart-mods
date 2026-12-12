@@ -79,11 +79,27 @@ namespace DEFLATE_custom_chart.Core
             }
         }
 
+        /// <summary>
+        /// 후보 파일들 중 이름이 같은 파일을 찾습니다(대소문자와 자모 분리 여부 무시). 디스크의 이름은 NFD인데 <c>info.txt</c>에는 NFC로 적혀
+        /// <c>File.Exists</c>가 실패하는 곡(맥에서 압축)용 — 돌려주는 경로는 디스크의 실제 이름입니다. 없으면 null.
+        /// </summary>
+        public static string FindByComposedName(System.Collections.Generic.IEnumerable<string> files, string fileName)
+        {
+            if (files == null || string.IsNullOrEmpty(fileName)) return null;
+            string wanted = TextDecoder.ComposeHangul(fileName);
+            foreach (string file in files)
+            {
+                string name = TextDecoder.ComposeHangul(LastPathSegment(file.AsSpan()).ToString());
+                if (string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) return file;
+            }
+            return null;
+        }
+
         /// <summary>커버 후보 순위: 이름에 커버 키워드가 있는 PNG/JPG = 2, 그 외 PNG = 1, 그 외(JPG) = 0(후보 아님).</summary>
         public static int CoverRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            ReadOnlySpan<char> pathSpan = path.AsSpan();
+            ReadOnlySpan<char> pathSpan = TextDecoder.ComposeHangul(path).AsSpan();
             ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
             if (!IsSupportedImageExtensionSpan(ext)) return 0;
 
@@ -99,7 +115,7 @@ namespace DEFLATE_custom_chart.Core
         public static int BgaRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            ReadOnlySpan<char> pathSpan = path.AsSpan();
+            ReadOnlySpan<char> pathSpan = TextDecoder.ComposeHangul(path).AsSpan();
             ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
             if (ext.IsEmpty) return 0;
 
