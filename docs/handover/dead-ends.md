@@ -15,6 +15,7 @@
    - **해결:** `lane.laneEvents.Add(newEvt)`로 리스트에 직접 주입하는 것이 가장 안정적입니다.
 3. **`System.Action` 대입 시도 (타입 불일치 크래시):**
    - `TrackAssetManager.LoadAudioClip` 콜백 파라미터는 `Il2CppSystem.Action<AudioClip>` 및 `Il2CppSystem.Action`입니다. 표준 닷넷 `System.Action`을 직접 넘기면 IL2CPP 런타임에서 마샬링 예외가 터집니다.
+   - **콜백을 Prefix의 바깥 `try` 안에서 바로 부르기 (v1.1.73 수정):** 오버라이드를 결정한 뒤 `onSuccess`가 던지면(씬 이탈로 파괴된 UI 등) 바깥 `catch → return true`로 낙하해, 원본 로드가 **숙주 곡** 오디오·PV URL로 콜백을 한 번 더 불렀습니다. 대체를 결정한 뒤의 콜백은 `AssetManagerHooks.InvokeCallbackSafely`로 감싸고 항상 `return false`합니다.
 4. **로딩 씬에서 BGM 프리뷰 훅 공유 (크래시):**
    - 곡 선택 씬 프리뷰용으로 오디오를 가로채는 로직이 로딩 씬의 실제 BGM 로드까지 가로채어 원본 로더가 먹통이 됨.
    - **해결:** `IsInSongSelectContext` 플래그로 씬 전환 시점을 철저히 격리.
