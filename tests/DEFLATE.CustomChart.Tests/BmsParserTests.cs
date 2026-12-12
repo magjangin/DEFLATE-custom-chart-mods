@@ -632,6 +632,46 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0.5f, half);
         }
 
+        private static BmsChart ParseWithBgm(string bgmFile, params string[] lines) =>
+            new BmsParser { BgmFileName = bgmFile }.Parse(string.Join("\n", lines));
+
+        [Theory]
+        [InlineData(@"C:\hwa\MySong\music.ogg")]
+        [InlineData("/hwa/MySong/MUSIC.ogg")]
+        [InlineData("music.wav")] // BMS와 폴더의 확장자가 달라도 같은 BGM
+        public void 노트_채널에_놓인_BGM은_노트로_만들지_않는다(string bgmFile)
+        {
+            // 실제 배포 곡(どりーむもーど)의 배치: 2P 채널(21) 0마디에 BGM, 1P 채널에 노트.
+            var chart = ParseWithBgm(bgmFile, "#BPM 134", "#WAV001 hihat_1.wav", "#WAV016 music.ogg", "#00021:016", "#00216:001000001001");
+            Assert.Equal(1, chart.BgmObjectCount);
+            Assert.Equal(3, chart.Notes.Count);
+            Assert.All(chart.Notes, n => Assert.Equal("001", n.NoteValue));
+        }
+
+        [Fact]
+        public void BGM을_모르거나_노트_채널에_BGM이_없으면_노트를_건드리지_않는다()
+        {
+            string[] lines = { "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 music.ogg", "#00021:02", "#00116:01" };
+            Assert.Equal(2, ParseWithBgm(null, lines).Notes.Count);
+            Assert.Equal(2, ParseWithBgm("", lines).Notes.Count);
+            Assert.Equal(2, ParseWithBgm("other.ogg", lines).Notes.Count);
+            Assert.Equal(0, ParseWithBgm("other.ogg", lines).BgmObjectCount);
+        }
+
+        [Fact]
+        public void 키음뿐인_폴더에서_BGM으로_뽑힌_키음은_여러_번_쓰였으면_노트로_남긴다()
+        {
+            // 오디오가 키음뿐이면 가장 큰 키음이 BGM으로 선별된다 — 그 키음의 노트가 통째로 사라지면 안 된다.
+            var chart = ParseWithBgm("hihat_1.wav", "#BPM 120", "#WAV01 hihat_1.wav", "#00116:01010101");
+            Assert.Equal(4, chart.Notes.Count);
+            Assert.Equal(0, chart.BgmObjectCount);
+
+            // 이름으로도 BGM임이 분명하면(music/bgm…) 구간마다 다시 놓았어도 전부 뺀다.
+            chart = ParseWithBgm("bgm.ogg", "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 bgm.wav", "#00021:02", "#00421:02", "#00116:01");
+            Assert.Equal(2, chart.BgmObjectCount);
+            Assert.Single(chart.Notes);
+        }
+
         [Fact]
         public void 음수_또는_0_샘플레이트와_빈_파일경로를_방어한다()
         {

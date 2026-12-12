@@ -21,6 +21,11 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         private static readonly char[] WhitespaceChars = { ' ', '\t' };
 
+        /// <summary>
+        /// 이 곡의 BGM 파일 이름(경로도 됨). 지정하면 노트 채널에 놓인 BGM 오브젝트를 노트로 만들지 않습니다(<see cref="RemoveBgmObjects"/>).
+        /// </summary>
+        public string BgmFileName { get; set; }
+
         private static bool IsAsciiAlphaNum(char c)
         {
             return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
@@ -281,6 +286,8 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             // 노트 생성 및 틱/시간(Seconds)/샘플위치 계산
             GenerateNotes(chart, rawChannelData, measureStartTicks, noteWidth, safeSampleRate);
+
+            RemoveBgmObjects(chart);
 
             // 이후 페어링 및 출력에서 정렬 재사용이 가능하도록 (Tick, Channel) 순으로 1회 인플레이스 정렬
             chart.Notes.Sort(CompareNotesByTickThenChannel);
@@ -851,6 +858,46 @@ namespace DEFLATE_custom_chart.Core.Bms
                     });
                 }
             }
+        }
+
+        /// <summary>
+        /// 노트 채널에 놓인 BGM 오브젝트를 뺍니다. 2P 채널(<c>#00021:016</c>, <c>#WAV016 music.ogg</c>)을 BGM 자리로 쓰는 차트가 있는데,
+        /// 2P를 노트로 받기 시작한 v1.1.8부터 0초 자리에 칠 수 없는 가짜 노트가 하나씩 생겼습니다(v1.1.77 수정, 실제 배포 곡에서 확인).
+        /// <para>
+        /// 오디오가 키음뿐인 폴더에서는 가장 큰 키음이 BGM으로 뽑힐 수 있으므로, 이름에 BGM 키워드(music/bgm…)가 없는 파일은
+        /// 차트에 <b>한 번만</b> 나올 때만 BGM으로 봅니다 — 여러 번 쓰인 키음의 노트를 지우지 않기 위함입니다.
+        /// 확장자는 비교하지 않습니다(BMS에는 <c>music.wav</c>, 폴더에는 <c>music.ogg</c>인 경우가 흔함).
+        /// </para>
+        /// </summary>
+        private void RemoveBgmObjects(BmsChart chart)
+        {
+            string bgmStem = FileStem(BgmFileName);
+            if (bgmStem.Length == 0 || chart.Notes.Count == 0) return;
+
+            HashSet<string> bgmKeys = null;
+            foreach (var kv in chart.Header.WavTable)
+            {
+                if (string.Equals(FileStem(kv.Value), bgmStem, StringComparison.OrdinalIgnoreCase))
+                {
+                    (bgmKeys ??= new HashSet<string>(StringComparer.Ordinal)).Add(kv.Key);
+                }
+            }
+            if (bgmKeys == null) return;
+
+            int count = 0;
+            foreach (var note in chart.Notes)
+            {
+                if (bgmKeys.Contains(note.NoteValue)) count++;
+            }
+            if (count == 0 || (count > 1 && !SongAssetRules.HasBgmKeyword(bgmStem))) return;
+
+            chart.Notes.RemoveAll(n => bgmKeys.Contains(n.NoteValue));
+            chart.BgmObjectCount = count;
+        }
+
+        private static string FileStem(string path)
+        {
+            return string.IsNullOrWhiteSpace(path) ? string.Empty : Path.GetFileNameWithoutExtension(path.Trim().Replace('\\', '/'));
         }
 
         private static Dictionary<string, List<BmsNote>> GroupSortedNotesByChannel(List<BmsNote> sortedNotes)
