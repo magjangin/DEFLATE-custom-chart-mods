@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.71] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### `CustomSongLibrary` 스캔 폴더 단위 예외 격리 및 카탈로그 요약 보장
+- **`Core/CustomSongLibrary.cs` 업데이트·환경 내성:**
+  - 곡 폴더 하나에서 `Directory.GetFiles`가 `UnauthorizedAccessException`·`PathTooLongException`·`IOException`을 던지면(권한 없는 폴더, 260자 초과 경로, 동기화 중인 클라우드 폴더 등) `Scan` 전체가 중단돼 **모든 커스텀 곡이 사라지던** 문제를 수정. 루트·단독 곡·앨범 곡 폴더를 `TryCreateIsolated`로 각각 격리해 그 폴더만 경고 후 건너뜁니다.
+  - 읽지 못한 폴더는 앨범으로 다시 훑지 않고, 앨범 하위 폴더 조회 실패와 함께 `failedFolders`로 집계해 스캔 요약 줄에 "읽지 못해 건너뛴 폴더 N개"를 덧붙입니다.
+  - `hwa/` 하위 폴더 목록 조회 자체가 실패해도 이미 잡은 루트 곡의 카탈로그 요약(`LogCatalog`)을 남기도록 해 "0곡처럼 보이는" 진단 공백을 없앴습니다.
+- **문서:** `docs/custom_asset_modding_guide.md` 폴더 판정 규칙에 "읽지 못하는 폴더는 경고 후 건너뜀" 동작을 추가.
+
+### 테스트 & 품질
+- C# 단위 테스트 **181개**(`181/181`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.70] - 2026-12-11
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
