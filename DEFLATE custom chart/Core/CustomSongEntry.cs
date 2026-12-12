@@ -298,11 +298,12 @@ namespace DEFLATE_custom_chart.Core
             if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)) return null;
             try
             {
-                var parser = new Bms.BmsParser();
+                var parser = new Bms.BmsParser { BgmFileName = BgmFilePath };
                 var chart = parser.ParseFile(filePath, targetSampleRate);
                 string labelTag = string.IsNullOrEmpty(diffLabel) ? "" : $" [{diffLabel}]";
                 MelonLogger.Msg($"  - [BMS 파싱{labelTag}] '{Meta.Title}' ➔ '{chart.Header.Title}' | BPM {chart.Header.InitialBpm} | 노트 {chart.Notes.Count}개 ({chart.DescribeLaneDistribution()})"
-                    + (chart.KeysoundLaneMismatchCount > 0 ? $" | 킥·스네어 키음 이름과 열이 다른 노트 {chart.KeysoundLaneMismatchCount}개(열 기준 배치)" : ""));
+                    + (chart.KeysoundLaneMismatchCount > 0 ? $" | 킥·스네어 키음 이름과 열이 다른 노트 {chart.KeysoundLaneMismatchCount}개(열 기준 배치)" : "")
+                    + (chart.BgmObjectCount > 0 ? $" | 노트 채널에 놓인 BGM {chart.BgmObjectCount}개는 노트에서 제외" : ""));
                 ModLog.Verbose($"    홀드 매칭{labelTag}: {chart.HoldPairedCount}개 성사 | 짝 없는 시작 {chart.HoldOrphanHeadCount}개(단타 강등) | 짝 없는 끝 {chart.HoldOrphanTailCount}개(제거)");
                 if (isPrimary && !_artistFromInfo && !string.IsNullOrWhiteSpace(chart.Header.Artist))
                 {

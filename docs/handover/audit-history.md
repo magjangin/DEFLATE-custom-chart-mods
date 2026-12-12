@@ -1482,3 +1482,20 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 225/225, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+---
+
+## 85. 76차 심층 감사 기록 (2026-12-12, v1.1.77)
+
+범위: `BmsParser`의 2P 노트 채널 내 BGM 오브젝트 처리(`RemoveBgmObjects`).
+
+**발견한 문제**
+- 2P 채널(`#00021:016`, `#WAV016 music.ogg`)을 BGM 배치 자리로 쓰는 실제 배포 차트에서, 2P를 노트로 받기 시작한 v1.1.8부터 0초 자리에 칠 수 없는 가짜 노트가 1개씩 생성되고 있었다.
+
+**적용한 변경**
+- `BmsParser.BgmFileName`·`RemoveBgmObjects`: `CustomSongEntry`가 넘긴 곡 BGM 파일과 확장자를 뺀 파일명이 같은 `#WAV` 오브젝트를 노트 목록에서 제거하고 `BmsChart.BgmObjectCount`에 집계.
+- 오디오가 키음뿐인 폴더에서 가장 큰 키음이 BGM으로 뽑힌 경우 노트가 통째로 지워지지 않도록, 이름에 BGM 키워드(`SongAssetRules.HasBgmKeyword`)가 없는 파일은 차트에 1회만 나올 때만 제외.
+- `BmsParserTests`에 5개 테스트 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 230/230, Python 41/41, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
