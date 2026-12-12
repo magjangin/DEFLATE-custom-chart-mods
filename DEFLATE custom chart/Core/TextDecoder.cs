@@ -77,6 +77,42 @@ namespace DEFLATE_custom_chart.Core
             return lines.ToArray();
         }
 
+        /// <summary>
+        /// 기존 텍스트 파일 끝에 줄을 덧붙입니다. 파일에 UTF-16/UTF-32 BOM이 있으면 그 인코딩으로, 아니면 UTF-8(BOM 없음)로 씁니다.
+        /// <para>
+        /// <see cref="File.AppendAllLines(string, System.Collections.Generic.IEnumerable{string})"/>는 늘 UTF-8로 써서, 메모장 '유니코드'(UTF-16)로
+        /// 저장한 config.txt 뒤에 붙이면 그 부분이 깨진 글자로 읽혔다. 덧붙인 키가 계속 "없는 키"로 보여 실행할 때마다 파일이 늘어났다(v1.1.76 수정).
+        /// CP949/Shift-JIS 파일에는 ASCII만 덧붙여야 안전하다(호출하는 쪽 책임).
+        /// </para>
+        /// </summary>
+        public static void AppendLines(string path, System.Collections.Generic.IEnumerable<string> lines)
+        {
+            if (string.IsNullOrEmpty(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
+            using (var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read))
+            {
+                Encoding encoding = DetectBomEncoding(stream);
+                stream.Seek(0, SeekOrigin.End);
+                // 옛 버전이 UTF-8 바이트를 섞어 놓은 UTF-16 파일은 길이가 홀수일 수 있다 — 글자 경계를 맞춰야 이어 쓴 줄이 읽힌다.
+                int unit = encoding is UTF32Encoding ? 4 : encoding is UnicodeEncoding ? 2 : 1;
+                while (stream.Position % unit != 0) stream.WriteByte(0);
+                var text = new StringBuilder();
+                foreach (string line in lines) text.Append(line).Append(Environment.NewLine);
+                byte[] bytes = encoding.GetBytes(text.ToString());
+                stream.Write(bytes, 0, bytes.Length);
+            }
+        }
+
+        /// <summary>파일 앞 4바이트의 BOM으로 덧붙일 때 쓸 인코딩을 고릅니다(GetBytes는 BOM을 쓰지 않음).</summary>
+        private static Encoding DetectBomEncoding(Stream stream)
+        {
+            stream.Seek(0, SeekOrigin.Begin);
+            int b0 = stream.ReadByte(), b1 = stream.ReadByte(), b2 = stream.ReadByte(), b3 = stream.ReadByte();
+            if (b0 == 0xFF && b1 == 0xFE) return b2 == 0x00 && b3 == 0x00 ? Encoding.UTF32 : Encoding.Unicode;
+            if (b0 == 0x00 && b1 == 0x00 && b2 == 0xFE && b3 == 0xFF) return Utf32Be;
+            if (b0 == 0xFE && b1 == 0xFF) return Encoding.BigEndianUnicode;
+            return new UTF8Encoding(false);
+        }
+
         public static string Decode(byte[] bytes, Preference preference)
         {
             string text = Decode(bytes, preference, out string encodingName);

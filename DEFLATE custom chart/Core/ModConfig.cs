@@ -134,8 +134,8 @@ namespace DEFLATE_custom_chart.Core
                 {
                     lines.Add($"{key}={FormatValue(key)}");
                 }
-                // 원본이 CP949일 수 있으므로 덧붙이는 줄은 ASCII만 쓴다(인코딩이 섞여도 깨지지 않게).
-                File.AppendAllLines(ConfigFilePath, lines);
+                // 원본이 CP949일 수 있으므로 덧붙이는 줄은 ASCII만 쓴다(인코딩이 섞여도 깨지지 않게). UTF-16 파일은 UTF-16으로 이어 쓴다.
+                TextDecoder.AppendLines(ConfigFilePath, lines);
                 MelonLogger.Msg($"[ModConfig] config.txt에 없던 설정 {missing.Count}개를 기본값으로 추가했습니다: {string.Join(", ", missing)}");
             }
             catch (Exception ex)
