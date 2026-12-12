@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.1.77] - 2026-12-12
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 2P 채널에 놓인 곡 BGM 오브젝트가 가짜 노트로 들어가던 문제
+- **`Core/Bms/BmsParser.cs` (`BgmFileName`, `RemoveBgmObjects`), `Core/Bms/BmsData.cs` (`BgmObjectCount`):** 2P 채널(`#00021:016`, `#WAV016 music.ogg`)을 BGM 자리로 쓰는 차트에서 2P 지원을 시작한 v1.1.8부터 0초 자리에 칠 수 없는 가짜 노트가 하나씩 생성되던 문제를 수정했습니다. 곡 BGM 파일과 이름(확장자 제외)이 같은 `#WAV` 오브젝트를 노트에서 제외합니다.
+  - 키음만 있는 폴더에서 가장 큰 키음이 BGM으로 뽑힌 경우를 보호하기 위해, 이름에 BGM 키워드(`music`/`bgm`…)가 없는 파일은 차트에 **1회만** 등장할 때만 BGM 오브젝트로 간주해 제거합니다.
+- **`Core/CustomSongEntry.cs`:** 파서에 `BgmFilePath`를 넘기고, 제외된 BGM 오브젝트가 있으면 파싱 로그에 안내를 덧붙입니다.
+- **테스트:** `BmsParserTests`에 5개 추가(경로/대소문자/확장자 차이 제거 3건 + BGM 미지정·키음 보호·BGM 키워드 다중 등장).
+
+### 테스트 & 품질
+- C# 단위 테스트 **230개**(`230/230`) + Python 툴링 `unittest` **41개**(`41/41`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.76] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
