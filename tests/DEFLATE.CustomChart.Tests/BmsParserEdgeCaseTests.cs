@@ -1,0 +1,366 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using DEFLATE_custom_chart.Core;
+using DEFLATE_custom_chart.Core.Bms;
+using DEFLATE_custom_chart.Core.Wrapper;
+using Xunit;
+
+namespace DEFLATE_custom_chart.Tests
+{
+    /// <summary>기존 테스트가 다루지 않던 BMS 파서 경로.</summary>
+    public class BmsParserEdgeCaseTests
+    {
+        private static BmsChart Parse(params string[] lines) => new BmsParser().Parse(string.Join("\n", lines));
+
+        [Fact]
+        public void 비활성_분기_안의_중첩_IF는_켜지지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 a.wav",
+                "#RANDOM 2",
+                "#IF 2",          // 무작위 값은 1로 고정 → 비활성
+                "#IF 1",          // 부모가 비활성이라 값이 맞아도 비활성
+                "#00116:01",
+                "#ENDIF",
+                "#ELSE",
+                "#00111:01",      // 1이 아니므로 ELSE 분기 활성
+                "#ENDIF",
+                "#ENDRANDOM");
+
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal("11", note.Channel);
+        }
+
+        [Fact]
+        public void BGM_BGA_채널은_노트로_만들지_않는다()
+        {
+            // 투명 노트(3x/4x)·지뢰(Dx)도 치는 노트가 아니라 조용히 무시한다.
+            var chart = Parse("#BPM 120", "#WAV01 a.wav", "#00101:01010101", "#00104:01", "#00131:01", "#001D1:01");
+            Assert.Empty(chart.Notes);
+            Assert.Empty(chart.Warnings);
+        }
+
+        [Fact]
+        public void 게임에_레인이_없는_채널의_노트는_버리고_채널별_개수를_알린다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 a.wav", "#00118:01000101", "#00218:01", "#00115:0001", "#00119:0000", "#00116:01");
+            Assert.Single(chart.Notes);
+            string warning = Assert.Single(chart.Warnings);
+            Assert.Contains("노트 5개", warning);
+            Assert.Contains("15: 1개, 18: 4개", warning);
+            Assert.DoesNotContain("19", warning); // 빈 줄은 세지 않는다
+
+            // 3자리 확장 차트에서도 오브젝트 폭대로 센다.
+            chart = Parse("#BPM 120", "#WAV001 a.wav", "#00118:001000001", "#00116:001");
+            Assert.Contains("18: 2개", Assert.Single(chart.Warnings));
+        }
+
+        [Fact]
+        public void 정의가_없는_변속과_정지_번호를_알린다()
+        {
+            var chart = Parse("#BPM 120", "#BPM01 240", "#00108:01020002", "#00209:ZZ", "#00316:01");
+            Assert.Equal(2, chart.Warnings.Count);
+            Assert.Contains(chart.Warnings, w => w.Contains("#BPM 정의가 없는 변속 2개") && w.Contains("02: 2개"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#STOP 정의가 없는 정지 1개") && w.Contains("ZZ"));
+        }
+
+        [Fact]
+        public void BPM_헤더가_없거나_읽을_수_없으면_기본값으로_계산했다고_알린다()
+        {
+            Assert.Contains("#BPM이 없어 130", Assert.Single(Parse("#00116:01").Warnings));
+            Assert.Contains("'빠르게'", Assert.Single(Parse("#BPM 빠르게", "#00116:01").Warnings));
+            // 0틱에서 03/08 채널이 BPM을 정하면 헤더가 없어도 계산은 맞으므로 알리지 않는다.
+            Assert.Empty(Parse("#00003:78", "#00116:01").Warnings);
+            Assert.NotEmpty(Parse("#00103:78", "#00116:01").Warnings);
+        }
+
+        [Fact]
+        public void 읽을_수_없는_마디_배율과_지원하지_않는_LNTYPE을_알린다()
+        {
+            var chart = Parse("#BPM 120", "#LNTYPE 2", "#00102:반", "#00202:-1", "#00302:0.5", "#00416:01");
+            Assert.Contains(chart.Warnings, w => w.Contains("마디 배율 2개") && w.Contains("#00102:반") && w.Contains("#00202:-1"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#LNTYPE 2"));
+            Assert.Equal(2, chart.Warnings.Count);
+        }
+
+        [Theory]
+        [InlineData("#00101:0002", "3.000")]  // 01 채널, 1마디 중간 = 3초
+        [InlineData("#00221:02", "4.000")]    // 2P 채널에 둔 BGM도 같은 기준
+        [InlineData("#00001:02", null)]       // 0초면 알리지 않는다
+        [InlineData("#00101:01", null)]       // BGM이 아닌 배경 키음
+        public void BGM이_0초가_아닌_곳에_놓였으면_늦어지는_만큼을_알린다(string bgmLine, string seconds)
+        {
+            var parser = new BmsParser { BgmFileName = @"C:\hwa\곡\music.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 music.wav", bgmLine, "#00316:01"));
+            Assert.Single(chart.Notes);
+            if (seconds == null) Assert.Empty(chart.Warnings);
+            else Assert.Contains($"BGM(music.ogg)이 {seconds}초", Assert.Single(chart.Warnings));
+        }
+
+        [Fact]
+        public void 길이_0_마디는_라인바를_겹쳐_만들지_않는다()
+        {
+            var chart = Parse("#BPM 120", "#00102:0", "#00216:01");
+            var ticks = chart.BarLines.Select(b => b.Tick).ToList();
+            Assert.Equal(ticks.Distinct().Count(), ticks.Count);
+            Assert.True(ticks.SequenceEqual(ticks.OrderBy(t => t)));
+        }
+
+        [Fact]
+        public void 짝_없는_홀드_시작은_단타로_남는다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 홀드 시작.wav", "#00116:01");
+            var note = Assert.Single(chart.Notes);
+            Assert.False(note.IsLongNote);
+            Assert.Equal(1, chart.HoldOrphanHeadCount);
+        }
+
+        [Fact]
+        public void 동일_틱에_여러_BPM_변경이_있어도_순서가_결정적으로_유지된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#BPM01 140",
+                "#BPM02 160",
+                "#00008:01",
+                "#00008:02",
+                "#00116:01");
+            Assert.NotEmpty(chart.BpmEvents);
+            var evtsAtZero = chart.BpmEvents.Where(e => e.Tick == 0).ToList();
+            Assert.True(evtsAtZero.Count >= 2);
+            for (int i = 1; i < evtsAtZero.Count; i++)
+            {
+                Assert.True(evtsAtZero[i].OrderIndex > evtsAtZero[i - 1].OrderIndex);
+            }
+        }
+
+        [Fact]
+        public void 음수_틱이나_빈_BPM에서도_시간은_음수가_되지_않는다()
+        {
+            var chart = Parse("#BPM 120", "#00016:01");
+            var parser = new BmsParser();
+            var calcMethod = typeof(BmsParser).GetMethod("CalculateTimeAtTick", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(calcMethod);
+
+            double negTickTime = (double)calcMethod.Invoke(parser, new object[] { -960.0, chart.BpmEvents });
+            double emptyBpmTime = (double)calcMethod.Invoke(parser, new object[] { 1920.0, new List<BmsBpmEvent>() });
+            double nullBpmTime = (double)calcMethod.Invoke(parser, new object[] { 1920.0, null });
+
+            Assert.Equal(0.0, negTickTime);
+            Assert.Equal(0.0, emptyBpmTime);
+            Assert.Equal(0.0, nullBpmTime);
+            Assert.True(chart.Notes.All(n => n.TimeSeconds >= 0.0));
+        }
+
+        [Theory]
+        [InlineData("Unmei_Hard.bms", 2)]
+        [InlineData("Freeze_Hard.bms", 2)]
+        [InlineData("Track_EZ.bms", 0)]
+        [InlineData("Track[NM].bms", 1)]
+        [InlineData("Track (hd).bms", 2)]
+        [InlineData("ez2dj_chart.bms", -1)]
+        [InlineData("Freeze_ez.bms", 0)]
+        public void 파일명_짧은_난이도_토큰은_단어_경계를_검사해_오분류를_막는다(string fileName, int expectedDifficulty)
+        {
+            Assert.Equal(expectedDifficulty, SongInfoParser.DetectChartDifficultyFromFileName(fileName));
+        }
+
+        [Fact]
+        public void WAVCMD와_WAVVOL_지시어는_3자리_노트폭으로_오인하지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAVCMD 00 01 100",
+                "#WAVVOL 01 80",
+                "#WAV01 hihat.wav",
+                "#00016:01");
+
+            Assert.Equal(2, chart.Header.NoteValueWidth);
+            Assert.False(chart.Header.WavTable.ContainsKey("CMD"));
+            Assert.False(chart.Header.WavTable.ContainsKey("CM"));
+            Assert.False(chart.Header.WavTable.ContainsKey("VOL"));
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(BmsLaneMapper.HiHat1, note.ResolvedLane);
+        }
+
+        [Fact]
+        public void 동일_틱의_BPM_변경은_STOP보다_먼저_적용되어_새_BPM으로_정지시간을_계산한다()
+        {
+            // 120 BPM 시작. 0마디 끝(1마디 시작 3840틱 = 2.0초)에 STOP01(192 = 1마디 정지)과 BPM01(240)이 동시에 발생.
+            // #00109(STOP)를 #00108(BPM)보다 먼저 적더라도 240 BPM이 먼저 적용되어 정지 시간은 240/240 = 1.0초여야 함.
+            // 따라서 2마디 시작(7680틱) 노트는 2.0 + 1.0(정지) + 1.0(1마디 @ 240 BPM) = 4.0초에 발생.
+            var chart = Parse(
+                "#BPM 120",
+                "#BPM01 240",
+                "#STOP01 192",
+                "#00109:01",
+                "#00108:01",
+                "#00116:01",
+                "#00216:01");
+
+            Assert.Single(chart.StopEvents);
+            Assert.Equal(1.0, chart.StopEvents[0].DurationSeconds, 6);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(2.0, chart.Notes[0].TimeSeconds, 6);
+            Assert.Equal(4.0, chart.Notes[1].TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 동일_틱에_여러_STOP이_겹치면_노트는_가장_이른_정지직전_시간을_사용한다()
+        {
+            // 120 BPM (1마디 = 2.0초). 1마디 시작(2.0초)에 STOP01(96 = 1.0초)과 STOP02(48 = 0.5초)가 동시 발생.
+            // 같은 틱의 노트는 첫 STOP 직전(2.0초)에 발생해야 하고, 2마디 시작 노트는 2.0 + 1.0 + 0.5 + 2.0 = 5.5초.
+            var chart = Parse(
+                "#BPM 120",
+                "#STOP01 96",
+                "#STOP02 48",
+                "#00109:01",
+                "#00109:02",
+                "#00116:01",
+                "#00216:01");
+
+            Assert.Equal(2, chart.StopEvents.Count);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(2.0, chart.Notes[0].TimeSeconds, 6);
+            Assert.Equal(5.5, chart.Notes[1].TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 비정상적으로_큰_마디배율_XXX02는_상한으로_제한되어_행이나_OOM을_방지한다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#00002:1000000",
+                "#00116:01");
+
+            Assert.Contains(chart.Warnings, w => w.Contains("#00002"));
+            Assert.True(chart.BarLines.Count < 1000);
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(128.0, note.TimeSeconds, 6); // 64마디 × 2초(120 BPM) = 128초
+        }
+
+        [Fact]
+        public void 확장_3자리_ID_차트에서_2자리_BPM_STOP_WAV_키와_기본_STOP이_패딩되어_동작한다()
+        {
+            // #WAV001로 noteWidth=3 감지.
+            // 2자리 #WAV01, #BPM01, #STOP01 및 기본 #STOP이 공백 오염 없이 "001" 등으로 매핑되어야 함.
+            var chart = Parse(
+                "#BPM 60",
+                "#WAV01 kick.wav",
+                "#WAV001 hihat.wav",
+                "#BPM01 120",
+                "#STOP 96",
+                "#STOP02 96",
+                "#00008:001", // 0틱에서 120 BPM (1마디=2초)
+                "#00009:001", // 0틱에서 기본 #STOP 96 (1.0초 정지)
+                "#00109:002", // 1마디 시작(2.0+1.0=3.0초)에서 #STOP02 96 (1.0초 정지)
+                "#00116:001", // 3.0초에 hihat_1 (WAV001)
+                "#00211:001"); // 2마디 시작: 3.0 + 1.0 + 2.0 = 6.0초에 hihat_2
+
+            Assert.Equal(3, chart.Header.NoteValueWidth);
+            Assert.True(chart.Header.WavTable.ContainsKey("001"));
+            Assert.Equal(120f, chart.Header.BpmTable["001"]);
+            Assert.Equal(96.0, chart.Header.StopTable["001"]);
+            Assert.Equal(96.0, chart.Header.StopTable["002"]);
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(3.0, chart.Notes[0].TimeSeconds, 6);
+            Assert.Equal(6.0, chart.Notes[1].TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 키음_홀드는_같은_BMS_채널이라도_게임_레인이_다르면_페어링되지_않는다()
+        {
+            // 16채널(1열)에 hihat 홀드 시작(hihat_1)과 snare 홀드 끝(snare_left)이 섞여 있어도 서로 짝지어지면 안 된다.
+            // 반면 26채널(2P 1열)의 hihat 홀드 끝(hihat_1)과는 같은 ResolvedLane(hihat_1)이므로 정상 페어링된다.
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 hihat 홀드 시작.wav",
+                "#WAV02 snare 홀드 끝.wav",
+                "#WAV03 hihat 홀드 끝.wav",
+                "#00016:0102", // 0초 hihat_1 시작, 1초 snare_left 끝(고아 Tail → 제거)
+                "#00126:03");  // 2초 hihat_1 끝 → 0초 시작과 페어링
+
+            var note = Assert.Single(chart.Notes);
+            Assert.True(note.IsLongNote);
+            Assert.Equal(BmsLaneMapper.HiHat1, note.ResolvedLane);
+            Assert.Equal(0.0, note.TimeSeconds, 6);
+            Assert.Equal(2.0, note.LongNoteEndTimeSeconds, 6);
+            Assert.Equal(1, chart.HoldPairedCount);
+            Assert.Equal(1, chart.HoldOrphanTailCount);
+        }
+
+        [Fact]
+        public void Tail이_Head보다_앞서는_역순_노트는_홀드로_페어링되지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 홀드 시작.wav",
+                "#WAV02 홀드 끝.wav",
+                "#00016:02", // 0마디에 끝
+                "#00116:01"  // 1마디에 시작
+            );
+            // 끝은 고아로 제거, 시작은 짝을 못 찾아 단타로 강등
+            var note = Assert.Single(chart.Notes);
+            Assert.False(note.IsLongNote);
+            Assert.Equal(1, chart.HoldOrphanHeadCount);
+            Assert.Equal(1, chart.HoldOrphanTailCount);
+        }
+
+        [Fact]
+        public void MemberFallbacks_목록이_비어있지_않고_확장된_키를_포함한다()
+        {
+            Assert.Contains("NowTrackTitle", MemberFallbacks.LoadingUi.Title);
+            Assert.Contains("NowTrackAuthor", MemberFallbacks.LoadingUi.Author);
+            Assert.Contains("NowTrackLabel", MemberFallbacks.LoadingUi.Label);
+            Assert.Contains("NowTrackPVAuthor", MemberFallbacks.LoadingUi.PvAuthor);
+            Assert.Contains("NowTrackScore", MemberFallbacks.LoadingUi.Score);
+            Assert.Contains("NowTrackDifficulty", MemberFallbacks.LoadingUi.Difficulty);
+            Assert.Contains("NowTrackCover", MemberFallbacks.LoadingUi.Cover);
+            Assert.Contains("NowTrackCover_bg", MemberFallbacks.LoadingUi.CoverBg);
+
+            Assert.Contains("m_trackID", MemberFallbacks.TrackBlock.UniqueId);
+            Assert.Contains("m_nowTrackTitle", MemberFallbacks.GameData.Title);
+            Assert.Contains("nowDifficulty", MemberFallbacks.GameData.Difficulty);
+            Assert.Contains("targetKorePath", MemberFallbacks.GameData.TargetKorePath);
+            Assert.Contains("myDifficulty", MemberFallbacks.DiffCtrl.MyDifficulty);
+            Assert.Contains("starsCtrl", MemberFallbacks.DiffCtrl.StarsCtrl);
+        }
+
+        [Fact]
+        public void MemberFallbacks_전체_후보_배열에_빈배열_공백_완전중복이_없다()
+        {
+            var nestedTypes = typeof(MemberFallbacks).GetNestedTypes(BindingFlags.Public);
+            Assert.NotEmpty(nestedTypes);
+
+            foreach (var nested in nestedTypes)
+            {
+                var fields = nested.GetFields(BindingFlags.Public | BindingFlags.Static);
+                Assert.NotEmpty(fields);
+
+                foreach (var field in fields)
+                {
+                    if (field.FieldType != typeof(string[])) continue;
+                    var candidates = (string[])field.GetValue(null);
+                    Assert.NotNull(candidates);
+                    Assert.NotEmpty(candidates);
+
+                    var seen = new HashSet<string>(System.StringComparer.Ordinal);
+                    foreach (var item in candidates)
+                    {
+                        Assert.False(string.IsNullOrWhiteSpace(item), $"{nested.Name}.{field.Name} contains null/whitespace");
+                        Assert.True(seen.Add(item), $"{nested.Name}.{field.Name} contains duplicate '{item}'");
+                    }
+                }
+            }
+        }
+
+        [Fact]
+        public void 마지막_줄에_줄바꿈이_없어도_읽는다()
+        {
+            var chart = new BmsParser().Parse("#BPM 120\r\n#WAV01 a.wav\r\n#00016:01");
+            Assert.Single(chart.Notes);
+        }
+    }
+}
