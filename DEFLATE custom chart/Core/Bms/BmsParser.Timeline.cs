@@ -51,7 +51,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                 if (string.IsNullOrEmpty(raw.Data)) continue;
 
                 // 03 채널 값은 오브젝트 ID가 아니라 BPM 자체(16진 00~FF)라서 3자리 확장 ID 파일에서도 항상 2자리다.
-                int width = raw.Channel == "03" ? 2 : noteWidth;
+                // 08/09 채널은 3자리 #WAV 차트라도 표준 2자리 #BPMxx/#STOPxx를 쓰는 경우가 많아 유연하게 폭을 결정한다.
+                int width = ResolveTimelineChannelWidth(raw.Channel, raw.Data, noteWidth, chart);
                 if (raw.Data.Length % width != 0)
                 {
                     WarnMisalignedData(chart, raw, width);
@@ -188,14 +189,65 @@ namespace DEFLATE_custom_chart.Core.Bms
             return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
         }
 
+        private static int ResolveTimelineChannelWidth(string channel, string data, int noteWidth, BmsChart chart)
+        {
+            if (channel == "03" || noteWidth <= 2) return 2;
+            if (data.Length % noteWidth != 0 && data.Length % 2 == 0) return 2;
+
+            if (channel == "08" && chart.Header.BpmTable.Count > 0 && data.Length % 2 == 0)
+            {
+                bool has3 = false, has2 = false;
+                foreach (var k in chart.Header.BpmTable.Keys)
+                {
+                    if (k.Length == 3) has3 = true;
+                    else if (k.Length == 2) has2 = true;
+                }
+                if (!has3 && has2) return 2;
+            }
+            else if (channel == "09" && chart.Header.StopTable.Count > 0 && data.Length % 2 == 0)
+            {
+                bool has3 = false, has2 = false;
+                foreach (var k in chart.Header.StopTable.Keys)
+                {
+                    if (k.Length == 3) has3 = true;
+                    else if (k.Length == 2) has2 = true;
+                }
+                if (!has3 && has2) return 2;
+            }
+            return noteWidth;
+        }
+
+        private static bool IsConstantBpmTimeline(List<BmsBpmEvent> bpmEvents, out double constantBpm)
+        {
+            constantBpm = 130.0;
+            if (bpmEvents == null || bpmEvents.Count == 0) return true;
+            if (bpmEvents[0].PreStopTimeSeconds.HasValue) return false;
+
+            float baseBpm = bpmEvents[0].Bpm;
+            constantBpm = baseBpm > 0f ? baseBpm : 130.0;
+            for (int i = 1; i < bpmEvents.Count; i++)
+            {
+                if (bpmEvents[i].PreStopTimeSeconds.HasValue || bpmEvents[i].Bpm != baseBpm)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>
-        /// 주어진 Tick 위치에 대한 정확한 시간(초)을 타임라인을 기초하여 이진 탐색으로 구합니다.
-        /// 공식: time = prevTime + (tick - prevTick) * 240 / (bpm * TicksPerMeasure)
+        /// 주어진 Tick 위치에 대한 시간(초)을 구합니다.
+        /// BPM 변화·STOP이 없는 비변속 곡은 기존 고정 공식(tick * 240 / (bpm * TicksPerMeasure))을 직접 사용하고,
+        /// 변속곡 감지 시 타임라인 이진 탐색 공식으로 유연하게 계산합니다.
         /// </summary>
         private double CalculateTimeAtTick(double tick, List<BmsBpmEvent> bpmEvents)
         {
             if (bpmEvents == null || bpmEvents.Count == 0) return 0.0;
             if (tick <= 0.0) return 0.0;
+
+            // 비변속·비STOP 곡 빠른 경로: 기존 고정 공식 직행
+            if (IsConstantBpmTimeline(bpmEvents, out double constantBpm))
+            {
+                return Math.Max(0.0, tick * 240.0 / (constantBpm * TicksPerMeasure));
+            }
 
             int lo = 0;
             int hi = bpmEvents.Count - 1;
