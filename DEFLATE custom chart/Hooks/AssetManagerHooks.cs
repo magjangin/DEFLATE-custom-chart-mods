@@ -45,12 +45,12 @@ namespace DEFLATE_custom_chart.Hooks
                     // 곡 목록 프리뷰에서 커스텀 사본이 선택된 상태로 자신의 오디오 Key가 요청된 경우에만
                     // hwa/ 커스텀 BGM으로 오버라이드한다 (원본 WindShifter는 같은 Key를 써도 건드리지 않음).
                     // 인접 곡 사전 로드(PreloadNearbyTracks) 로그 스팸을 피하기 위해 커스텀 오버라이드 시에만 기록한다.
-                    if (HwaAssetManager.ShouldOverrideAudioKey(key) && !string.IsNullOrEmpty(HwaAssetManager.BgmFilePath))
+                    var requestedEntry = HwaAssetManager.Active;
+                    if (requestedEntry != null && !string.IsNullOrEmpty(requestedEntry.BgmFilePath) && HwaAssetManager.ShouldOverrideAudioKey(key))
                     {
                         bool songSelect = HwaAssetManager.IsInSongSelectContext;
                         string where = songSelect ? "곡 목록 프리뷰" : "인게임";
-                        var requestedEntry = HwaAssetManager.Active;
-                        if (requestedEntry != null && requestedEntry.BgmClip != null)
+                        if (requestedEntry.BgmClip != null)
                         {
                             ModLog.Verbose($"[HwaAssetManager] ★ {where} Custom BGM 즉시 오버라이드(캐시) ★ Key: '{key}'");
                             // 콜백 예외는 여기서 삼킨다: 예전에는 바깥 catch까지 올라가 return true가 되어,
@@ -322,8 +322,7 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     player.source = VideoSource.Url;
                     player.url = bgaUrl;
-                    string objName = player.gameObject != null ? player.gameObject.name : player.name;
-                    ModLog.Verbose($"[★ Universal {caller} Custom BGA 강제 적용 ★] 오브젝트: '{objName}' | URL: '{bgaUrl}'");
+                    ModLog.Verbose($"[★ Universal {caller} Custom BGA 강제 적용 ★] 오브젝트: '{(player.gameObject != null ? player.gameObject.name : player.name)}' | URL: '{bgaUrl}'");
                 }
             }
             catch (Exception ex)
@@ -431,10 +430,11 @@ namespace DEFLATE_custom_chart.Hooks
                 try
                 {
                     if (__instance == null || !HwaAssetManager.IsTargetTrackActive) return true;
-                    if (HwaAssetManager.CustomBgmClip == null) return true;
+                    var customClip = HwaAssetManager.CustomBgmClip;
+                    if (customClip == null) return true;
 
-                    __result = HwaAssetManager.CustomBgmClip;
-                    ModLog.Verbose($"[HwaAssetManager] ★ 결과 화면 파형/재생 미리듣기 Custom BGM 오버라이드 ★: '{__result.name}' ({__result.length:F2}초)");
+                    __result = customClip;
+                    ModLog.Verbose($"[HwaAssetManager] ★ 결과 화면 파형/재생 미리듣기 Custom BGM 오버라이드 ★: '{customClip.name}' ({customClip.length:F2}초)");
                     return false;
                 }
                 catch (Exception ex)
@@ -462,10 +462,11 @@ namespace DEFLATE_custom_chart.Hooks
                     var resultGameData = Il2CppReflectionHelper.GetValueResilient<GameData>(__instance, () => __instance.gameData, "gameData", MemberFallbacks.ResultPanel.GameData, null);
                     if (resultGameData != null)
                     {
+                        var meta = HwaAssetManager.CurrentMeta;
                         var customCover = HwaAssetManager.LoadCoverSprite();
-                        int targetStar = HwaAssetManager.CurrentMeta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(resultGameData));
+                        int targetStar = meta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(resultGameData));
                         HwaAssetManager.ApplyMetaToGameData(resultGameData, customCover, targetStar);
-                        ModLog.Verbose($"[Panel_Result] GameData 메타데이터 재동기화 완료: '{HwaAssetManager.CurrentMeta.Title}' (★{targetStar})");
+                        ModLog.Verbose($"[Panel_Result] GameData 메타데이터 재동기화 완료: '{meta.Title}' (★{targetStar})");
                     }
 
                     // 자켓 PNG 주입 (사본 전용)

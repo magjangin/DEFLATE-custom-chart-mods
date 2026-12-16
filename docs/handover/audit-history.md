@@ -1853,3 +1853,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 108. 99차 심층 감사 기록 (2026-12-16, v1.2.14)
+
+범위: `Hooks/AssetManagerHooks.cs` `LogLevel=0` IL2CPP 호출 제거 및 중복 프로퍼티 조회 점검.
+
+**발견한 문제 & 적용한 변경**
+- `EnforceCustomBgaUrl`이 `ModLog.Verbose` 바깥에서 `player.gameObject.name`을 매번 읽고 있었음 → 지연 보간 구멍 안으로 이동.
+- `TrackAssetManager_LoadAudioClip_Patch`/`Panel_Result_GetPreviewClip_Patch`/`Panel_Result_Awake_Patch`의 중복 `Active`/`CustomBgmClip`/`CurrentMeta` 조회를 단일 로컬 변수로 정리.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
