@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.11] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 텍스트 디코더 null 가드·인코딩 재사용 및 정규화 고속 분기
+- **`Core/TextDecoder.cs`:** `AppendLines`의 `lines == null` 가드와 `OddRatioAsShiftJis`/`OddRatioAsCp949`의 null·빈 배열 가드를 추가하고, `DetectBomEncoding`의 `UTF8Encoding(false)`를 정적 `Utf8NoBom` 인스턴스로 재사용했습니다.
+- **`Core/TextNormalizer.cs`:** `TryComposePair`에 `c > 0x309A` 조기 반환을 추가해 완성형 한글·한자·전각 문자가 결합 조건 분기를 타지 않고 즉시 통과하도록 최적화했습니다.
+
+### 테스트 & 품질
+- `LaneAndEncodingTests`에 `TextDecoder` 비율 헬퍼 null/빈 배열 가드 테스트 1건 추가(C# 단위 테스트 **292개**, `292/292` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.10] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
