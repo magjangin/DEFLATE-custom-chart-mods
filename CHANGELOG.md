@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.1] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### BMS 헤더·숫자 파싱 할당 최적화 및 비정상 확장 BPM/STOP 경고 보강
+- **`Core/Bms/BmsParser.cs`:** `TryParseBmsDouble`을 `ReadOnlySpan<char>`(`TrimQuotesSpan`) 경로로 전환해 일반 숫자 파싱의 중간 문자열 할당을 제거하고, `BranchState.ReadKeyword`에 `ToUpperInvariantIfNeeded`를 적용했습니다.
+- **`Core/Bms/BmsParser.Header.cs`:** `TryExtractIndexedHeaderKeyValue`의 키 대문자·값 따옴표 정제 할당을 줄이고, `#BPMxx`/`#STOPxx`/`#STOP`에 0 이하·비숫자 값이 들어오면 조용히 버리지 않고 `chart.Warnings`에 원인을 기록하도록 보강했습니다.
+
+### 테스트 & 품질
+- `BmsParserEdgeCaseTests`에 비정상 확장 BPM/STOP 경고 회귀 테스트 1건 추가(C# 단위 테스트 **283개**, `283/283` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.0] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
