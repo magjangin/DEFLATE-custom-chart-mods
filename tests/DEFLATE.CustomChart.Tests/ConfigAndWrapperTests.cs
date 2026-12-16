@@ -482,5 +482,16 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("(없음)", HookArgs.DescribeStrings(new object[] { 123, true }));
             Assert.Equal("'a', 'b'", HookArgs.DescribeStrings(new object[] { "a", 42, "b" }));
         }
+
+        [Fact]
+        public void HasMethodWithSignature는_상속체인과_파라미터_시그니처를_정확히_검사한다()
+        {
+            Assert.True(MemberLookup.HasMethodWithSignature(typeof(CaseCollision), "Play", null));
+            Assert.True(MemberLookup.HasMethodWithSignature(typeof(CaseCollision), "Play", Type.EmptyTypes));
+            Assert.False(MemberLookup.HasMethodWithSignature(typeof(CaseCollision), "Play", new[] { typeof(string) }));
+            Assert.True(MemberLookup.HasMethodWithSignature(typeof(Derived), "Reset", Type.EmptyTypes));
+            Assert.False(MemberLookup.HasMethodWithSignature(null, "Play", null));
+            Assert.False(MemberLookup.HasMethodWithSignature(typeof(Derived), "", null));
+        }
     }
 }

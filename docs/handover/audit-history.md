@@ -1704,3 +1704,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 286/286, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 98. 89차 심층 감사 기록 (2026-12-16, v1.2.4)
+
+범위: `Core/Wrapper/Il2CppReflectionHelper.cs`, `Core/Wrapper/MemberLookup.cs`, `Core/Wrapper/MemberFallbacks.cs` 업데이트 내성 및 중복 조회 점검.
+
+**발견한 문제 & 적용한 변경**
+- `Il2CppReflectionHelper.HasPatchTarget`이 전체 상속 루프를 하나의 `try`로 감싸, 파생 타입의 `GetMethods`에서 `TypeLoadException`이 나면 기반 타입 메서드까지 탐색이 중단됐음 → `MemberLookup.HasMethodWithSignature`로 분리해 타입별 예외 격리 적용 및 단위 테스트화.
+- `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`에서 `fallbackNames`에 기본 이름과 같은 문자열이 들어 있으면 방금 실패한 이름을 중복 조회하고 있었음 → `StringComparison.Ordinal` 동일 이름 스킵 추가.
+- `MemberLookup.Find` 정확 일치 패스(`pass == 0`) 즉시 반환 최적화 및 단위 테스트 1건 추가(C# 286 → 287개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 287/287, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
