@@ -52,7 +52,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                 // 03 채널 값은 오브젝트 ID가 아니라 BPM 자체(16진 00~FF)라서 3자리 확장 ID 파일에서도 항상 2자리다.
                 // 08/09 채널은 3자리 #WAV 차트라도 표준 2자리 #BPMxx/#STOPxx를 쓰는 경우가 많아 유연하게 폭을 결정한다.
-                int width = ResolveTimelineChannelWidth(raw.Channel, raw.Data, noteWidth, chart);
+                int width = ResolveTimelineChannelWidth(raw.Channel, raw.Data, noteWidth);
                 if (raw.Data.Length % width != 0)
                 {
                     WarnMisalignedData(chart, raw, width);
@@ -81,8 +81,9 @@ namespace DEFLATE_custom_chart.Core.Bms
                     }
                     else if (raw.Channel == "08")
                     {
-                        // 08 채널: #BPMxx 확장 테이블의 지정 BPM
+                        // 08 채널: #BPMxx 확장 테이블의 지정 BPM (width=2이면서 noteWidth=3이면 헤더 테이블 키와 맞춰 0-패딩)
                         string key = ToUpperInvariantIfNeeded(val);
+                        if (key.Length < noteWidth) key = key.PadLeft(noteWidth, '0');
                         if (chart.Header.BpmTable.TryGetValue(key, out float tableBpm) && tableBpm > 0f)
                         {
                             anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, Rank = 1, NewBpm = tableBpm, StopValue = null });
@@ -96,6 +97,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     {
                         // 09 채널: STOP 이벤트 (#STOPxx 테이블 또는 16진수)
                         string key = ToUpperInvariantIfNeeded(val);
+                        if (key.Length < noteWidth) key = key.PadLeft(noteWidth, '0');
                         double stopVal = 0.0;
                         if (chart.Header.StopTable.TryGetValue(key, out double tblVal))
                         {
@@ -189,31 +191,10 @@ namespace DEFLATE_custom_chart.Core.Bms
             return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
         }
 
-        private static int ResolveTimelineChannelWidth(string channel, string data, int noteWidth, BmsChart chart)
+        private static int ResolveTimelineChannelWidth(string channel, string data, int noteWidth)
         {
             if (channel == "03" || noteWidth <= 2) return 2;
             if (data.Length % noteWidth != 0 && data.Length % 2 == 0) return 2;
-
-            if (channel == "08" && chart.Header.BpmTable.Count > 0 && data.Length % 2 == 0)
-            {
-                bool has3 = false, has2 = false;
-                foreach (var k in chart.Header.BpmTable.Keys)
-                {
-                    if (k.Length == 3) has3 = true;
-                    else if (k.Length == 2) has2 = true;
-                }
-                if (!has3 && has2) return 2;
-            }
-            else if (channel == "09" && chart.Header.StopTable.Count > 0 && data.Length % 2 == 0)
-            {
-                bool has3 = false, has2 = false;
-                foreach (var k in chart.Header.StopTable.Keys)
-                {
-                    if (k.Length == 3) has3 = true;
-                    else if (k.Length == 2) has2 = true;
-                }
-                if (!has3 && has2) return 2;
-            }
             return noteWidth;
         }
 
@@ -235,18 +216,23 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         /// <summary>
         /// 주어진 Tick 위치에 대한 시간(초)을 구합니다.
-        /// BPM 변화·STOP이 없는 비변속 곡은 기존 고정 공식(tick * 240 / (bpm * TicksPerMeasure))을 직접 사용하고,
-        /// 변속곡 감지 시 타임라인 이진 탐색 공식으로 유연하게 계산합니다.
+        /// 호출측에서 <see cref="IsConstantBpmTimeline"/> 결과를 미리 계산해 <paramref name="constantBpm"/>으로 넘기면
+        /// 매 노트·바라인마다 타임라인을 재스캔하지 않고 O(1) 고정 공식으로 직행합니다.
         /// </summary>
         private double CalculateTimeAtTick(double tick, List<BmsBpmEvent> bpmEvents)
+        {
+            double? constantBpm = IsConstantBpmTimeline(bpmEvents, out double cBpm) ? cBpm : (double?)null;
+            return CalculateTimeAtTickCore(tick, bpmEvents, constantBpm);
+        }
+
+        private double CalculateTimeAtTickCore(double tick, List<BmsBpmEvent> bpmEvents, double? constantBpm)
         {
             if (bpmEvents == null || bpmEvents.Count == 0) return 0.0;
             if (tick <= 0.0) return 0.0;
 
-            // 비변속·비STOP 곡 빠른 경로: 기존 고정 공식 직행
-            if (IsConstantBpmTimeline(bpmEvents, out double constantBpm))
+            if (constantBpm.HasValue)
             {
-                return Math.Max(0.0, tick * 240.0 / (constantBpm * TicksPerMeasure));
+                return Math.Max(0.0, tick * 240.0 / (constantBpm.Value * TicksPerMeasure));
             }
 
             int lo = 0;
@@ -308,6 +294,8 @@ namespace DEFLATE_custom_chart.Core.Bms
             chart.BarLines.Clear();
             if (measureStartTicks.Length == 0) return;
 
+            double? constantBpm = IsConstantBpmTimeline(chart.BpmEvents, out double cBpm) ? cBpm : (double?)null;
+
             int estimated = measureStartTicks.Length * 4;
             if (chart.BarLines.Capacity < estimated) chart.BarLines.Capacity = estimated;
 
@@ -315,23 +303,23 @@ namespace DEFLATE_custom_chart.Core.Bms
             for (int m = 0; m <= lastMeasure; m++)
             {
                 double measureStart = measureStartTicks[m];
-                AddBarLine(chart, measureStart, true, sampleRate);
+                AddBarLine(chart, measureStart, true, sampleRate, constantBpm);
                 if (m == lastMeasure) break; // 마지막 키는 곡을 닫는 마디선 자리
 
                 double measureEnd = measureStartTicks[m + 1];
                 for (double tick = measureStart + TicksPerBeat; tick < measureEnd - 0.5; tick += TicksPerBeat)
                 {
-                    AddBarLine(chart, tick, false, sampleRate);
+                    AddBarLine(chart, tick, false, sampleRate, constantBpm);
                 }
             }
         }
 
-        private void AddBarLine(BmsChart chart, double tick, bool isMeasureStart, int sampleRate)
+        private void AddBarLine(BmsChart chart, double tick, bool isMeasureStart, int sampleRate, double? constantBpm)
         {
             // 길이 0 마디(#XXX02:0 등)로 같은 자리에 선이 겹치면 하나만 남긴다.
             if (chart.BarLines.Count > 0 && chart.BarLines[chart.BarLines.Count - 1].Tick >= tick) return;
 
-            double timeSec = CalculateTimeAtTick(tick, chart.BpmEvents);
+            double timeSec = CalculateTimeAtTickCore(tick, chart.BpmEvents, constantBpm);
             chart.BarLines.Add(new BmsBarLine
             {
                 Tick = tick,
@@ -375,6 +363,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
+            double? constantBpm = IsConstantBpmTimeline(chart.BpmEvents, out double cBpm) ? cBpm : (double?)null;
+
             foreach (var raw in rawChannels)
             {
                 // 노트 채널 여부 확인: BmsLaneMapper가 아는 레인 채널(16/11/12/13/14)만 노트로 취급.
@@ -413,7 +403,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     }
 
                     double noteTick = mStartTick + ((double)i / objectCount) * mLengthTicks;
-                    double timeSec = CalculateTimeAtTick(noteTick, chart.BpmEvents);
+                    double timeSec = CalculateTimeAtTickCore(noteTick, chart.BpmEvents, constantBpm);
                     int samplePos = SecondsToSample(timeSec, sampleRate);
 
                     chart.Notes.Add(new BmsNote
