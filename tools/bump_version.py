@@ -5,8 +5,8 @@ v1.1.0~v1.1.26 동안 이 6곳을 매번 수동으로 맞췄고, 하나라도 �
 문서만 옛 버전으로 남았다.
 
 사용법:
-  python tools/bump_version.py 1.1.27                       # 6곳 갱신 + CHANGELOG 최상단에 빈 섹션 추가
-  python tools/bump_version.py 1.1.27 --date 2026-12-06 --round 26
+  python tools/bump_version.py 1.2.0 --round 85             # 6곳 갱신 + CHANGELOG 최상단에 빈 섹션 추가
+  python tools/bump_version.py --next                       # 다음 버전 자동 계산(패치 50 이상 시 마이너+1, 0으로 롤오버)
   python tools/bump_version.py --check                      # 모든 위치가 같은 버전인지 검사 (불일치 시 종료코드 1)
 
 갱신 위치:
@@ -30,6 +30,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+PATCH_ROLLOVER_LIMIT = 50
 
 MOD_CS = os.path.join("DEFLATE custom chart", "Core", "DeflateMod.cs")
 ASM_INFO = os.path.join("DEFLATE custom chart", "Properties", "AssemblyInfo.cs")
@@ -86,6 +87,16 @@ def parse_version(value):
     if not VERSION_RE.match(value or ""):
         raise ValueError(f"버전 형식은 x.y.z 이어야 합니다: {value!r}")
     return tuple(int(part) for part in value.split("."))
+
+
+def next_version(current_version, patch_limit=PATCH_ROLLOVER_LIMIT):
+    """다음 릴리즈 버전을 계산한다. 패치 번호가 patch_limit(50)에 도달/초과하면 마이너 버전을 올린다."""
+    if patch_limit < 1:
+        raise ValueError(f"patch_limit는 1 이상이어야 합니다: {patch_limit}")
+    major, minor, patch = parse_version(current_version)
+    if patch + 1 >= patch_limit:
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
 
 
 def read_state(root=ROOT):
@@ -190,6 +201,8 @@ def bump(version, date=None, audit_round=None, root=ROOT, dry_run=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="DEFLATE 모드 릴리즈 버전 일괄 갱신·검사")
     parser.add_argument("version", nargs="?", help="새 버전 (x.y.z)")
+    parser.add_argument("--next", action="store_true", dest="auto_next",
+                        help=f"현재 버전에서 다음 버전 자동 계산 (패치 {PATCH_ROLLOVER_LIMIT} 이상 시 마이너+1, 감사 차수 +1)")
     parser.add_argument("--date", help="CHANGELOG 날짜 (기본: 오늘, YYYY-MM-DD)")
     parser.add_argument("--round", type=int, dest="audit_round", help="심층 감사 차수 (기본: 패치 번호 차이만큼 증가)")
     parser.add_argument("--check", action="store_true", help="모든 위치의 버전이 일치하는지 검사만 한다")
@@ -207,10 +220,24 @@ def main(argv=None):
         print(f"버전 일치: {read_state(args.root)['DeflateMod.Version']} (코드·CHANGELOG·문서 마커·감사 기록)")
         return 0
 
-    if not args.version:
-        parser.error("새 버전을 지정하거나 --check를 사용하세요")
+    target_version = args.version
+    audit_round = args.audit_round
+    if args.auto_next:
+        if target_version:
+            parser.error("버전 인자와 --next는 함께 사용할 수 없습니다")
+        state = read_state(args.root)
+        cur = state["DeflateMod.Version"]
+        if not cur:
+            print("오류: 현재 버전을 찾지 못했습니다", file=sys.stderr)
+            return 2
+        target_version = next_version(cur)
+        if audit_round is None and state["round:docs/README.md"] is not None:
+            audit_round = state["round:docs/README.md"] + 1
+
+    if not target_version:
+        parser.error("새 버전을 지정하거나 --next / --check를 사용하세요")
     try:
-        changed = bump(args.version, args.date, args.audit_round, args.root, args.dry_run)
+        changed = bump(target_version, args.date, audit_round, args.root, args.dry_run)
     except (ValueError, RuntimeError) as exc:
         print(f"오류: {exc}", file=sys.stderr)
         return 2
