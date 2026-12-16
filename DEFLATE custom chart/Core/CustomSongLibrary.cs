@@ -56,6 +56,7 @@ namespace DEFLATE_custom_chart.Core
 
         public static void Initialize()
         {
+            if (string.IsNullOrEmpty(MelonEnvironment.GameRootDirectory)) return;
             if (!Directory.Exists(HwaDirectoryPath))
             {
                 try
