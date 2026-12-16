@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.7] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 차트 파일명 난이도 플랫폼 독립 판정 및 라이브러리/매처 null 방어
+- **`Core/SongInfoParser.cs`:** `DetectChartDifficultyFromFileName`이 `\`·`/` 양쪽 구분자를 직접 분리하도록 수정해 Linux CI에서도 Windows 백슬래시 디렉터리명(`C:\easy_pack\song_hard.bms`)이 난이도로 오분류되지 않게 개선했습니다.
+- **`Core/InjectedCloneMatcher.cs` & `Core/CustomSongLibrary.cs`:** `Pick`의 `albumOf`/`folderOf` 델리게이트 null 가드와 `Initialize`의 `GameRootDirectory` 빈 경로 가드를 추가했습니다.
+
+### 테스트 & 품질
+- `SongAssetRulesTests`에 백슬래시 디렉터리명 무시 난이도 판별 테스트 1건 추가(C# 단위 테스트 **290개**, `290/290` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.6] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

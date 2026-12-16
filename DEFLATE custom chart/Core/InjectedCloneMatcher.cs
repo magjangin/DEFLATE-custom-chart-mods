@@ -58,9 +58,9 @@ namespace DEFLATE_custom_chart.Core
             {
                 T candidate = sameTitle[i];
                 if (candidate == null || (alreadyMatched != null && alreadyMatched.Contains(candidate))) continue;
-                if (!string.IsNullOrEmpty(cloneAlbum) &&
+                if (!string.IsNullOrEmpty(cloneAlbum) && albumOf != null &&
                     !string.Equals(albumOf(candidate), cloneAlbum, StringComparison.OrdinalIgnoreCase)) continue;
-                if (cloneFolder != null && string.Equals(folderOf(candidate), cloneFolder, StringComparison.OrdinalIgnoreCase)) return candidate;
+                if (cloneFolder != null && folderOf != null && string.Equals(folderOf(candidate), cloneFolder, StringComparison.OrdinalIgnoreCase)) return candidate;
                 first ??= candidate;
             }
             return first;
