@@ -1734,3 +1734,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 287/287, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 100. 91차 심층 감사 기록 (2026-12-16, v1.2.6)
+
+범위: `Core/CustomSongEntry.cs`, `Core/CustomSongEntry.Assets.cs`, `Core/SongAssetRules.cs` 플랫폼 일관성 및 비동기 콜백 예외 격리 점검.
+
+**발견한 문제 & 적용한 변경**
+- `SongAssetRules.CoverRank`/`BgaRank`가 `Path.GetFileNameWithoutExtension`에 의존해 Linux CI에서 백슬래시 디렉터리명(`C:\cover_dir\photo.jpg`, `C:\pv_folder\clip.m4v`)이 키워드로 오인될 수 있었음 → `SplitFileNameAndExtension`(`LastPathSegment`)으로 통합, `FindByComposedName` 빈 항목 가드 추가.
+- `CustomSongEntry.Assets.ApplyLoadedBgm`에서 캐시 히트 시 `onLoaded` 콜백 예외가 코루틴 바깥으로 전파될 수 있었음 → `try/catch` 예외 격리 적용.
+- 단위 테스트 2케이스 추가(C# 287 → 289개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 289/289, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

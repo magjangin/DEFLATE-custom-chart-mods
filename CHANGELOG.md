@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.6] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 커버·BGA 선별 플랫폼 독립 경로 분리 및 BGM 캐시 콜백 예외 격리
+- **`Core/SongAssetRules.cs`:** `CoverRank`/`BgaRank`가 `Path.GetFileNameWithoutExtension` 대신 `SplitFileNameAndExtension`(`\`·`/` 양쪽 지원)을 사용하도록 통합해 Linux 환경에서도 백슬래시 디렉터리명이 파일명 키워드로 오판되지 않게 하고, `FindByComposedName`에 `null`/빈 항목 가드를 추가했습니다.
+- **`Core/CustomSongEntry.Assets.cs`:** `ApplyLoadedBgm`의 `onLoaded` 콜백 호출을 `try/catch`로 격리해 캐시 히트 경로에서 콜백 예외로 코루틴이 중단되지 않도록 보강했습니다.
+
+### 테스트 & 품질
+- `SongAssetRulesTests`에 백슬래시 디렉터리 경로(`C:\cover_dir\photo.jpg`, `C:\pv_folder\clip.m4v`) 케이스 2건 추가(C# 단위 테스트 **289개**, `289/289` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.5] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
