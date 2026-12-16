@@ -89,36 +89,9 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         {
             if (targetType == null || string.IsNullOrEmpty(methodName)) return false;
 
-            const BindingFlags anyMethodFlags =
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-            bool checkParams = parameterTypes != null;
-
-            try
+            if (MemberLookup.HasMethodWithSignature(targetType, methodName, parameterTypes))
             {
-                for (Type t = targetType; t != null && t != typeof(object); t = t.BaseType)
-                {
-                    var methods = t.GetMethods(anyMethodFlags);
-                    for (int i = 0; i < methods.Length; i++)
-                    {
-                        var candidate = methods[i];
-                        if (!string.Equals(candidate.Name, methodName, StringComparison.Ordinal))
-                        {
-                            continue;
-                        }
-
-                        if (!checkParams || MatchesParameterTypes(candidate.GetParameters(), parameterTypes))
-                        {
-                            return true;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                string signature = FormatSignature(methodName, parameterTypes);
-                WarnOnce($"harmony_err:{targetType.FullName}:{signature}",
-                    $"[HarmonyGuard] '{targetType.Name}.{signature}' 탐색 중 예외 ({ex.GetType().Name}): {ex.Message}");
-                return false;
+                return true;
             }
 
             string missedSignature = FormatSignature(methodName, parameterTypes);
@@ -132,16 +105,6 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             return parameterTypes != null
                 ? $"{methodName}({string.Join(", ", Array.ConvertAll(parameterTypes, t => t?.Name ?? "null"))})"
                 : methodName;
-        }
-
-        private static bool MatchesParameterTypes(ParameterInfo[] parameters, Type[] expectedTypes)
-        {
-            if (parameters == null || parameters.Length != expectedTypes.Length) return false;
-            for (int i = 0; i < expectedTypes.Length; i++)
-            {
-                if (parameters[i].ParameterType != expectedTypes[i]) return false;
-            }
-            return true;
         }
 
         /// <summary>
@@ -222,7 +185,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (string.IsNullOrEmpty(name)) continue;
+                    if (string.IsNullOrEmpty(name) || string.Equals(name, directPropertyName, StringComparison.Ordinal)) continue;
                     if (TryReadMember(target, targetType, name, out T fallbackVal, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
@@ -297,7 +260,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (string.IsNullOrEmpty(name)) continue;
+                    if (string.IsNullOrEmpty(name) || string.Equals(name, directPropertyName, StringComparison.Ordinal)) continue;
                     if (TryWriteMember(target, targetType, name, value, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
@@ -373,7 +336,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (string.IsNullOrEmpty(name)) continue;
+                    if (string.IsNullOrEmpty(name) || string.Equals(name, methodName, StringComparison.Ordinal)) continue;
                     if (TryInvokeParameterlessMethod(target, targetType, name, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(methodName))
