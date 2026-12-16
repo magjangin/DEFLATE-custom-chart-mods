@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.0] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 버전 롤오버 규칙 자동화, 대형 파일 분할 및 BMS 일정 BPM 고속 경로
+- **`tools/bump_version.py` & `AGENTS.md`:** 패치 번호가 50에 도달·초과하면 마이너(중간) 버전을 올리고 패치를 0으로 롤오버하는 `next_version()`과 `--next` 옵션을 추가했습니다(`1.1.85` → `1.2.0`). `test_bump_version.py`에 롤오버 및 CLI `--next` 테스트 2건을 추가했습니다.
+- **대형 파일 분할(`02cc906`):** 600줄을 초과하던 `BmsParser.cs`, `CustomSongEntry.cs`, `InGameRhythmHooks.cs`, `SignatureDumper.cs`, `BmsParserTests.cs`를 기능별 partial 파일로 분리해 유지보수성을 높였습니다.
+- **BMS 타임라인 고속화(`1417db9`):** 변속·정지(`#BPMxx`/`#STOP`)가 없는 일정 BPM 차트용 고속 경로를 추가하고, 08/09 채널의 2자리·3자리 혼용 폭을 유연하게 지원합니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **282개**(`282/282`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `tools/check_hook_targets.py` 문제 0건, `tools/check_docs.py` 링크 유효.
+
 ## [1.1.85] - 2026-12-12
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
