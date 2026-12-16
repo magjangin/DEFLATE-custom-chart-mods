@@ -103,6 +103,21 @@ class BumpVersionTests(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertIn("CUSTOM_CHART_FOUNDATION.md", problems[0])
 
+    def test_next_version_rolls_over_minor_at_patch_limit(self):
+        self.assertEqual(bv.next_version("1.1.26"), "1.1.27")
+        self.assertEqual(bv.next_version("1.1.48"), "1.1.49")
+        self.assertEqual(bv.next_version("1.1.49"), "1.2.0")
+        self.assertEqual(bv.next_version("1.1.85"), "1.2.0")
+        self.assertEqual(bv.next_version("1.2.0"), "1.2.1")
+
+    def test_cli_next_rolls_over_and_increments_round(self):
+        _write(self.root, bv.MOD_CS, 'class DeflateMod {\n    public const string Version = "1.1.49";\n}\n', crlf=False)
+        rc = bv.main(["--next", "--date", "2026-12-16", "--root", self.root])
+        self.assertEqual(rc, 0)
+        state = bv.read_state(self.root)
+        self.assertEqual(state["DeflateMod.Version"], "1.2.0")
+        self.assertEqual(state["round:docs/README.md"], 26)
+
     def test_repository_versions_are_consistent(self):
         """실제 저장소: 코드 3곳·CHANGELOG·문서 마커·감사 기록이 모두 같은 버전이어야 한다."""
         self.assertEqual(bv.check(), [])
