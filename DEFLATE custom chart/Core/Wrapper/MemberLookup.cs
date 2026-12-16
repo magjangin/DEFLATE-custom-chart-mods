@@ -41,6 +41,53 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 m => !m.ContainsGenericParameters && m.GetParameters().Length == 0);
         }
 
+        private const BindingFlags AnyDeclaredMethodFlags =
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        /// <summary>
+        /// 상속 체인에서 지정한 이름·파라미터 시그니처와 일치하는 메서드 존재 여부를 예외 없이 검사합니다.
+        /// 파생 타입에서 <see cref="TypeLoadException"/> 등이 발생해도 기반 타입 탐색을 계속합니다.
+        /// </summary>
+        public static bool HasMethodWithSignature(Type targetType, string methodName, Type[] parameterTypes)
+        {
+            if (targetType == null || string.IsNullOrEmpty(methodName)) return false;
+            bool checkParams = parameterTypes != null;
+
+            for (Type t = targetType; t != null && t != typeof(object); t = t.BaseType)
+            {
+                MethodInfo[] methods;
+                try { methods = t.GetMethods(AnyDeclaredMethodFlags); }
+                catch { continue; }
+
+                for (int i = 0; i < methods.Length; i++)
+                {
+                    MethodInfo candidate = methods[i];
+                    if (candidate == null || !string.Equals(candidate.Name, methodName, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    if (!checkParams) return true;
+                    try
+                    {
+                        if (MatchesParameterTypes(candidate.GetParameters(), parameterTypes)) return true;
+                    }
+                    catch { }
+                }
+            }
+            return false;
+        }
+
+        private static bool MatchesParameterTypes(ParameterInfo[] parameters, Type[] expectedTypes)
+        {
+            if (parameters == null || parameters.Length != expectedTypes.Length) return false;
+            for (int i = 0; i < expectedTypes.Length; i++)
+            {
+                if (parameters[i].ParameterType != expectedTypes[i]) return false;
+            }
+            return true;
+        }
+
         private static T Find<T>(Type type, string name, Func<Type, T[]> getMembers, Func<T, bool> accept) where T : MemberInfo
         {
             if (type == null || string.IsNullOrEmpty(name)) return null;
@@ -63,12 +110,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         try { accepted = accept(member); }
                         catch { accepted = false; }
                         if (!accepted) continue;
+                        if (pass == 0) return member;
                         if (match == null) match = member;
                         count++;
                     }
 
-                    // 정확 일치는 한 타입에서 하나뿐(DeclaredOnly)이고, 대소문자 무시는 유일할 때만 채택한다.
-                    if (count == 1 || (pass == 0 && count > 1)) return match;
+                    // 대소문자 무시는 유일할 때만 채택한다.
+                    if (count == 1) return match;
                 }
             }
             return null;
