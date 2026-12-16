@@ -1657,3 +1657,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 282/282, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 95. 86차 심층 감사 기록 (2026-12-16, v1.2.1)
+
+범위: `Core/Bms/BmsParser.cs`, `Core/Bms/BmsParser.Header.cs` 숫자/헤더 파싱 할당 최적화 및 비정상 확장 헤더 진단 보강.
+
+**발견한 문제 & 적용한 변경**
+- `TryParseBmsDouble`이 매 호출 `.Trim().Trim('"', '\'').Trim()`으로 최대 3회 중간 문자열을 할당하고 있었음 → `TrimQuotesSpan(ReadOnlySpan<char>)` + Span 기반 `double.TryParse`로 전환해 정상 숫자에서 힙 할당 제거.
+- `TryExtractIndexedHeaderKeyValue`와 `BranchState.ReadKeyword`가 이미 대문자인 키워드·키에도 `ToUpperInvariant()`를 무조건 호출하고 있었음 → `ToUpperInvariantIfNeeded`로 교체.
+- `#BPMxx`/`#STOPxx`/`#STOP`에 0 이하 또는 비숫자 값이 들어오면 조용히 버려져 후속 `08`/`09` 채널에서 미정의 ID 경고로 오인되었음 → `chart.Warnings`에 파싱 실패 원인을 직접 기록하고 회귀 테스트 1건 추가(C# 282 → 283개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 283/283, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

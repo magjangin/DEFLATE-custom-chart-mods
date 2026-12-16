@@ -69,25 +69,36 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// 값 양끝의 따옴표는 벗기며, 무한대·NaN·그 밖의 문자는 실패입니다.
         /// </para>
         /// </summary>
+        private static ReadOnlySpan<char> TrimQuotesSpan(ReadOnlySpan<char> span)
+        {
+            span = span.Trim();
+            while (span.Length > 0 && (span[0] == '"' || span[0] == '\'')) span = span.Slice(1);
+            while (span.Length > 0 && (span[span.Length - 1] == '"' || span[span.Length - 1] == '\'')) span = span.Slice(0, span.Length - 1);
+            return span.Trim();
+        }
+
         internal static bool TryParseBmsDouble(string text, out double value)
         {
             value = 0.0;
             if (string.IsNullOrWhiteSpace(text)) return false;
-            string s = text.Trim().Trim('\"', '\'').Trim();
-            if (s.Length == 0) return false;
+            ReadOnlySpan<char> span = TrimQuotesSpan(text.AsSpan());
+            if (span.Length == 0) return false;
 
-            if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed))
+            if (double.TryParse(span, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed))
             {
                 value = parsed;
                 return true;
             }
 
-            int comma = s.IndexOf(',');
-            if (comma > 0 && comma == s.LastIndexOf(',') && s.IndexOf('.') < 0 &&
-                double.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && double.IsFinite(parsed))
+            int comma = span.IndexOf(',');
+            if (comma > 0 && comma == span.LastIndexOf(',') && span.IndexOf('.') < 0)
             {
-                value = parsed;
-                return true;
+                string replaced = span.ToString().Replace(',', '.');
+                if (double.TryParse(replaced, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && double.IsFinite(parsed))
+                {
+                    value = parsed;
+                    return true;
+                }
             }
             return false;
         }
@@ -388,7 +399,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 int end = 0;
                 while (end < line.Length && !char.IsWhiteSpace(line[end])) end++;
                 arg = end < line.Length ? line.Substring(end).Trim() : string.Empty;
-                return line.Substring(0, end).ToUpperInvariant();
+                return ToUpperInvariantIfNeeded(line.Substring(0, end));
             }
         }
 

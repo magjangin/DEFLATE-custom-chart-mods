@@ -362,5 +362,25 @@ namespace DEFLATE_custom_chart.Tests
             var chart = new BmsParser().Parse("#BPM 120\r\n#WAV01 a.wav\r\n#00016:01");
             Assert.Single(chart.Notes);
         }
+
+        [Fact]
+        public void 비정상_확장_BPM과_STOP_헤더는_경고를_남기고_무시된다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#BPM01 0",
+                "#BPM02 abc",
+                "#STOP01 -10",
+                "#STOP bad",
+                "#WAV01 a.wav",
+                "#00016:01");
+
+            Assert.Empty(chart.Header.BpmTable);
+            Assert.Empty(chart.Header.StopTable);
+            Assert.Contains(chart.Warnings, w => w.Contains("#BPM01"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#BPM02"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#STOP01"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#STOP:"));
+        }
     }
 }
