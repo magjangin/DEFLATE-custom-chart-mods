@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.18] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### SignatureDumper 디렉터리 생성 캐싱 및 문서 검사기 삭제 파일 방어
+- **`SignatureDumper/SignatureDumper.Writers.cs` & `Program.cs`:** 개별 `.cs` 출력 시 매 타입마다 `Directory.CreateDirectory`를 반복 호출하던 병목을 `HashSet<string>` 캐시로 제거하고, `AnalyzeMultiplayer`의 파일 읽기 예외를 파일 단위로 격리했습니다.
+- **`tools/check_docs.py` & `tools/test_bump_version.py`:** `git ls-files` 결과에서 작업 트리상 삭제된 파일을 걸러내도록 `os.path.isfile` 가드를 추가하고, `next_version`의 잘못된 `patch_limit` 경계 테스트를 보강했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.17] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
