@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.16] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 로딩·HUD·키 가이드 훅 스프라이트 생존 검사 및 중복 IL2CPP 조회 제거
+- **`Hooks/LoadingSceneHooks.cs`:** 커버 스프라이트 대입 전 `texture != null` 생존 검사와 동일 스프라이트 중복 대입 방지를 추가하고, 불필요한 `new HwaMetaInfo()` 폴백 할당을 제거했습니다.
+- **`Hooks/HUDHooks.cs` & `Hooks/KeyIndicatorHooks.cs`:** `cachedCover`와 `gameObject`의 중복 IL2CPP 프로퍼티 조회를 단일 로컬 변수로 정리하고, 이미 비활성화된 `Key_indicator`에 대한 중복 `SetActive(false)` 호출을 생략했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.15] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
