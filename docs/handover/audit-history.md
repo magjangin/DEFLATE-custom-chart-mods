@@ -1867,3 +1867,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 109. 100차 심층 감사 기록 (2026-12-16, v1.2.15)
+
+범위: `Hooks/SongInjectorHooks.cs`, `Hooks/SongListHooks.cs` 리플렉션 내성 통일 및 null·용량 점검.
+
+**발견한 문제 & 적용한 변경**
+- `SongInjectorHooks`: `createdBlocks` 초기 용량(`pending.Count`) 지정, `injectWatch.Stop()` 추가, `CreateTrackBlock` 오류 로그 `entry.Meta?.Title ?? entry.FolderName` null 안전성 통일.
+- `SongListHooks`: `GoToTrack` 디버그 훅의 `track.TrackTitle`/`track.uniqueID` 직접 접근을 `GetValueResilient`로 전환, 불필요한 `HwaMetaInfo` 폴백 할당 제거.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

@@ -112,7 +112,7 @@ namespace DEFLATE_custom_chart.Hooks
                     }
 
                     // 3) 남은 커스텀 곡마다 사본 생성 (커버 PNG 디코딩 포함 — 곡이 많을 때 지연의 대부분)
-                    var createdBlocks = new List<MainTrackListBlock>();
+                    var createdBlocks = new List<MainTrackListBlock>(pending.Count);
                     var injectWatch = System.Diagnostics.Stopwatch.StartNew();
 
                     foreach (var entry in pending)
@@ -120,6 +120,7 @@ namespace DEFLATE_custom_chart.Hooks
                         var cloneBlock = CreateTrackBlock(sourceBlock, sourceWrapper, entry);
                         if (cloneBlock != null) createdBlocks.Add(cloneBlock);
                     }
+                    injectWatch.Stop();
 
                     if (createdBlocks.Count == 0)
                     {
@@ -232,7 +233,7 @@ namespace DEFLATE_custom_chart.Hooks
                 var cloneBlock = Il2CppReflectionHelper.SafeCast<MainTrackListBlock>(cloneGO.GetComponent<MainTrackListBlock>());
                 if (cloneBlock == null)
                 {
-                    MelonLogger.Error($"[곡 목록 주입] '{entry.Meta.Title}' 사본에서 MainTrackListBlock 컴포넌트를 찾거나 캐스팅할 수 없습니다.");
+                    MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본에서 MainTrackListBlock 컴포넌트를 찾거나 캐스팅할 수 없습니다.");
                     UnityEngine.Object.Destroy(cloneGO);
                     return null;
                 }
@@ -268,7 +269,7 @@ namespace DEFLATE_custom_chart.Hooks
                 if (string.IsNullOrEmpty(newId) ||
                     string.Equals(newId, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
                 {
-                    MelonLogger.Error($"[곡 목록 주입] '{entry.Meta.Title}' 사본의 ID 확보 실패로 주입을 취소합니다.");
+                    MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본의 ID 확보 실패로 주입을 취소합니다.");
                     UnityEngine.Object.Destroy(cloneGO);
                     return null;
                 }
