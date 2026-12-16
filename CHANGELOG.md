@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.19] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 20연속 심층 감사(v1.2.0~v1.2.19) 마감 및 인수인계·문서 정합성 최종 정리
+- **`docs/handover/environment-and-build.md`:** `tools/bump_version.py --next` 패치 50 롤오버 규칙(`1.1.85` → `1.2.0`)을 릴리즈 문서에 반영했습니다.
+- **`docs/README.md` & `AGENTS.md`:** `dead-ends.md` 함정 개수 고정 표기(23가지)를 일반 표현으로 정비하고, `AGENTS.md`의 실기 확인 상태(마지막 실기 v1.1.4, v1.1.5~v1.2.19 오프라인 검증)와 인수인계 6대 항목 정합성을 최종 확인했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`, v1.1.85 대비 +10건) + Python 툴링 `unittest` **46개**(`46/46`, +2건) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 62개 링크 모두 유효.
+
 ## [1.2.18] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
