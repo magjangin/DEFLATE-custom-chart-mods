@@ -347,5 +347,14 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0, BmsDiagnostics.CountObjects(null, 0, 2));
             Assert.Equal(2, BmsDiagnostics.CountObjects("010002", 0, 2));
         }
+
+        [Fact]
+        public void TextDecoder_비율_헬퍼는_null과_빈_배열에서_0을_반환한다()
+        {
+            Assert.Equal(0.0, TextDecoder.OddRatioAsShiftJis(null));
+            Assert.Equal(0.0, TextDecoder.OddRatioAsShiftJis(Array.Empty<byte>()));
+            Assert.Equal(0.0, TextDecoder.OddRatioAsCp949(null));
+            Assert.Equal(0.0, TextDecoder.OddRatioAsCp949(Array.Empty<byte>()));
+        }
     }
 }
