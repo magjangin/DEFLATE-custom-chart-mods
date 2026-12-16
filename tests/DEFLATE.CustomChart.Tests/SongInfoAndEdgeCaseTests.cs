@@ -303,6 +303,7 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData("자켓.jpeg", 2)]
         [InlineData("bg01.png", 1)]
         [InlineData("photo.jpg", 0)]
+        [InlineData(@"C:\cover_dir\photo.jpg", 0)]
         [InlineData("readme.txt", 0)]
         public void CoverRank는_키워드와_확장자_우선순위를_정확히_매긴다(string fileName, int expected)
         {
@@ -314,6 +315,7 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData("bga.webm", 2)]
         [InlineData("영상.mov", 2)]
         [InlineData("clip.m4v", 1)]
+        [InlineData(@"C:\pv_folder\clip.m4v", 1)]
         [InlineData("music.ogg", 0)]
         public void BgaRank는_지원_비디오_확장자와_키워드_가중치를_정확히_판별한다(string fileName, int expected)
         {
