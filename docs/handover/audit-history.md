@@ -1924,3 +1924,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 113. 104차 심층 감사 기록 (2026-12-16, v1.2.19)
+
+범위: 20연속 심층 감사(`v1.2.0`~`v1.2.19`) 최종 마감, 전체 인수인계 문서·링크·버전 정책 정합성 검증.
+
+**발견한 문제 & 적용한 변경**
+- `docs/handover/environment-and-build.md`에 `bump_version.py --next` 패치 50 마이너 롤오버 규칙 반영.
+- `docs/README.md`의 `dead-ends.md` 고정 개수 표기(23가지 → 실제 24항목)를 일반 표현으로 정리.
+- `AGENTS.md` 실기 확인 상태(2026-12-16 기준, 마지막 실기 v1.1.4 / v1.1.5~v1.2.19 오프라인 검증) 갱신 및 인수인계 6대 필수 항목 점검 완료.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효. 인게임 실기는 미실행.
