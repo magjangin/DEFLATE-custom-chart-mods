@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.14] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### AssetManagerHooks 지연 IL2CPP 읽기 및 중복 프로퍼티 조회 제거
+- **`Hooks/AssetManagerHooks.cs`:** `EnforceCustomBgaUrl`에서 `LogLevel=0`일 때도 `player.gameObject.name`을 읽던 비용을 `ModLog.Verbose` 지연 보간 안으로 옮겼습니다.
+- `TrackAssetManager_LoadAudioClip_Patch`, `Panel_Result_GetPreviewClip_Patch`, `Panel_Result_Awake_Patch`의 중복 `Active`/`CustomBgmClip`/`CurrentMeta` 조회를 단일 로컬 변수로 정리했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.13] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
