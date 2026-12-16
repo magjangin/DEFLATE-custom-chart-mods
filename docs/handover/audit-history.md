@@ -1794,3 +1794,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 291/291, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 104. 95차 심층 감사 기록 (2026-12-16, v1.2.10)
+
+범위: `Core/SafePatcher.cs`, `Core/SmokeTest.cs`, `Core/ChartDiagnostics.cs` 업데이트 내성 및 스모크 판정 정확도 점검.
+
+**발견한 문제 & 적용한 변경**
+- `SafePatcher`의 `TryPrejitPatchMethods`/`WarnBrokenHelpers`/`FilterHarmonyPatchTypes`에서 `GetMethods`/`GetCustomAttributes`가 `TypeLoadException`을 던질 경우 패치 수집이나 헬퍼 검사가 중단될 수 있었음 → 타입별 `try/catch` 격리 추가.
+- `SmokeTest.ProbeInGame`이 `_injectedLaneEvents == chartNotes`만 검사해 드롭 노트가 있는 커스텀 곡에서 거짓 FAIL을 낼 수 있었음 → `_injectedLaneEvents + _injectedDropEvents` 합산 비교로 수정.
+- `ChartDiagnostics.DumpOnce` 시간 문자열 포맷에 `CultureInfo.InvariantCulture` 명시.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 291/291, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using Il2Cppdizzylab.castor;
 using MelonLoader;
@@ -68,7 +69,7 @@ namespace DEFLATE_custom_chart.Core
                     for (int j = 0; j < previewCount; j++)
                     {
                         if (j > 0) sbFirst.Append(", ");
-                        sbFirst.Append((s[j] / (double)rate).ToString("F2"));
+                        sbFirst.Append((s[j] / (double)rate).ToString("F2", CultureInfo.InvariantCulture));
                     }
 
                     string range = "-";

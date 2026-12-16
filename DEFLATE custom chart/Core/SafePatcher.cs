@@ -132,7 +132,18 @@ namespace DEFLATE_custom_chart.Core
             error = null;
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-            foreach (var method in patchType.GetMethods(flags))
+            MethodInfo[] methods;
+            try
+            {
+                methods = patchType.GetMethods(flags);
+            }
+            catch (Exception ex)
+            {
+                error = $"GetMethods → {ex.GetType().Name}: {ex.Message}";
+                return false;
+            }
+
+            foreach (var method in methods)
             {
                 if (!IsPatchMethod(method) || method.ContainsGenericParameters) continue;
                 try
@@ -184,7 +195,18 @@ namespace DEFLATE_custom_chart.Core
                         && InspectedCoreHelperNames.Contains(type.Name);
                     if (!isHooksClass && !isCoreHelper) continue;
 
-                    foreach (var method in type.GetMethods(flags))
+                    MethodInfo[] methods;
+                    try
+                    {
+                        methods = type.GetMethods(flags);
+                    }
+                    catch (Exception ex)
+                    {
+                        MelonLogger.Warning($"[SafePatcher] 헬퍼 '{type.Name}' 메서드 열거 실패: {ex.GetType().Name}: {ex.Message}");
+                        continue;
+                    }
+
+                    foreach (var method in methods)
                     {
                         if (method.ContainsGenericParameters || method.Name.IndexOf('<') >= 0) continue;
                         try
@@ -211,9 +233,17 @@ namespace DEFLATE_custom_chart.Core
             for (int i = 0; i < types.Length; i++)
             {
                 var t = types[i];
-                if (t != null && t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0)
+                if (t == null) continue;
+                try
                 {
-                    result.Add(t);
+                    if (t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0)
+                    {
+                        result.Add(t);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[SafePatcher] '{t.Name}' 패치 속성 검사 실패(건너뜀): {ex.GetType().Name}: {ex.Message}");
                 }
             }
             return result;
