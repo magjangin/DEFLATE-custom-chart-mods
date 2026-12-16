@@ -49,6 +49,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>데이터 부분에서 빈칸(00/000)이 아닌 오브젝트 수.</summary>
         internal static int CountObjects(string line, int start, int width)
         {
+            if (string.IsNullOrEmpty(line) || width <= 0 || start < 0) return 0;
             while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
             int count = 0;
             for (int i = start; i + width <= line.Length; i += width)
@@ -109,9 +110,17 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         private static string Describe(SortedDictionary<string, int> counts)
         {
-            var items = new List<string>(counts.Count);
-            foreach (var kv in counts) items.Add($"{kv.Key}: {kv.Value}개");
-            return JoinLimited(items);
+            var sb = new StringBuilder();
+            int shown = 0;
+            foreach (var kv in counts)
+            {
+                if (shown >= MaxKeysShown) break;
+                if (shown > 0) sb.Append(", ");
+                sb.Append(kv.Key).Append(": ").Append(kv.Value.ToString(CultureInfo.InvariantCulture)).Append("개");
+                shown++;
+            }
+            if (counts.Count > MaxKeysShown) sb.Append(" 외 ").Append((counts.Count - MaxKeysShown).ToString(CultureInfo.InvariantCulture)).Append("종");
+            return sb.ToString();
         }
 
         private static string JoinLimited(List<string> items)
