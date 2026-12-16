@@ -1839,3 +1839,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 107. 98차 심층 감사 기록 (2026-12-16, v1.2.13)
+
+범위: `Hooks/InGameRhythmHooks.LaneAndLineBar.cs`, `Hooks/InGameRhythmHooks.MediaAndPlayback.cs` null 방어 및 불필요 할당·IL2CPP 읽기 점검.
+
+**발견한 문제 & 적용한 변경**
+- `BuildBmsLaneEvents`/`BuildBmsLineBarEvents`에 `Notes`/`BarLines` null 가드 추가, 원본 라인바 0건 시 페이로드 분류 딕셔너리 3개 지연 할당, `DescribePayload`에 `InvariantCulture` 적용.
+- `PlayVideoWithOffset`에서 `player.url`을 `ModLog.Verbose` 바깥에서 무조건 읽고 있었음 → 지연 보간 내부로 이동해 `LogLevel=0`에서 불필요한 IL2CPP 호출 제거.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
