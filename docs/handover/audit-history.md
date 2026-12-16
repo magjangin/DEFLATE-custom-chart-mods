@@ -1672,3 +1672,19 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 283/283, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 96. 87차 심층 감사 기록 (2026-12-16, v1.2.2)
+
+범위: `Core/Bms/BmsParser.Timeline.cs`, `Core/Bms/BmsParser.LongNotes.cs` 타임라인 조회 버그·병목 및 롱노트 그룹 할당 점검.
+
+**발견한 문제 & 적용한 변경**
+- 3자리 `#WAV` 차트(`noteWidth=3`)에서 `BpmTable`/`StopTable` 키는 3자리(`"001"`)로 패딩 저장되는데, 2자리 `#00108:01`/`#00109:01` 채널 참조 시 `key = "01"` 그대로 조회해 미정의 BPM/STOP으로 누락되는 버그 발견 → `key.Length < noteWidth`일 때 `PadLeft(noteWidth, '0')` 적용 및 도달 불가 `has2` 스캔 dead branch 제거.
+- `CalculateTimeAtTick`이 매 노트·바라인 호출마다 `IsConstantBpmTimeline`을 재실행해 `BpmEvents`를 반복 스캔하던 병목 → `GenerateBarLines`/`GenerateNotes` 진입 시 1회만 판정해 `double? constantBpm`으로 전달.
+- `PairLongNotes`에 `#LNOBJ` 출현 사전 스캔을 추가해 미사용 차트의 `GroupSortedNotesByChannel` 할당 제거.
+- 회귀 테스트 1건 추가(C# 283 → 284개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 284/284, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
