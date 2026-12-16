@@ -89,7 +89,13 @@ namespace SignatureDumper
 
             foreach (var file in csFiles)
             {
-                string content = File.ReadAllText(file);
+                string content;
+                try { content = File.ReadAllText(file); }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"  [Skip] {Path.GetFileName(file)}: {ex.Message}");
+                    continue;
+                }
                 matchedInFile.Clear();
                 foreach (Match m in combinedPattern.Matches(content))
                 {
