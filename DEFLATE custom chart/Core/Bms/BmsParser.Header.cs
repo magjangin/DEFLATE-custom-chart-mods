@@ -34,9 +34,9 @@ namespace DEFLATE_custom_chart.Core.Bms
                 return false;
             }
 
-            string rawKey = line.Substring(prefixLength, keyLen).ToUpperInvariant();
+            string rawKey = ToUpperInvariantIfNeeded(line.Substring(prefixLength, keyLen));
             key = keyLen < noteWidth ? rawKey.PadLeft(noteWidth, '0') : rawKey;
-            value = line.Substring(spaceIdx).Trim().Trim('\"', '\'').Trim();
+            value = TrimQuotesSpan(line.AsSpan(spaceIdx)).ToString();
             return true;
         }
 
@@ -169,11 +169,16 @@ namespace DEFLATE_custom_chart.Core.Bms
                 if (line.Length > 5 && !char.IsWhiteSpace(line[5]))
                 {
                     // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
-                    if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr) &&
-                        TryParseBmsDouble(stopStr, out double exStop) &&
-                        double.IsFinite(exStop) && exStop > 0)
+                    if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr))
                     {
-                        chart.Header.StopTable[stopKey] = exStop;
+                        if (TryParseBmsDouble(stopStr, out double exStop) && double.IsFinite(exStop) && exStop > 0)
+                        {
+                            chart.Header.StopTable[stopKey] = exStop;
+                        }
+                        else
+                        {
+                            chart.Warnings.Add($"#STOP{stopKey}: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
+                        }
                     }
                 }
                 else
@@ -183,6 +188,10 @@ namespace DEFLATE_custom_chart.Core.Bms
                     if (TryParseBmsDouble(stopStr, out double defStop) && double.IsFinite(defStop) && defStop > 0)
                     {
                         chart.Header.StopTable["01".PadLeft(noteWidth, '0')] = defStop;
+                    }
+                    else if (!string.IsNullOrEmpty(stopStr))
+                    {
+                        chart.Warnings.Add($"#STOP: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
                     }
                 }
             }
@@ -196,11 +205,16 @@ namespace DEFLATE_custom_chart.Core.Bms
             else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && !char.IsWhiteSpace(line[4]))
             {
                 // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
-                if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr) &&
-                    TryParseBmsFloat(bpmStr, out float exBpm) &&
-                    float.IsFinite(exBpm) && exBpm > 0f)
+                if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr))
                 {
-                    chart.Header.BpmTable[bpmKey] = exBpm;
+                    if (TryParseBmsFloat(bpmStr, out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
+                    {
+                        chart.Header.BpmTable[bpmKey] = exBpm;
+                    }
+                    else
+                    {
+                        chart.Warnings.Add($"#BPM{bpmKey}: BPM 값 '{bpmStr}'이 올바르지 않아 무시됨");
+                    }
                 }
             }
         }
