@@ -1764,3 +1764,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 290/290, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 102. 93차 심층 감사 기록 (2026-12-16, v1.2.8)
+
+범위: `Core/HwaAssetManager.cs`, `Core/DeflateMod.cs`, `Core/ModLog.cs` 비동기 코루틴 예외 격리 및 로깅 일관성 점검.
+
+**발견한 문제 & 적용한 변경**
+- `HwaAssetManager.LoadCustomBgmForEntryCoroutine`의 `requireStillActive` 분기에서 `targetAudioSource` 조작 및 `onLoaded`/`onFailed` 콜백이 `try/catch` 없이 실행돼 씬 전환 중 파괴된 `AudioSource`에서 예외가 전파될 수 있었음 → 예외 격리 적용.
+- `ModLog.VerboseHandler`/`DebugHandler`가 현재 문화권을 따르고 있었음 → `CultureInfo.InvariantCulture` 전달로 통일.
+- `DeflateMod.OnSceneWasLoaded`의 `SmokeTest.StartSilence()` 호출에 `try/catch` 가드 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 290/290, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

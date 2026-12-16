@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using MelonLoader;
 
@@ -72,7 +73,7 @@ namespace DEFLATE_custom_chart.Core
             public VerboseHandler(int literalLength, int formattedCount, out bool shouldAppend)
             {
                 Enabled = shouldAppend = Level >= Detail;
-                _inner = Enabled ? new DefaultInterpolatedStringHandler(literalLength, formattedCount) : default;
+                _inner = Enabled ? new DefaultInterpolatedStringHandler(literalLength, formattedCount, CultureInfo.InvariantCulture) : default;
             }
 
             public void AppendLiteral(string value) => _inner.AppendLiteral(value);
@@ -94,7 +95,7 @@ namespace DEFLATE_custom_chart.Core
             public DebugHandler(int literalLength, int formattedCount, out bool shouldAppend)
             {
                 Enabled = shouldAppend = Level >= DebugLevel;
-                _inner = Enabled ? new DefaultInterpolatedStringHandler(literalLength, formattedCount) : default;
+                _inner = Enabled ? new DefaultInterpolatedStringHandler(literalLength, formattedCount, CultureInfo.InvariantCulture) : default;
             }
 
             public void AppendLiteral(string value) => _inner.AppendLiteral(value);
