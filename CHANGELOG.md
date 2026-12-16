@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.9] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 설정 실수 소수점 콤마 지원 및 ACF 파서 무정규식 최적화
+- **`Core/ModConfigParser.cs`:** `TryParseFloat`가 단일 콤마 소수점 표기(`0,8`)를 BMS 파서와 동일하게 허용하도록 개선하고, `SuggestKey`에 길이 차이 조기 가지치기를 추가해 불필요한 편집 거리 배열 할당을 줄였습니다.
+- **`Core/SteamManifestParser.cs`:** `ReadAcfValue`의 `Regex.Match`를 정적 `LineBreaks` 기반 무정규식 라인 스캐너로 교체해 정규식 컴파일 비용과 백트래킹 위험을 제거했습니다.
+
+### 테스트 & 품질
+- `ConfigAndWrapperTests`에 `ModConfigParser` 소수점 콤마 실수값 파싱 테스트 1건 추가(C# 단위 테스트 **291개**, `291/291` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.8] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
