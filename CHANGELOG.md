@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.12] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 인게임 드롭 노트 음수 샘플 클램프 및 숙주 트랙 원복 null 가드
+- **`Hooks/InGameRhythmHooks.cs`:** `ClearHostTrack`/`RestoreHostTracks`에 `track`/`mEventList`/`backup` null 가드를 추가하고, `PopulateCustomDropEvents`의 `bmsChart.Notes` null 가드와 음수 샘플 0 클램프를 보강했습니다.
+- `_summaryLaneCounts`를 대소문자 무시(`OrdinalIgnoreCase`)로 통일하고 요약 로그 숫자 포맷에 `CultureInfo.InvariantCulture`를 적용했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.11] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -1824,3 +1824,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 106. 97차 심층 감사 기록 (2026-12-16, v1.2.12)
+
+범위: `Hooks/InGameRhythmHooks.cs` 숙주 트랙 원복 null 방어, 드롭 노트 샘플 경계 및 요약 집계 점검.
+
+**발견한 문제 & 적용한 변경**
+- `ClearHostTrack`/`RestoreHostTracks`에 `track`/`mEventList`/`backup` null 가드 추가.
+- `PopulateCustomDropEvents`에 `bmsChart.Notes != null` 가드 및 음수 샘플 `0` 클램프 추가.
+- `_summaryLaneCounts`에 `StringComparer.OrdinalIgnoreCase`, `LogPlaySummaryOnce` 숫자 포맷에 `CultureInfo.InvariantCulture` 명시.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
