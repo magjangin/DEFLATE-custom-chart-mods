@@ -382,5 +382,22 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Contains(chart.Warnings, w => w.Contains("#STOP01"));
             Assert.Contains(chart.Warnings, w => w.Contains("#STOP:"));
         }
+        [Fact]
+        public void 삼자리_WAV_차트에서_두자리_08_09_채널_참조도_패딩으로_정상_매칭된다()
+        {
+            var chart = Parse(
+                "#BPM 60",
+                "#WAV001 hihat.wav",
+                "#BPM01 120",
+                "#STOP01 96",
+                "#00008:01",   // 길이 2 → width=2 → key "001"로 패딩 조회 → 120 BPM
+                "#00009:01",   // 길이 2 → width=2 → key "001"로 패딩 조회 → 1.0초 정지
+                "#00116:001"); // 1마디 시작 = 2.0 + 1.0 = 3.0초
+
+            Assert.Equal(3, chart.Header.NoteValueWidth);
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(3.0, note.TimeSeconds, 6);
+            Assert.DoesNotContain(chart.Warnings, w => w.Contains("정의가 없는"));
+        }
     }
 }
