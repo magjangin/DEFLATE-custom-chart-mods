@@ -253,7 +253,17 @@ namespace DEFLATE_custom_chart.Core
                 : (fromCache ? "캐시된 Custom BGM 즉시 적용" : "★ Custom BGM 주입 및 재생 성공 ★");
             ModLog.Verbose($"[커스텀 곡] {tag}: '{Meta.Title}' ➔ '{BgmClip.name}' ({BgmClip.length:F2}초)");
 
-            onLoaded?.Invoke(BgmClip);
+            if (onLoaded != null)
+            {
+                try
+                {
+                    onLoaded(BgmClip);
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Error($"[커스텀 곡] BGM 로드 콜백 예외 ('{Meta.Title}'): {ex.Message}");
+                }
+            }
         }
 
         public void ResetLoadedAssets()
