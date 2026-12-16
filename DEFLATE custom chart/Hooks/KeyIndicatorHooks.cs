@@ -20,9 +20,10 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 try
                 {
-                    if (__instance != null && __instance.gameObject != null)
+                    var go = __instance != null ? __instance.gameObject : null;
+                    if (go != null && go.activeSelf)
                     {
-                        __instance.gameObject.SetActive(false);
+                        go.SetActive(false);
                     }
                     ModLog.Verbose("[Key_indicator] 곡 시작 키 가이드 안내 UI 비활성화 완료.");
                     return false; // 원본 Start 애니메이션 실행 차단
