@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.5] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 난이도 범위 검증·열거형 변환 방어 및 래퍼 스프라이트 생존 가드
+- **`Core/Wrapper/ValueConversionHelper.cs`:** `TryResolveDifficultyIndex`가 유효 난이도 범위(`0..2`) 밖의 정수(`-1`, `99` 등)를 성공으로 돌려주지 않고 `false`로 폴백하도록 강화하고, `TryConvertEnum`의 `Enum.ToObject` 비정수 입력 예외를 내부 격리했습니다.
+- **`Core/Wrapper/CustomTrackWrapper.cs`:** `ApplyTo`에서 파괴된 텍스처를 가진 `CoverSprite` 주입을 막기 위해 `CoverSprite.texture != null` 생존 검사를 추가하고, `Description` 숫자 포맷에 `CultureInfo.InvariantCulture`를 적용했습니다.
+
+### 테스트 & 품질
+- `ConfigAndWrapperTests`에 난이도 범위 외 숫자 거부 및 비정수→Enum 거부 검증 보강(C# 단위 테스트 **287개**, `287/287` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.4] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using UnityEngine;
 using MelonLoader;
 using Il2Cppdizzylab.castor;
@@ -144,7 +145,8 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             EZ_Star = meta.EasyLevel;
             NM_Star = meta.NormalLevel;
             HD_Star = meta.HardLevel;
-            Description = $"BGA: {PVAuthor} | Chart: {ChartMaker} | Easy:{meta.EasyLevel} Normal:{meta.NormalLevel} Hard:{meta.HardLevel}";
+            Description = string.Format(CultureInfo.InvariantCulture, "BGA: {0} | Chart: {1} | Easy:{2} Normal:{3} Hard:{4}",
+                PVAuthor, ChartMaker, meta.EasyLevel, meta.NormalLevel, meta.HardLevel);
             if (customCover != null)
             {
                 CoverSprite = customCover;
@@ -177,7 +179,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             WriteBlockMember(targetBlock, targetObj, b => b.NM_TrackKore_Key = NM_KoreKey, "NM_TrackKore_Key", MemberFallbacks.TrackBlock.NmKoreKey, NM_KoreKey);
             WriteBlockMember(targetBlock, targetObj, b => b.HD_TrackKore_Key = HD_KoreKey, "HD_TrackKore_Key", MemberFallbacks.TrackBlock.HdKoreKey, HD_KoreKey);
 
-            if (CoverSprite != null)
+            if (CoverSprite != null && CoverSprite.texture != null)
             {
                 WriteBlockMember(targetBlock, targetObj, b => b.TrackCover = CoverSprite, "TrackCover", MemberFallbacks.TrackBlock.Cover, CoverSprite);
             }

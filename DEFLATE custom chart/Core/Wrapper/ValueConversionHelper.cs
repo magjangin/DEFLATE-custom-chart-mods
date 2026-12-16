@@ -21,8 +21,22 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 return false;
             }
 
-            converted = Enum.ToObject(enumType, value);
-            return true;
+            if (value is float || value is double || value is decimal)
+            {
+                converted = null;
+                return false;
+            }
+
+            try
+            {
+                converted = Enum.ToObject(enumType, value);
+                return true;
+            }
+            catch
+            {
+                converted = null;
+                return false;
+            }
         }
 
         internal static bool TryConvertValue<T>(object val, out T result)
@@ -113,7 +127,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
-            return TryConvertValue(rawDifficulty, out difficultyIndex);
+            if (TryConvertValue(rawDifficulty, out difficultyIndex) && difficultyIndex >= 0 && difficultyIndex <= 2)
+            {
+                return true;
+            }
+
+            difficultyIndex = 0;
+            return false;
         }
 
         internal static bool TryAdaptValueForTargetType(object value, Type memberType, out object adapted)
