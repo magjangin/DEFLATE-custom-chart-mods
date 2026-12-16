@@ -1910,3 +1910,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 112. 103차 심층 감사 기록 (2026-12-16, v1.2.18)
+
+범위: `SignatureDumper/` 및 `tools/` (`check_docs.py`, `bump_version.py`, `release.ps1`) 파일 I/O 병목 및 예외 방어 점검.
+
+**발견한 문제 & 적용한 변경**
+- `SignatureDumper.Writers.WriteIndividualFiles`가 수천 개 타입마다 `Directory.CreateDirectory`를 반복 호출하고 있었음 → `HashSet<string>` 디렉터리 캐시 적용, `Program.AnalyzeMultiplayer` 파일 읽기 예외 격리 추가.
+- `tools/check_docs.py`의 `list_markdown_files`가 미커밋 삭제 파일을 포함해 실패할 수 있었음 → `os.path.isfile` 필터 추가, `test_bump_version.py` `patch_limit <= 0` 경계 검증 추가.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

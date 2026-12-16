@@ -41,7 +41,7 @@ def list_markdown_files(root=ROOT):
     """저장소의 Markdown 파일 상대 경로 목록 (git이 있으면 추적 파일만)."""
     try:
         out = subprocess.run(["git", "ls-files", "-z", "--", "*.md"], cwd=root, capture_output=True, check=True)
-        files = [p for p in out.stdout.decode("utf-8").split("\0") if p]
+        files = [p for p in out.stdout.decode("utf-8").split("\0") if p and os.path.isfile(os.path.join(root, p))]
         if files:
             return sorted(files)
     except (OSError, subprocess.CalledProcessError):

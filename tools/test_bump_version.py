@@ -109,6 +109,8 @@ class BumpVersionTests(unittest.TestCase):
         self.assertEqual(bv.next_version("1.1.49"), "1.2.0")
         self.assertEqual(bv.next_version("1.1.85"), "1.2.0")
         self.assertEqual(bv.next_version("1.2.0"), "1.2.1")
+        with self.assertRaises(ValueError):
+            bv.next_version("1.2.0", patch_limit=0)
 
     def test_cli_next_rolls_over_and_increments_round(self):
         _write(self.root, bv.MOD_CS, 'class DeflateMod {\n    public const string Version = "1.1.49";\n}\n', crlf=False)

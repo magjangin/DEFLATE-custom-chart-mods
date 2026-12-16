@@ -21,12 +21,16 @@ namespace SignatureDumper
                 Directory.Delete(decompileDir, true);
             }
             Directory.CreateDirectory(decompileDir);
+            var createdDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { decompileDir };
 
             foreach (var info in infos)
             {
                 string nsPath = info.Namespace == "<global>" || string.IsNullOrEmpty(info.Namespace) ? "Global" : info.Namespace.Replace('.', Path.DirectorySeparatorChar);
                 string targetDir = Path.Combine(decompileDir, nsPath);
-                Directory.CreateDirectory(targetDir);
+                if (createdDirs.Add(targetDir))
+                {
+                    Directory.CreateDirectory(targetDir);
+                }
 
                 // 중첩 타입은 바깥 타입 이름을 붙인다 (예: 클래스마다 있는 __c 가 한 파일에 덮어써지는 것 방지)
                 string baseName = info.RawTypeName ?? info.Name;
