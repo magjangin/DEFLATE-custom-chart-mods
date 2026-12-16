@@ -99,7 +99,9 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         private static ReadOnlySpan<char> GetFileNameWithoutExtensionSpan(string path)
         {
-            ReadOnlySpan<char> fileName = Path.GetFileName(path.AsSpan());
+            ReadOnlySpan<char> span = path.AsSpan();
+            int sep = span.LastIndexOfAny('\\', '/');
+            ReadOnlySpan<char> fileName = sep >= 0 ? span.Slice(sep + 1) : span;
             int dot = fileName.LastIndexOf('.');
             return dot >= 0 ? fileName.Slice(0, dot) : fileName;
         }
