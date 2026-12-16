@@ -26,7 +26,7 @@ namespace DEFLATE_custom_chart.Hooks
                     null);
                 if (gd == null) return null;
 
-                var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
+                var meta = HwaAssetManager.CurrentMeta;
 
                 var customCover = HwaAssetManager.LoadCoverSprite();
                 int diffIdx = HwaAssetManager.ReadGameDataDifficulty(gd);
@@ -90,7 +90,7 @@ namespace DEFLATE_custom_chart.Hooks
                     null);
                 if (diffStarsCtrl != null) HwaAssetManager.SafeGenerateStarImages(diffStarsCtrl, targetStar);
 
-                if (customCover != null)
+                if (customCover != null && customCover.texture != null)
                 {
                     var coverImg = Il2CppReflectionHelper.GetValueResilient<Image>(
                         instance,
@@ -98,7 +98,7 @@ namespace DEFLATE_custom_chart.Hooks
                         "NowTrackCover",
                         MemberFallbacks.LoadingUi.Cover,
                         null);
-                    if (coverImg != null) coverImg.sprite = customCover;
+                    if (coverImg != null && coverImg.sprite != customCover) coverImg.sprite = customCover;
 
                     var coverBgImg = Il2CppReflectionHelper.GetValueResilient<Image>(
                         instance,
@@ -106,7 +106,7 @@ namespace DEFLATE_custom_chart.Hooks
                         "NowTrackCover_bg",
                         MemberFallbacks.LoadingUi.CoverBg,
                         null);
-                    if (coverBgImg != null) coverBgImg.sprite = customCover;
+                    if (coverBgImg != null && coverBgImg.sprite != customCover) coverBgImg.sprite = customCover;
                 }
 
                 ModLog.Verbose($"[로딩 씬 커스텀 UI 주입] 제목: '{meta.Title}' | 아티스트: '{meta.Artist}' | 매퍼: '{meta.ChartAuthor}' | BGA: '{meta.BgaAuthor}' | 난이도: {diffIdx}(★{targetStar}) | 앨범: '{meta.Album}'");
@@ -154,7 +154,7 @@ namespace DEFLATE_custom_chart.Hooks
                     }
                     if (gd == null) return;
 
-                    var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
+                    var meta = HwaAssetManager.CurrentMeta;
                     string trackTitle = Il2CppReflectionHelper.GetValueResilient(
                         gd,
                         () => gd.NowTrackTitle,
