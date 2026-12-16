@@ -1881,3 +1881,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 110. 101차 심층 감사 기록 (2026-12-16, v1.2.16)
+
+범위: `Hooks/LoadingSceneHooks.cs`, `Hooks/HUDHooks.cs`, `Hooks/KeyIndicatorHooks.cs` 스프라이트 생존 가드 및 IL2CPP 프로퍼티 중복 조회 점검.
+
+**발견한 문제 & 적용한 변경**
+- `LoadingSceneHooks`: `customCover.texture != null` 생존 검사 및 동일 스프라이트 중복 대입 방지, 불필요한 `new HwaMetaInfo()` 폴백 제거.
+- `HUDHooks`: `cachedCover` 중복 조회 단일화.
+- `KeyIndicatorHooks`: `gameObject` 단일 조회 및 `go.activeSelf` 확인 후 비활성화.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
