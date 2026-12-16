@@ -1779,3 +1779,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 290/290, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 103. 94차 심층 감사 기록 (2026-12-16, v1.2.9)
+
+범위: `Core/ModConfig.cs`, `Core/ModConfigParser.cs`, `Core/GameCompat.cs`, `Core/SteamManifestParser.cs` 파싱 일관성 및 정규식 비용 점검.
+
+**발견한 문제 & 적용한 변경**
+- `ModConfigParser.TryParseFloat`가 BMS 파서와 달리 소수점 콤마(`0,8`)를 거부하고 있었음 → 단일 콤마·마침표 없음 허용 추가, `SuggestKey`에 길이 차 조기 가지치기 추가.
+- `SteamManifestParser.ReadAcfValue`가 매 호출 `Regex.Match`로 동적 패턴을 컴파일하고 있었음 → 정적 `LineBreaks` 기반 무정규식 인덱스 스캐너로 교체.
+- 단위 테스트 1건 추가(C# 290 → 291개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 291/291, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
