@@ -77,8 +77,10 @@ namespace DEFLATE_custom_chart.Hooks
                         var track = __instance.tracks[trackIndex];
                         if (track != null)
                         {
+                            string title = Il2CppReflectionHelper.GetValueResilient(track, () => track.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
+                            string id = Il2CppReflectionHelper.GetValueResilient(track, () => track.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
                             string coverName = track.TrackCover != null ? track.TrackCover.name : "null";
-                            ModLog.Debug($"[곡 목록 커서 이동] 인덱스: {trackIndex} | 제목: '{track.TrackTitle}' (ID: {track.uniqueID}) | 자켓: '{coverName}'");
+                            ModLog.Debug($"[곡 목록 커서 이동] 인덱스: {trackIndex} | 제목: '{title}' (ID: {id}) | 자켓: '{coverName}'");
                         }
                     }
                 }
@@ -193,7 +195,7 @@ namespace DEFLATE_custom_chart.Hooks
                     var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(__instance, () => __instance.gameData, "gameData", MemberFallbacks.LoadingUi.GameData, null);
                     if (isTargetTrack && gd != null)
                     {
-                        var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
+                        var meta = HwaAssetManager.CurrentMeta;
                         var customCover = HwaAssetManager.LoadCoverSprite();
                         int targetStar = meta.GetLevelForDifficulty(HwaAssetManager.ReadGameDataDifficulty(gd));
 
@@ -231,8 +233,7 @@ namespace DEFLATE_custom_chart.Hooks
         private static int GetTargetStarCount(DiffCtrl diffCtrl, out int diffIdx)
         {
             diffIdx = ReadDiffCtrlDifficulty(diffCtrl);
-            var meta = HwaAssetManager.CurrentMeta ?? new HwaAssetManager.HwaMetaInfo();
-            return meta.GetLevelForDifficulty(diffIdx);
+            return HwaAssetManager.CurrentMeta.GetLevelForDifficulty(diffIdx);
         }
 
         private static void ApplyCustomDiffDisplay(DiffCtrl diffCtrl, bool logUpdate = false)
