@@ -91,7 +91,10 @@ namespace DEFLATE_custom_chart.Core
         private static bool TryComposePair(char previous, char c, out char composed)
         {
             composed = '\0';
+            // 결합 가능 문자(결합 부호 U+0300~036F, 한글 중·종성 자모 U+1161~11C2, 가나 탁점 U+3099/309A) 외
+            // 일반 ASCII·완성형 한글·한자·가나는 즉시 반환한다.
             if (c < 0x0300) return false;
+            if (c > 0x309A) return false;
 
             if (c >= VowelBase && c < VowelBase + VowelCount)
             {
