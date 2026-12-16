@@ -303,8 +303,9 @@ namespace DEFLATE_custom_chart.Core
                 var activeChart = HwaAssetManager.GetLoadedBmsChart(currentDiff) ?? HwaAssetManager.LoadedBmsChart;
                 bool hasChart = activeChart != null;
                 int chartNotes = hasChart && activeChart.Notes != null ? activeChart.Notes.Count : 0;
-                // 노트 하나는 정확히 한 레인에만 들어가야 한다(하이햇/킥·스네어 양쪽 복제 회귀 검사).
-                bool notesOk = !hasChart || (_injectedLaneEvents > 0 && _injectedLaneEvents == chartNotes);
+                // 노트 하나는 정확히 한 레인(또는 드롭)에만 들어가야 한다(하이햇/킥·스네어 양쪽 복제 회귀 검사).
+                int totalInjectedNotes = _injectedLaneEvents + _injectedDropEvents;
+                bool notesOk = !hasChart || (totalInjectedNotes > 0 && totalInjectedNotes == chartNotes);
                 int allNoteCount = -1;
                 try { allNoteCount = controller.AllNoteCount; } catch { }
                 var vp = controller.videoPlayer;

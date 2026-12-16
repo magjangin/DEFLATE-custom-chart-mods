@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.10] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### SafePatcher 타입 로드 예외 격리 및 스모크 테스트 드롭 노트 집계 버그 수정
+- **`Core/SafePatcher.cs`:** `TryPrejitPatchMethods`, `WarnBrokenHelpers`, `FilterHarmonyPatchTypes`의 `GetMethods`/`GetCustomAttributes` 호출을 타입별 `try/catch`로 감싸 게임 업데이트로 특정 타입 로드가 깨져도 나머지 패치 수집과 헬퍼 검사가 중단되지 않도록 내성을 강화했습니다.
+- **`Core/SmokeTest.cs` & `Core/ChartDiagnostics.cs`:** 드롭 노트가 포함된 커스텀 차트에서 `_injectedLaneEvents`만 비교해 거짓 FAIL이 발생하던 문제를 `_injectedLaneEvents + _injectedDropEvents` 합산으로 수정하고, `ChartDiagnostics.DumpOnce`의 시간 포맷에 `CultureInfo.InvariantCulture`를 적용했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **291개**(`291/291`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.9] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
