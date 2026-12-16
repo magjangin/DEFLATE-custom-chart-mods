@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.15] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 곡 목록 훅 리플렉션 내성 통일 및 주입 루프 용량·null 안전성 보강
+- **`Hooks/SongInjectorHooks.cs`:** 사본 생성 리스트 초기 용량(`pending.Count`) 지정, `injectWatch.Stop()` 정밀화, `CreateTrackBlock` 오류 로그의 `entry.Meta?.Title ?? entry.FolderName` null 방어를 통일했습니다.
+- **`Hooks/SongListHooks.cs`:** `GoToTrack` 디버그 훅의 `TrackTitle`/`uniqueID` 직접 접근을 `Il2CppReflectionHelper.GetValueResilient`로 통일하고, 불필요한 `new HwaMetaInfo()` 폴백 할당을 제거했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.14] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
