@@ -357,7 +357,21 @@ namespace DEFLATE_custom_chart.Core
 
         internal static bool TryParseFloat(string val, out float result)
         {
-            return float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && float.IsFinite(result);
+            result = 0f;
+            if (string.IsNullOrWhiteSpace(val)) return false;
+            if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed) && float.IsFinite(parsed))
+            {
+                result = parsed;
+                return true;
+            }
+            int comma = val.IndexOf(',');
+            if (comma > 0 && comma == val.LastIndexOf(',') && val.IndexOf('.') < 0 &&
+                float.TryParse(val.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && float.IsFinite(parsed))
+            {
+                result = parsed;
+                return true;
+            }
+            return false;
         }
 
         internal static bool TryParseFlexibleBool(string input, out bool result)
@@ -388,6 +402,7 @@ namespace DEFLATE_custom_chart.Core
             string lower = key.ToLowerInvariant();
             foreach (var known in KnownKeys)
             {
+                if (Math.Abs(lower.Length - known.Length) >= bestDistance) continue;
                 int d = EditDistance(lower, known.ToLowerInvariant());
                 if (d < bestDistance) { bestDistance = d; best = known; }
             }
