@@ -305,8 +305,7 @@ namespace DEFLATE_custom_chart.Hooks
                         HwaAssetManager.ApplyCustomBga(player, false, muteAudio: true);
                     }
 
-                    string playerUrl = player != null ? player.url : "null";
-                    ModLog.Verbose($"[인게임 BGA 동기화 재생] Offset: {HookArgs.FirstValue(__args, 0f)}초 | URL: '{playerUrl}'");
+                    ModLog.Verbose($"[인게임 BGA 동기화 재생] Offset: {HookArgs.FirstValue(__args, 0f)}초 | URL: '{(player != null ? player.url : "null")}'");
                 }
                 catch (Exception ex)
                 {
