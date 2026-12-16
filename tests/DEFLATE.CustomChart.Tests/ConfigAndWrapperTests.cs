@@ -280,6 +280,9 @@ namespace DEFLATE_custom_chart.Tests
 
             Assert.False(ValueConversionHelper.TryResolveDifficultyIndex(null, out _));
             Assert.False(ValueConversionHelper.TryResolveDifficultyIndex("unknown", out _));
+            Assert.False(ValueConversionHelper.TryResolveDifficultyIndex(-1, out _));
+            Assert.False(ValueConversionHelper.TryResolveDifficultyIndex(99, out _));
+            Assert.False(ValueConversionHelper.TryAdaptValueForTargetType(1.5, typeof(SampleMode), out _));
         }
     }
 
