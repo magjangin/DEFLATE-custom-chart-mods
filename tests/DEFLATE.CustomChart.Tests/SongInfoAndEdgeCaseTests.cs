@@ -414,5 +414,13 @@ namespace DEFLATE_custom_chart.Tests
             var info = SongInfoParser.Parse(new[] { "sub_title : [Another]" });
             Assert.Equal("[Another]", info.SubTitle);
         }
+
+        [Fact]
+        public void 차트_파일명_난이도_판별은_백슬래시_디렉터리명을_무시한다()
+        {
+            Assert.Equal(2, SongInfoParser.DetectChartDifficultyFromFileName(@"C:\easy_pack\song_hard.bms"));
+            Assert.Equal(1, SongInfoParser.DetectChartDifficultyFromFileName("hard_dir/track_nm.bme"));
+            Assert.Equal(-1, SongInfoParser.DetectChartDifficultyFromFileName(@"C:\hard_dir\chart.bms"));
+        }
     }
 }
