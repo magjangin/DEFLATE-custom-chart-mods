@@ -93,7 +93,14 @@ namespace DEFLATE_custom_chart.Hooks
                 if (ShouldBlockSave())
                 {
                     ModLog.Verbose($"[BlockSave] {shortName} 차단 (커스텀/블록세이브)");
-                    HookArgs.First<Il2CppSystem.Action<bool, string>>(args)?.Invoke(false, "Blocked by BlockSave");
+                    try
+                    {
+                        HookArgs.First<Il2CppSystem.Action<bool, string>>(args)?.Invoke(false, "Blocked by BlockSave");
+                    }
+                    catch (Exception cbEx)
+                    {
+                        ModLog.Debug($"[{fullMethodName}] 차단 콜백 예외 생략: {cbEx.Message}");
+                    }
                     return false;
                 }
             }
@@ -275,8 +282,8 @@ namespace DEFLATE_custom_chart.Hooks
                     int noteTypeId = ValueConversionHelper.TryConvertValue(rawNoteType, out int parsedType) ? parsedType : 0;
 
                     int seed = cfg.NoteSpeedChaosPerLane
-                        ? (noteTypeId + 100)
-                        : (__instance.Note_Index + noteTypeId * 1000);
+                        ? unchecked(noteTypeId + 100)
+                        : unchecked(__instance.Note_Index + noteTypeId * 1000);
 
                     float speedMultiplier = DeterministicFloat01(seed) * (maxSpeed - minSpeed) + minSpeed;
                     if (speedMultiplier <= 0f) speedMultiplier = 1.0f;
@@ -389,7 +396,7 @@ namespace DEFLATE_custom_chart.Hooks
                     float swayOffset = MathF.Sin(progress * cfg.NoteSwayAngularFreq)
                         * cfg.NoteSwayAmplitude
                         * dampingFactor;
-                    if (!float.IsFinite(swayOffset)) return;
+                    if (swayOffset == 0f || !float.IsFinite(swayOffset)) return;
 
                     var tr = __instance.transform;
                     if (tr == null) return;
