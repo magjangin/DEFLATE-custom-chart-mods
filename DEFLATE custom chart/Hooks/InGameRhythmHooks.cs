@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using MelonLoader;
 using HarmonyLib;
 using Il2Cppdizzylab.castor;
@@ -59,7 +60,7 @@ namespace DEFLATE_custom_chart.Hooks
         private static bool _clipMissingWarned;
 
         // 곡당 한 줄 요약(LogLevel 0에서도 기록)용 집계. 하이햇/킥·스네어 레인이 같은 슬롯을 공유하므로 슬롯 단위로 덮어쓴다.
-        private static readonly Dictionary<string, int> _summaryLaneCounts = new Dictionary<string, int>();
+        private static readonly Dictionary<string, int> _summaryLaneCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private static int _summaryBarLines;
         private static int _summaryTimelineRate;
         private static bool _summaryLogged;
@@ -96,7 +97,7 @@ namespace DEFLATE_custom_chart.Hooks
             var chart = HwaAssetManager.GetLoadedBmsChart(diff);
             string diffName = diff == 0 ? "Easy" : (diff == 2 ? "Hard" : "Normal");
             var clip = instance != null && instance.audioCom != null ? instance.audioCom.clip : null;
-            string Lane(string id) => _summaryLaneCounts.TryGetValue(id, out int c) ? c.ToString() : "-";
+            string Lane(string id) => _summaryLaneCounts.TryGetValue(id, out int c) ? c.ToString(CultureInfo.InvariantCulture) : "-";
             int chartNotes = chart?.Notes != null ? chart.Notes.Count : 0;
             string chartPart = chart == null
                 ? "BMS 없음(테스트 노트)"
@@ -148,8 +149,9 @@ namespace DEFLATE_custom_chart.Hooks
 
         private static void ClearHostTrack(KoreographyTrackBase track)
         {
+            if (track == null) return;
             var events = track.mEventList;
-            if (events.Count == 0) return; // 재시작: 이미 비웠고 원래 내용은 보관돼 있다
+            if (events == null || events.Count == 0) return; // 재시작: 이미 비웠고 원래 내용은 보관돼 있다
 
             bool alreadySaved = false;
             foreach (var saved in _clearedHostTracks)
@@ -171,6 +173,7 @@ namespace DEFLATE_custom_chart.Hooks
             int restored = 0;
             foreach (var (track, backup) in _clearedHostTracks)
             {
+                if (track == null || backup == null) continue;
                 try
                 {
                     var events = track.mEventList;
@@ -422,14 +425,15 @@ namespace DEFLATE_custom_chart.Hooks
             instance.nextDropEventIdx = 0;
 
             var bmsChart = GetActiveChartForGame(instance);
-            if (bmsChart != null && bmsChart.Notes.Count > 0 && instance.dropEventSamples != null)
+            if (bmsChart != null && bmsChart.Notes != null && bmsChart.Notes.Count > 0 && instance.dropEventSamples != null)
             {
                 var dropNotes = bmsChart.GetNotesForLane(BmsLaneMapper.Drop);
                 int targetSampleRate = TimelineSampleRate(koreo ?? instance.playingKoreo, bmsChart);
                 for (int i = 0; i < dropNotes.Count; i++)
                 {
                     var n = dropNotes[i];
-                    instance.dropEventSamples.Add(ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate));
+                    int sample = ResolveSamplePosition(n.TimeSeconds, n.SamplePosition, bmsChart.SampleRate, targetSampleRate);
+                    instance.dropEventSamples.Add(sample < 0 ? 0 : sample);
                 }
                 _summaryLaneCounts[BmsLaneMapper.Drop] = instance.dropEventSamples.Count;
                 SmokeTest.RecordDropInjection(instance.dropEventSamples.Count);
