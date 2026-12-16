@@ -1719,3 +1719,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 287/287, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 99. 90차 심층 감사 기록 (2026-12-16, v1.2.5)
+
+범위: `Core/Wrapper/CustomTrackWrapper.cs`, `Core/Wrapper/HookArgs.cs`, `Core/Wrapper/ValueConversionHelper.cs` 타입 변환 경계 및 Unity 에셋 생존 가드 점검.
+
+**발견한 문제 & 적용한 변경**
+- `ValueConversionHelper.TryResolveDifficultyIndex`가 `-1`·`99` 등 `0..2` 범위 외 정수도 `true`로 반환해 호출측 기본 난이도 폴백이 동작하지 않을 수 있었음 → `0 <= idx <= 2` 범위 검증 추가, `TryConvertEnum`의 `Enum.ToObject` 예외를 내부 격리.
+- `CustomTrackWrapper.ApplyTo`가 `CoverSprite != null`만 확인해 텍스처가 해제된 스프라이트를 주입할 위험이 있었음 → `CoverSprite.texture != null` 생존 검사 추가 및 `Description`에 `InvariantCulture` 적용.
+- `ConfigAndWrapperTests`에 경계 검증 단언 3건 보강(C# 287/287).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 287/287, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
