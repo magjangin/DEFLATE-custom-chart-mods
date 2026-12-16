@@ -89,21 +89,36 @@ namespace DEFLATE_custom_chart.Core
             string wanted = TextNormalizer.Compose(fileName);
             foreach (string file in files)
             {
+                if (string.IsNullOrEmpty(file)) continue;
                 string name = TextNormalizer.Compose(LastPathSegment(file.AsSpan()).ToString());
                 if (string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) return file;
             }
             return null;
         }
 
+        private static void SplitFileNameAndExtension(ReadOnlySpan<char> path, out ReadOnlySpan<char> nameWithoutExt, out ReadOnlySpan<char> ext)
+        {
+            ReadOnlySpan<char> fileName = LastPathSegment(path);
+            int dot = fileName.LastIndexOf('.');
+            if (dot >= 0)
+            {
+                nameWithoutExt = fileName.Slice(0, dot);
+                ext = fileName.Slice(dot);
+            }
+            else
+            {
+                nameWithoutExt = fileName;
+                ext = ReadOnlySpan<char>.Empty;
+            }
+        }
+
         /// <summary>커버 후보 순위: 이름에 커버 키워드가 있는 PNG/JPG = 2, 그 외 PNG = 1, 그 외(JPG) = 0(후보 아님).</summary>
         public static int CoverRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            ReadOnlySpan<char> pathSpan = TextNormalizer.Compose(path).AsSpan();
-            ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
+            SplitFileNameAndExtension(TextNormalizer.Compose(path).AsSpan(), out ReadOnlySpan<char> name, out ReadOnlySpan<char> ext);
             if (!IsSupportedImageExtensionSpan(ext)) return 0;
 
-            ReadOnlySpan<char> name = Path.GetFileNameWithoutExtension(pathSpan);
             foreach (var kw in CoverKeywords)
             {
                 if (name.IndexOf(kw.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0) return 2;
@@ -115,8 +130,7 @@ namespace DEFLATE_custom_chart.Core
         public static int BgaRank(string path)
         {
             if (string.IsNullOrEmpty(path)) return 0;
-            ReadOnlySpan<char> pathSpan = TextNormalizer.Compose(path).AsSpan();
-            ReadOnlySpan<char> ext = Path.GetExtension(pathSpan);
+            SplitFileNameAndExtension(TextNormalizer.Compose(path).AsSpan(), out ReadOnlySpan<char> name, out ReadOnlySpan<char> ext);
             if (ext.IsEmpty) return 0;
 
             bool isSupported = ext.Equals(".mp4".AsSpan(), StringComparison.OrdinalIgnoreCase) ||
@@ -125,7 +139,6 @@ namespace DEFLATE_custom_chart.Core
                                ext.Equals(".m4v".AsSpan(), StringComparison.OrdinalIgnoreCase);
             if (!isSupported) return 0;
 
-            ReadOnlySpan<char> name = Path.GetFileNameWithoutExtension(pathSpan);
             foreach (var kw in BgaKeywords)
             {
                 if (name.IndexOf(kw.AsSpan(), StringComparison.OrdinalIgnoreCase) >= 0) return 2;
