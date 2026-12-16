@@ -1896,3 +1896,17 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 111. 102차 심층 감사 기록 (2026-12-16, v1.2.17)
+
+범위: `Hooks/NoteHooks.cs` 클라우드 세이브 차단 안전성 및 핫패스 최적화 점검.
+
+**발견한 문제 & 적용한 변경**
+- `BlockCloudCallbackPrefix`에서 콜백 `Invoke`가 예외를 던지면 바깥 `catch`가 `return true`를 반환해 클라우드 저장 차단이 풀릴 위험이 있었음 → 내부 `try/catch`로 콜백 예외 격리 후 항상 `return false` 보장.
+- `UpdateNotePosition`에서 `swayOffset == 0f`일 때 불필요한 `localPosition` IL2CPP 왕복 생략, `NoteSpeedChaos` 시드 계산에 `unchecked` 명시.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

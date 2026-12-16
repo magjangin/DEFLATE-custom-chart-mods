@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.17] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 클라우드 세이브 차단 콜백 예외 격리 및 NoteSway 0-오프셋 핫패스 최적화
+- **`Hooks/NoteHooks.cs`:** `BlockCloudCallbackPrefix`에서 게임 콜백 호출이 예외를 던져 바깥 `catch → return true`로 낙하해 원본 클라우드 업로드가 실행되는 가능성을 차단하기 위해 콜백 호출을 내부 `try/catch`로 격리했습니다.
+- `NoteObject_UpdateNotePosition_Patch`에서 `swayOffset == 0f`일 때 불필요한 `transform.localPosition` IL2CPP 읽기/쓰기를 건너뛰도록 최적화하고, `NoteSpeedChaos` 시드 계산에 `unchecked`를 명시했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.16] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
