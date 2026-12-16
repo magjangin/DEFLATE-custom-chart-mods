@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.8] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 프리뷰 BGM 코루틴 예외 격리 및 보간 로그 문화권 통일
+- **`Core/HwaAssetManager.cs`:** `LoadCustomBgmForEntryCoroutine`의 `requireStillActive` 경로에서 `AudioSource` 재생 적용과 `onLoaded`/`onFailed` 콜백을 `try/catch`로 격리해 씬 전환 중 파괴된 `AudioSource`로 인한 코루틴 중단을 방지했습니다.
+- **`Core/ModLog.cs` & `Core/DeflateMod.cs`:** `VerboseHandler`/`DebugHandler`에 `CultureInfo.InvariantCulture`를 적용해 로캘과 무관한 일관된 로그 출력을 보장하고, `DeflateMod.OnSceneWasLoaded`에 예외 격리를 추가했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **290개**(`290/290`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.7] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
