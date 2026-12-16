@@ -1688,3 +1688,19 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 284/284, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 97. 88차 심층 감사 기록 (2026-12-16, v1.2.3)
+
+범위: `Core/Bms/BmsLaneMapper.cs`, `Core/Bms/BmsData.cs`, `Core/Bms/BmsDiagnostics.cs` 플랫폼 일관성·경계 방어·진단 할당 점검.
+
+**발견한 문제 & 적용한 변경**
+- `BmsLaneMapper.GetFileNameWithoutExtensionSpan`이 `Path.GetFileName`에 의존해 Linux 환경에서 `kick_pack\hihat.wav`의 디렉터리명이 키음 이름으로 오판될 수 있었음 → `LastIndexOfAny('\\', '/')`로 플랫폼 독립 처리.
+- `BmsData.DescribeLaneDistribution`의 `int.ToString()`에 문화권 미지정 → `CultureInfo.InvariantCulture` 명시, `RebuildLaneIndex` 빈 리스트 조기 반환.
+- `BmsDiagnostics.CountObjects`에 `width <= 0` 무한 루프 가능성 → 경계 가드 추가, `Describe`의 `List<string>` 중간 할당 제거.
+- 단위 테스트 2건 추가(C# 284 → 286개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 286/286, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

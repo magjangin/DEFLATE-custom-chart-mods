@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace DEFLATE_custom_chart.Core.Bms
 {
@@ -161,7 +162,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>게임 레인별 노트 수 요약 ("하이햇 a/b/c/d · 킥·스네어 e/f/g/h(1~4열) · 드롭 i").</summary>
         public string DescribeLaneDistribution()
         {
-            string Count(string lane) => GetNotesForLane(lane).Count.ToString();
+            string Count(string lane) => GetNotesForLane(lane).Count.ToString(CultureInfo.InvariantCulture);
             return $"하이햇 {Count(BmsLaneMapper.HiHat1)}/{Count(BmsLaneMapper.HiHat2)}/{Count(BmsLaneMapper.HiHat3)}/{Count(BmsLaneMapper.HiHat4)}"
                 + $" · 킥·스네어 {Count(BmsLaneMapper.SnareLeft)}/{Count(BmsLaneMapper.KickLeft)}/{Count(BmsLaneMapper.KickRight)}/{Count(BmsLaneMapper.SnareRight)}(1~4열)"
                 + $" · 드롭 {Count(BmsLaneMapper.Drop)}";
@@ -199,7 +200,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             _notesByLane.Clear();
             _indexedNotesRef = Notes;
             _indexedNotesCount = Notes != null ? Notes.Count : -1;
-            if (Notes == null) return;
+            if (Notes == null || Notes.Count == 0) return;
             foreach (var note in Notes)
             {
                 if (note == null) continue;

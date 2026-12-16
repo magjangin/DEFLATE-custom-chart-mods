@@ -2,6 +2,19 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.3] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### BMS 레인 매퍼 플랫폼 독립 경로 파싱 및 진단 경계·할당 개선
+- **`Core/Bms/BmsLaneMapper.cs`:** `GetFileNameWithoutExtensionSpan`이 `Path.GetFileName` 대신 `\`·`/` 양쪽 구분자를 직접 처리하도록 변경해 Linux CI에서도 Windows 백슬래시 디렉터리명이 키음 파일명으로 오판되지 않도록 수정했습니다.
+- **`Core/Bms/BmsData.cs`:** `DescribeLaneDistribution`의 정수 포맷을 `CultureInfo.InvariantCulture`로 통일하고, `RebuildLaneIndex` 빈 노트 목록 조기 반환을 추가했습니다.
+- **`Core/Bms/BmsDiagnostics.cs`:** `CountObjects`에 `width <= 0`/`null` 무한 루프 방어를 추가하고, `Describe`가 `MaxKeysShown` 초과 항목까지 `List<string>`을 할당하지 않고 `StringBuilder`로 직접 출력하도록 최적화했습니다.
+
+### 테스트 & 품질
+- `LaneAndEncodingTests`에 백슬래시 디렉터리 키음 판정 및 `CountObjects` 0 폭 방어 테스트 2건 추가(C# 단위 테스트 **286개**, `286/286` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.2] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
