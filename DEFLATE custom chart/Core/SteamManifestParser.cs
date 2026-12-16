@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace DEFLATE_custom_chart.Core
 {
@@ -9,12 +8,43 @@ namespace DEFLATE_custom_chart.Core
     /// </summary>
     public static class SteamManifestParser
     {
+        private static readonly char[] LineBreaks = { '\r', '\n' };
+
         /// <summary>ACF(KeyValues) 텍스트에서 <c>"key"  "value"</c> 한 쌍의 값을 읽습니다. 없으면 null.</summary>
         public static string ReadAcfValue(string acfText, string key)
         {
             if (string.IsNullOrEmpty(acfText) || string.IsNullOrEmpty(key)) return null;
-            var match = Regex.Match(acfText, "(?:^|[\\r\\n])[ \\t]*\"" + Regex.Escape(key) + "\"[ \\t]+\"([^\"]*)\"", RegexOptions.IgnoreCase);
-            return match.Success ? match.Groups[1].Value : null;
+            int pos = 0;
+            int len = acfText.Length;
+            while (pos < len)
+            {
+                int lineEnd = acfText.IndexOfAny(LineBreaks, pos);
+                if (lineEnd < 0) lineEnd = len;
+
+                int i = pos;
+                while (i < lineEnd && (acfText[i] == ' ' || acfText[i] == '\t')) i++;
+                if (i < lineEnd && acfText[i] == '"')
+                {
+                    int keyStart = i + 1;
+                    int keyEnd = acfText.IndexOf('"', keyStart, lineEnd - keyStart);
+                    if (keyEnd >= 0 && keyEnd - keyStart == key.Length &&
+                        string.Compare(acfText, keyStart, key, 0, key.Length, StringComparison.OrdinalIgnoreCase) == 0)
+                    {
+                        int v = keyEnd + 1;
+                        int wsStart = v;
+                        while (v < lineEnd && (acfText[v] == ' ' || acfText[v] == '\t')) v++;
+                        if (v > wsStart && v < lineEnd && acfText[v] == '"')
+                        {
+                            int valStart = v + 1;
+                            int valEnd = acfText.IndexOf('"', valStart, lineEnd - valStart);
+                            if (valEnd >= 0) return acfText.Substring(valStart, valEnd - valStart);
+                        }
+                    }
+                }
+
+                pos = lineEnd + 1;
+            }
+            return null;
         }
 
         /// <summary>값이 알 수 없음(<c>?</c>)이거나 기준값과 대소문자 무관으로 같은지 판정합니다.</summary>

@@ -496,5 +496,14 @@ namespace DEFLATE_custom_chart.Tests
             Assert.False(MemberLookup.HasMethodWithSignature(null, "Play", null));
             Assert.False(MemberLookup.HasMethodWithSignature(typeof(Derived), "", null));
         }
+
+        [Fact]
+        public void ModConfigParser는_단일_소수점_콤마_실수값을_허용한다()
+        {
+            var res = ModConfigParser.ParseLines(new[] { "NoteSwaySpeed=0,8", "NoteSwayAmplitude=15,5" });
+            Assert.Empty(res.InvalidValues);
+            Assert.Equal(0.8f, res.Values.NoteSwaySpeed, 3);
+            Assert.Equal(15.5f, res.Values.NoteSwayAmplitude, 3);
+        }
     }
 }
