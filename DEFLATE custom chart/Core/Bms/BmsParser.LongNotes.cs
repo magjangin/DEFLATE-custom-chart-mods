@@ -175,6 +175,17 @@ namespace DEFLATE_custom_chart.Core.Bms
             string lnObjKey = chart.Header.LnObj;
             if (string.IsNullOrEmpty(lnObjKey) || chart.Notes.Count == 0) return;
 
+            bool hasLnObj = false;
+            foreach (var note in chart.Notes)
+            {
+                if (note.NoteValue == lnObjKey && !BmsLaneMapper.IsLnChannel(note.Channel))
+                {
+                    hasLnObj = true;
+                    break;
+                }
+            }
+            if (!hasLnObj) return;
+
             HashSet<BmsNote> toRemove = null;
             var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
             int paired = 0, orphanTails = 0;
@@ -194,7 +205,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     (toRemove ??= new HashSet<BmsNote>()).Add(tail);
 
                     // 바로 앞 노트가 없거나 이미 Tail로 소비되었거나 이미 롱노트인 경우 고아 Tail로 처리한다.
-                    if (i == 0 || (toRemove != null && toRemove.Contains(orderedNotes[i - 1])) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
+                    if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
                     {
                         orphanTails++;
                         continue;

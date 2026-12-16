@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.2] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 3자리 차트 2자리 08/09 채널 패딩 버그 수정 및 일정 BPM 판정 1회 캐싱
+- **`Core/Bms/BmsParser.Timeline.cs`:** 3자리 `#WAV001` 차트에서 2자리 `#00108:01`/`#00109:01`을 쓸 때 `BpmTable`/`StopTable`의 3자리 패딩 키(`"001"`)와 맞지 않아 미정의 BPM/STOP으로 누락되던 버그를 수정했습니다. 또한 `ResolveTimelineChannelWidth`의 도달 불가 dead branch를 제거하고, `IsConstantBpmTimeline`을 매 노트·바라인마다 호출하던 병목을 진입 시 1회 사전 판정으로 개선했습니다.
+- **`Core/Bms/BmsParser.LongNotes.cs`:** `PairLongNotes`에서 `#LNOBJ` 실제 출현 여부를 사전 확인해 미사용 차트의 불필요한 채널 그룹 Dictionary 할당을 생략했습니다.
+
+### 테스트 & 품질
+- `BmsParserEdgeCaseTests`에 3자리 `#WAV` + 2자리 `08`/`09` 채널 패딩 조회 회귀 테스트 1건 추가(C# 단위 테스트 **284개**, `284/284` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.1] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
