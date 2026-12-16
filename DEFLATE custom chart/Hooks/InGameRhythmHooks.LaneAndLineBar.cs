@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using MelonLoader;
 using HarmonyLib;
 using Il2Cppdizzylab.castor;
@@ -31,7 +32,7 @@ namespace DEFLATE_custom_chart.Hooks
             int before = ModLog.IsVerbose && lane.laneEvents != null ? lane.laneEvents.Count : -1;
             var bmsChart = GetActiveChartForGame(instance);
 
-            if (bmsChart != null && bmsChart.Notes.Count > 0)
+            if (bmsChart != null && bmsChart.Notes != null && bmsChart.Notes.Count > 0)
             {
                 // =========================================================
                 // 1. 사용자 지정 규격 BMS ➔ DEFLATE 레인 노트 변환 주입 (O(1) 레인 인덱스 조회)
@@ -225,16 +226,23 @@ namespace DEFLATE_custom_chart.Hooks
                 if (!HwaAssetManager.IsTargetTrackActive) return null;
 
                 var bmsChart = GetActiveChartForGame(controller);
-                if (bmsChart == null || bmsChart.Notes.Count == 0 || bmsChart.BarLines.Count == 0) return null;
+                if (bmsChart == null || bmsChart.Notes == null || bmsChart.Notes.Count == 0 || bmsChart.BarLines == null || bmsChart.BarLines.Count == 0) return null;
 
                 // 1. 원본 라인바 이벤트 관찰: 페이로드 종류별 개수 / 대표 페이로드 / 이벤트 길이 / 평균 간격
                 var original = lane.laneEvents;
                 int originalCount = original != null ? original.Count : 0;
-                var payloadCounts = new Dictionary<string, int>();
-                var payloadSamples = new Dictionary<string, IPayload>();
-                var payloadKeyByPtr = new Dictionary<IntPtr, string>();
+                Dictionary<string, int> payloadCounts = null;
+                Dictionary<string, IPayload> payloadSamples = null;
+                Dictionary<IntPtr, string> payloadKeyByPtr = null;
                 int span = 0;
                 int firstStart = -1, lastStart = -1;
+
+                if (originalCount > 0)
+                {
+                    payloadCounts = new Dictionary<string, int>();
+                    payloadSamples = new Dictionary<string, IPayload>();
+                    payloadKeyByPtr = new Dictionary<IntPtr, string>();
+                }
 
                 for (int i = 0; i < originalCount; i++)
                 {
@@ -268,10 +276,13 @@ namespace DEFLATE_custom_chart.Hooks
                 }
 
                 string measureKey = null, beatKey = null;
-                foreach (var kv in payloadCounts)
+                if (payloadCounts != null)
                 {
-                    if (measureKey == null || kv.Value < payloadCounts[measureKey]) measureKey = kv.Key;
-                    if (beatKey == null || kv.Value > payloadCounts[beatKey]) beatKey = kv.Key;
+                    foreach (var kv in payloadCounts)
+                    {
+                        if (measureKey == null || kv.Value < payloadCounts[measureKey]) measureKey = kv.Key;
+                        if (beatKey == null || kv.Value > payloadCounts[beatKey]) beatKey = kv.Key;
+                    }
                 }
                 IPayload measurePayload = measureKey != null ? payloadSamples[measureKey] : null;
                 IPayload beatPayload = beatKey != null ? payloadSamples[beatKey] : null;
@@ -297,8 +308,11 @@ namespace DEFLATE_custom_chart.Hooks
                 _summaryBarLines = events.Count;
                 if (ModLog.IsVerbose)
                 {
-                    var dist = new List<string>(payloadCounts.Count);
-                    foreach (var kv in payloadCounts) dist.Add($"{kv.Key}={kv.Value}");
+                    var dist = new List<string>(payloadCounts != null ? payloadCounts.Count : 0);
+                    if (payloadCounts != null)
+                    {
+                        foreach (var kv in payloadCounts) dist.Add($"{kv.Key}={kv.Value}");
+                    }
                     int avgInterval = originalCount > 1 ? (lastStart - firstStart) / (originalCount - 1) : 0;
 
                     ModLog.Verbose($"[★ HWA BMS 라인바 주입 ★] ({source}) trackID='{trackID}' | 원본 {originalCount}개 ➔ BMS {events.Count}개 (마디선 {measureLines} / 박자선 {events.Count - measureLines})");
@@ -319,9 +333,9 @@ namespace DEFLATE_custom_chart.Hooks
             var text = payload.TryCast<TextPayload>();
             if (text != null) return $"Text:{text.TextVal}";
             var num = payload.TryCast<IntPayload>();
-            if (num != null) return $"Int:{num.mIntVal}";
+            if (num != null) return "Int:" + num.mIntVal.ToString(CultureInfo.InvariantCulture);
             var real = payload.TryCast<FloatPayload>();
-            if (real != null) return $"Float:{real.mFloatVal}";
+            if (real != null) return "Float:" + real.mFloatVal.ToString(CultureInfo.InvariantCulture);
             return "기타";
         }
 

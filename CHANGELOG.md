@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.13] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 라인바 페이로드 딕셔너리 지연 할당 및 BGA 로그 IL2CPP 지연 읽기
+- **`Hooks/InGameRhythmHooks.LaneAndLineBar.cs`:** `BuildBmsLaneEvents`/`BuildBmsLineBarEvents`에 `Notes`/`BarLines` null 가드를 추가하고, 원본 라인바가 비어 있을 때 페이로드 분류 딕셔너리 3종의 불필요한 할당을 지연시켰습니다. `DescribePayload` 숫자 포맷도 `CultureInfo.InvariantCulture`로 통일했습니다.
+- **`Hooks/InGameRhythmHooks.MediaAndPlayback.cs`:** `PlayVideoWithOffset`에서 `LogLevel=0`일 때도 매번 `player.url` IL2CPP 프로퍼티를 읽던 비용을 `ModLog.Verbose` 지연 보간 안으로 옮겼습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.12] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
