@@ -375,19 +375,27 @@ namespace DEFLATE_custom_chart.Core
 
                 if (failed || loadedClip == null)
                 {
-                    onFailed?.Invoke();
+                    try { onFailed?.Invoke(); }
+                    catch (Exception ex) { ModLog.Debug($"[HwaAssetManager] BGM 실패 콜백 예외 생략: {ex.Message}"); }
                     yield break;
                 }
 
-                if (targetAudioSource != null && (targetAudioSource.clip != loadedClip || !targetAudioSource.isPlaying))
+                try
                 {
-                    targetAudioSource.Stop();
-                    targetAudioSource.clip = loadedClip;
-                    targetAudioSource.time = 0f;
-                    if (forcePlay) targetAudioSource.Play();
-                }
+                    if (targetAudioSource != null && (targetAudioSource.clip != loadedClip || !targetAudioSource.isPlaying))
+                    {
+                        targetAudioSource.Stop();
+                        targetAudioSource.clip = loadedClip;
+                        targetAudioSource.time = 0f;
+                        if (forcePlay) targetAudioSource.Play();
+                    }
 
-                onLoaded?.Invoke(loadedClip);
+                    onLoaded?.Invoke(loadedClip);
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[HwaAssetManager] 프리뷰 BGM 적용/콜백 예외: {ex.Message}");
+                }
                 yield break;
             }
 
