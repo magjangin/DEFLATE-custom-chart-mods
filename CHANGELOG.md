@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.2.4] - 2026-12-16
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 리플렉션 패치 대상 탐색 내성 강화 및 중복 후보 조회 제거
+- **`Core/Wrapper/MemberLookup.cs`:** 상속 체인에서 타입별 예외 격리(`TypeLoadException` 등에도 기반 타입 계속 탐색)를 갖춘 순수 .NET `HasMethodWithSignature` 헬퍼를 추가하고, `Find` 정확 일치 패스의 즉시 반환을 적용했습니다.
+- **`Core/Wrapper/Il2CppReflectionHelper.cs`:** `HasPatchTarget`이 `MemberLookup.HasMethodWithSignature`를 위임하도록 통합해 업데이트 시 부분 타입 로드 실패 내성을 높이고, `GetValueResilient`/`SetValueResilient`/`InvokeMethodResilient`의 `fallbackNames` 순회에서 이미 실패한 기본 이름과 동일한 후보의 중복 조회를 생략했습니다.
+
+### 테스트 & 품질
+- `ConfigAndWrapperTests`에 `MemberLookup.HasMethodWithSignature` 상속 체인·파라미터 시그니처 검증 테스트 1건 추가(C# 단위 테스트 **287개**, `287/287` 통과).
+- Python 툴링 `unittest` **46개**(`46/46`), Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효.
+
 ## [1.2.3] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
