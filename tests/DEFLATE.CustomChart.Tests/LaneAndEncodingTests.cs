@@ -328,7 +328,24 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("utf-8", nullEnc);
             Assert.Equal(string.Empty, TextDecoder.Decode(Array.Empty<byte>(), TextDecoder.Preference.Korean, out string emptyEnc));
             Assert.Equal("utf-8", emptyEnc);
+        }
 
+        [Fact]
+        public void 키음_경로의_백슬래시_디렉터리명은_플랫폼과_무관하게_파일명에서_제외된다()
+        {
+            Assert.False(BmsLaneMapper.IsKickSnareKeysound(@"kick_pack\hihat.wav"));
+            Assert.False(BmsLaneMapper.IsKickSnareKeysound("snare_dir/hihat.wav"));
+            Assert.True(BmsLaneMapper.IsKickSnareKeysound(@"hihat_dir\kick_left.wav"));
+            Assert.Equal(BmsLaneMapper.KickLeft, BmsLaneMapper.FindKickSnareLaneHint(@"snare_left\kick_left.wav"));
+        }
+
+        [Fact]
+        public void BmsDiagnostics_CountObjects는_0이하_폭이나_null에서_무한루프_없이_0을_반환한다()
+        {
+            Assert.Equal(0, BmsDiagnostics.CountObjects("0102", 0, 0));
+            Assert.Equal(0, BmsDiagnostics.CountObjects("0102", 0, -2));
+            Assert.Equal(0, BmsDiagnostics.CountObjects(null, 0, 2));
+            Assert.Equal(2, BmsDiagnostics.CountObjects("010002", 0, 2));
         }
     }
 }
