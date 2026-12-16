@@ -1809,3 +1809,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 291/291, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 105. 96차 심층 감사 기록 (2026-12-16, v1.2.11)
+
+범위: `Core/TextDecoder.cs`, `Core/TextNormalizer.cs` 경계 방어 및 대용량 한·일 텍스트 정규화 분기 점검.
+
+**발견한 문제 & 적용한 변경**
+- `TextDecoder.AppendLines`에 `lines == null` 가드, `OddRatioAsShiftJis`/`OddRatioAsCp949`에 null·빈 배열 가드 추가 및 `Utf8NoBom` 정적 재사용.
+- `TextNormalizer.TryComposePair`에 `c > 0x309A` 조기 반환을 추가해 완성형 한글·한자 스캔 시 불필요한 분기 제거.
+- 단위 테스트 1건 추가(C# 291 → 292개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

@@ -31,6 +31,7 @@ namespace DEFLATE_custom_chart.Core
         private static readonly int[] KoreanCodePages = { 949, 932, 54936 };
 
         private static readonly UTF32Encoding Utf32Be = new UTF32Encoding(true, false);
+        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
         private static readonly ConcurrentDictionary<int, Encoding> StrictEncodingCache = new ConcurrentDictionary<int, Encoding>();
         private static volatile bool _providerRegistered;
 
@@ -88,6 +89,7 @@ namespace DEFLATE_custom_chart.Core
         public static void AppendLines(string path, System.Collections.Generic.IEnumerable<string> lines)
         {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
+            if (lines == null) return;
             using (var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read))
             {
                 Encoding encoding = DetectBomEncoding(stream);
@@ -110,7 +112,7 @@ namespace DEFLATE_custom_chart.Core
             if (b0 == 0xFF && b1 == 0xFE) return b2 == 0x00 && b3 == 0x00 ? Encoding.UTF32 : Encoding.Unicode;
             if (b0 == 0x00 && b1 == 0x00 && b2 == 0xFE && b3 == 0xFF) return Utf32Be;
             if (b0 == 0xFE && b1 == 0xFF) return Encoding.BigEndianUnicode;
-            return new UTF8Encoding(false);
+            return Utf8NoBom;
         }
 
         public static string Decode(byte[] bytes, Preference preference)
@@ -243,6 +245,7 @@ namespace DEFLATE_custom_chart.Core
         /// </summary>
         internal static double OddRatioAsShiftJis(byte[] bytes)
         {
+            if (bytes == null || bytes.Length == 0) return 0.0;
             int total = 0, odd = 0;
             for (int i = 0; i < bytes.Length; i++)
             {
@@ -261,6 +264,7 @@ namespace DEFLATE_custom_chart.Core
         /// </summary>
         internal static double OddRatioAsCp949(byte[] bytes)
         {
+            if (bytes == null || bytes.Length == 0) return 0.0;
             int total = 0, odd = 0;
             for (int i = 0; i < bytes.Length; i++)
             {
