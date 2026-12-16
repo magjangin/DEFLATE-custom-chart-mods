@@ -1749,3 +1749,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 289/289, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 101. 92차 심층 감사 기록 (2026-12-16, v1.2.7)
+
+범위: `Core/CustomSongLibrary.cs`, `Core/InjectedCloneMatcher.cs`, `Core/SongInfoParser.cs` 플랫폼 일관성 및 null 가드 점검.
+
+**발견한 문제 & 적용한 변경**
+- `SongInfoParser.DetectChartDifficultyFromFileName`이 `Path.GetFileNameWithoutExtension`에 의존해 Linux 환경에서 `C:\easy_pack\song_hard.bms`의 디렉터리명이 Easy로 오판될 수 있었음 → `\`·`/` 직접 분리로 통일.
+- `InjectedCloneMatcher.Pick`의 `albumOf`/`folderOf` null 가드 및 `CustomSongLibrary.Initialize`의 `GameRootDirectory` 빈 경로 가드 추가.
+- 단위 테스트 1건 추가(C# 289 → 290개).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 290/290, Python 46/46, `check_hook_targets.py` 문제 0건, `check_docs.py` 링크 유효. 인게임 실기는 미실행.

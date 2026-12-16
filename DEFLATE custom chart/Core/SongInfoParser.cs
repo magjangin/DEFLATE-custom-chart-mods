@@ -188,7 +188,12 @@ namespace DEFLATE_custom_chart.Core
         internal static int DetectChartDifficultyFromFileName(string fileNameOrStem)
         {
             if (string.IsNullOrWhiteSpace(fileNameOrStem)) return -1;
-            string stem = TextNormalizer.Compose(System.IO.Path.GetFileNameWithoutExtension(fileNameOrStem));
+            ReadOnlySpan<char> span = fileNameOrStem.AsSpan();
+            int sep = span.LastIndexOfAny('\\', '/');
+            ReadOnlySpan<char> fileName = sep >= 0 ? span.Slice(sep + 1) : span;
+            int dot = fileName.LastIndexOf('.');
+            ReadOnlySpan<char> rawStem = dot >= 0 ? fileName.Slice(0, dot) : fileName;
+            string stem = TextNormalizer.Compose(rawStem.ToString());
             if (HasDifficultyKeyword(stem, EasyDifficultyKeywords)) return 0;
             if (HasDifficultyKeyword(stem, NormalDifficultyKeywords)) return 1;
             if (HasDifficultyKeyword(stem, HardDifficultyKeywords)) return 2;
