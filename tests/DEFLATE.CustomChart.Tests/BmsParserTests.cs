@@ -125,6 +125,45 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void ELSEIF는_앞_분기가_안_맞을_때_맞는_첫_분기만_읽는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#SETRANDOM 3",
+                "#IF 1",
+                "#00116:01",
+                "#ELSEIF 3",
+                "#00111:01",
+                "#ELSEIF 3", // 이미 한 분기를 골랐으므로 같은 값이어도 읽지 않는다
+                "#00112:01",
+                "#ELSE",
+                "#00113:01",
+                "#ENDIF");
+
+            Assert.Equal("11", chart.Notes.Single().Channel);
+        }
+
+        [Fact]
+        public void 비활성_분기_안의_중첩_분기는_ELSE까지_모두_읽지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#RANDOM 2",
+                "#IF 2", // 무작위 값은 1로 고정 → 이 분기 전체가 비활성
+                "#IF 1",
+                "#00116:01",
+                "#ELSE",
+                "#00111:01",
+                "#ENDIF",
+                "#ENDIF",
+                "#00112:01",
+                "#ENDRANDOM");
+
+            Assert.Equal("12", chart.Notes.Single().Channel);
+            Assert.DoesNotContain(chart.Warnings, w => w.Contains("닫히지 않은"));
+        }
+
+        [Fact]
         public void 키음_이름_홀드_시작_끝으로_홀드를_만든다()
         {
             var chart = Parse(
