@@ -1957,9 +1957,9 @@
 
 ---
 
-## 115. 풀코스 5회 반복 감사 (2026-12-17, 진행 중)
+## 115. 106차 심층 감사 기록 (2026-12-17, v1.3.1) — 풀코스 5회 반복
 
-5회 반복 풀코스(① 전수 감사 → ② 업데이트 내성 → ③ 병목 → ④ 문서화 → ⑤ 빌드·검증 → ⑥ 청소 → ⑦ 커밋·푸시)의 회차별 기록입니다. 릴리스는 5회차에만 하므로 1~4회차는 버전을 올리지 않고 이 절에 쌓습니다.
+5회 반복 풀코스(① 전수 감사 → ② 업데이트 내성 → ③ 병목 → ④ 문서화 → ⑤ 빌드·검증 → ⑥ 청소 → ⑦ 커밋·푸시)의 회차별 기록입니다. 릴리스는 5회차에만 하므로 1~4회차는 버전을 올리지 않고 이 절에 쌓았고, 5회차에 `v1.3.1`로 릴리스했습니다.
 
 ### 1회차 — 릴리스 도구·버전 마커
 
@@ -2011,3 +2011,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0(`SignatureDumper` `-warnaserror` 포함), C# 294/294, Python 52/52, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP, 덤프 원본 일치), `check_docs.py` 링크 유효, `release.ps1` PowerShell 파서 오류 0. **`release.ps1 -Publish`의 미러 푸시는 5회차 릴리스에서 처음 실제로 돕니다.** 인게임 실기는 미실행.
+
+### 5회차 — 남은 Core 파일·프로젝트 설정, 릴리스
+
+범위: 1~4회차에서 안 본 `Core/Wrapper/`(`MemberLookup`·`HookArgs`·`Il2CppReflectionHelper`), `Core/GameCompat.cs`·`SteamManifestParser.cs`·`ModConfig.cs`·`DeflateMod.cs`·`SmokeTest.cs`·`Bms/BmsDiagnostics.cs`, 모드·테스트 `.csproj`·`.slnx`·`AssemblyInfo.cs`, 사용자용 `README.md`. 이어서 `v1.3.1` 릴리스.
+
+**발견한 문제 & 적용한 변경**
+- `BmsDiagnostics.JoinLimited`가 마디 배율 경고의 넘친 항목을 `외 N종`으로 셌음(항목은 마디 줄 하나씩) → `외 N개`, 회귀 테스트 추가.
+- 그 밖의 파일은 결함 없음(변경 없음). 테스트 링크 대상인 순수 모듈 12개는 모두 테스트에서 직접 참조됨을 확인.
+- 릴리스: `bump_version.py --next`로 `1.3.0` → `1.3.1`(모드 DLL 변경이 경고 범위·문구뿐이라 patch), `[Unreleased]`를 `[1.3.1]`로 확정, 이 절 제목을 `--check` 형식에 맞춤. `release.ps1 -Publish`로 게시(새 노트 BOM 제거·백업 미러 푸시 경로를 처음 실제로 사용).
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 295/295, Python 52/52, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP, 덤프 원본 일치), `check_docs.py` 링크 유효, `bump_version.py --check` 일치. 인게임 실기는 미실행.

@@ -131,7 +131,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                 if (i > 0) sb.Append(", ");
                 sb.Append(items[i]);
             }
-            if (items.Count > MaxKeysShown) sb.Append($" 외 {items.Count - MaxKeysShown}종");
+            // 항목 하나가 마디 줄 하나라 '종'(종류, Describe의 채널·번호 묶음)이 아니라 '개'로 센다.
+            if (items.Count > MaxKeysShown) sb.Append(" 외 ").Append((items.Count - MaxKeysShown).ToString(CultureInfo.InvariantCulture)).Append('개');
             return sb.ToString();
         }
     }
