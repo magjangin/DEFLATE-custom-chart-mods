@@ -1953,3 +1953,23 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 292/292, Python 46/46, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 62개 유효. 인게임 실기는 미실행.
+
+
+---
+
+## 115. 풀코스 5회 반복 감사 (2026-12-17, 진행 중)
+
+5회 반복 풀코스(① 전수 감사 → ② 업데이트 내성 → ③ 병목 → ④ 문서화 → ⑤ 빌드·검증 → ⑥ 청소 → ⑦ 커밋·푸시)의 회차별 기록입니다. 릴리스는 5회차에만 하므로 1~4회차는 버전을 올리지 않고 이 절에 쌓습니다.
+
+### 1회차 — 릴리스 도구·버전 마커
+
+범위: `tools/`(`bump_version.py`·`check_docs.py`·`release.ps1`)와 버전 마커, `Core/CustomSongLibrary.cs`·`Core/CustomSongEntry*.cs`.
+
+**발견한 문제 & 적용한 변경**
+- `AGENTS.md` 실기 확인 상태 줄이 `v1.1.5~현행(v1.2.19)`로 낡아 있었음. 원인은 `bump_version.py`가 이 마커를 갱신·검사하지 않은 것 → `AGENTS_CURRENT_RE` 추가(갱신 + `--check`), 불일치 검출 테스트 추가.
+- `test_bump_version.py`의 `--next` CLI 테스트가 `갱신: …` 줄을 테스트 출력에 흘림 → `redirect_stdout`으로 캡처하고 출력 내용도 검사.
+- v1.3.0의 CHANGELOG·§114 기록은 버전 업 이유를 "패치 10 초과"로 적었지만, 롤오버 규칙은 `AGENTS.md` 규칙 5·`bump_version.py`의 **패치 50**입니다. v1.3.0은 규칙상 의무가 아닌 수동 마이너 업이었다는 점만 여기 바로잡아 둡니다(지난 기록은 고치지 않음).
+- `CustomSongLibrary`(스캔 예외 격리·인덱스)·`CustomSongEntry`(BGM 후보 선별·BGM 코루틴 세대 가드·커버 해제)는 다시 읽었고 고칠 결함 없음.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0, C# 292/292, Python 47/47, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효, `bump_version.py --check` 일치. 인게임 실기는 미실행.
