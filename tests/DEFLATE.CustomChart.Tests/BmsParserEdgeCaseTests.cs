@@ -85,6 +85,20 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(2, chart.Warnings.Count);
         }
 
+        [Fact]
+        public void 읽을_수_없는_마디_배율이_5개를_넘으면_나머지_개수를_개로_센다()
+        {
+            // 마디 줄마다 한 항목이므로 '외 N종'(종류)이 아니라 '외 N개'다(풀코스 5회차).
+            var lines = new List<string> { "#BPM 120" };
+            for (int measure = 1; measure <= 7; measure++) lines.Add($"#{measure:D3}02:x");
+            lines.Add("#00816:01");
+            string warning = Assert.Single(Parse(lines.ToArray()).Warnings);
+            Assert.Contains("마디 배율 7개", warning);
+            Assert.Contains("#00502:x", warning);
+            Assert.DoesNotContain("#00602:x", warning);
+            Assert.EndsWith("외 2개)", warning);
+        }
+
         [Theory]
         [InlineData("#00101:0002", "3.000")]  // 01 채널, 1마디 중간 = 3초
         [InlineData("#00221:02", "4.000")]    // 2P 채널에 둔 BGM도 같은 기준

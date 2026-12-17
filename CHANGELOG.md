@@ -2,9 +2,11 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
-## [Unreleased]
+## [1.3.1] - 2026-12-17
 
-풀코스 5회 반복(2026-12-17) 진행 중 변경입니다. 5회차에 버전 섹션으로 확정합니다.
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+풀코스 5회 반복(2026-12-17)으로 모은 변경입니다. 모드 DLL에 들어간 변경은 3회차(`SafePatcher` 사전 JIT 경고 범위 확대, 경고만 늘어남)와 5회차(BMS 진단 경고 문구)뿐이고, 나머지는 테스트·오프라인 도구(훅 대조기·SignatureDumper·릴리스 스크립트)·문서입니다. 게임에서는 아직 돌려 보지 않았습니다(마지막 실기 v1.1.4).
 
 ### 풀코스 1회차 — 릴리스 도구의 AGENTS.md 실기 상태 마커 누락
 - **`tools/bump_version.py`:** `AGENTS.md` 실기 확인 상태 줄의 `현행(vX.Y.Z)` 마커를 갱신·검사 대상에 넣었습니다. v1.3.0 릴리스 때 이 마커만 갱신 대상 밖이라 `현행(v1.2.19)`로 남아 있었습니다(이제 `--check`가 잡음).
@@ -26,6 +28,14 @@
 - **테스트:** 대조기 3개(`UNPARSED`, 덤프 신선도, Python·C# 파일 이름 일치)·릴리스 스크립트 2개(노트 BOM 없음, 미러 푸시가 게시 뒤·비치명) 추가 → Python 52개.
 - **문서:** `AGENTS.md` 규칙 1에 DepotDownloader 롤백·`.acf` 현재 값, 규칙 2에 덤프 신선도·`Decompiled/` 커밋 금지를 보충(인수인계 6대 항목 ①②). `update-playbook.md` 3단계 상태 목록에 빠져 있던 `PARAM_TYPE`·`ARGS_AMBIGUOUS`와 새 `UNPARSED`·`STALE_DUMP`를 추가, `rationale-and-design.md` §⑨의 CI 설명을 실제 워크플로와 맞춤.
 - CI 워크플로(`offline-tests.yml`)는 다시 읽었고 고칠 것 없음(최근 실행 모두 성공).
+
+### 풀코스 5회차 — 남은 Core 파일·프로젝트 설정 감사, BMS 진단 문구
+- **`Core/Bms/BmsDiagnostics.cs`:** 읽을 수 없는 마디 배율이 5개를 넘을 때 나머지를 `외 N종`으로 적었습니다. 항목 하나가 마디 줄 하나라 `외 N개`가 맞습니다(채널·번호 묶음의 `종`과 혼동). 회귀 테스트 1개 추가.
+- 앞 회차에서 안 본 `Core/Wrapper/MemberLookup.cs`·`HookArgs.cs`·`Il2CppReflectionHelper.cs`(캐시·구조적 실패 기억)·`Core/GameCompat.cs`·`SteamManifestParser.cs`·`ModConfig.cs`·`DeflateMod.cs`·`SmokeTest.cs`, 두 `.csproj`·`.slnx`·`AssemblyInfo.cs`, 사용자용 `README.md`를 읽었고 그 밖에 고칠 것 없음.
+
+### 테스트 & 품질
+- C# 단위 테스트 **295개**(`295/295`, v1.3.0 대비 +3) + Python 툴링 `unittest` **52개**(`52/52`, +6) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `SignatureDumper` 빌드 경고 0, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP, 덤프 원본 SHA256 일치), `check_docs.py` 링크 모두 유효.
 
 ## [1.3.0] - 2026-12-17
 
