@@ -3,7 +3,7 @@
 **DEFLATE (`dizzylab.castor`, Steam App ID `3921360`)** 커스텀 차트(BMS)·에셋 주입 MelonLoader 모드입니다.
 - **기준 환경:** 게임 **`1.2`** / Build ID **`26402105`** (`GameAssembly.dll` 2026-11-06) · Unity `2022.3.62f2 (7670c08855a9)` (Il2Cpp x64) · MelonLoader **v0.7.3 Open-Beta** (`net6`, `hostfxr`)
 
-- **실기 확인 상태 (2026-12-16):** 게임에서 마지막으로 돌린 버전은 **v1.1.4**(2026-11-25 로그)다. v1.1.5~현행(v1.2.19)은 단위 테스트·경고 0 빌드·훅 대조(63 OK / 2 SKIP)만 통과했고 **게임에서 돌린 적이 없다.** 다음 작업 전에 무인 스모크 테스트(`SmokeTest=1`, [update-playbook.md](docs/handover/update-playbook.md) 5단계)로 확인하고 이 줄을 갱신한다.
+- **실기 확인 상태 (2026-12-17):** 게임에서 마지막으로 돌린 버전은 **v1.1.4**(2026-11-25 로그)다. v1.1.5~현행(v1.3.0)은 단위 테스트·경고 0 빌드·훅 대조(63 OK / 2 SKIP)만 통과했고 **게임에서 돌린 적이 없다.** 다음 작업 전에 무인 스모크 테스트(`SmokeTest=1`, [update-playbook.md](docs/handover/update-playbook.md) 5단계)로 확인하고 이 줄을 갱신한다.
 
 ---
 
@@ -37,7 +37,7 @@ python tools/check_hook_targets.py
 python tools/check_docs.py
 Start-Process "steam://rungameid/3921360"
 
-# 릴리즈 (게임 설치 PC 전용, CI 불가) — 버전 6곳 일괄 갱신 후 CHANGELOG·audit-history 본문 작성
+# 릴리즈 (게임 설치 PC 전용, CI 불가) — 버전 7곳 일괄 갱신 후 CHANGELOG·audit-history 본문 작성
 python tools/bump_version.py --next
 python tools/bump_version.py --check
 .\tools\release.ps1

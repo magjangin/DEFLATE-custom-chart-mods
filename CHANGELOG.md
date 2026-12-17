@@ -2,6 +2,15 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [Unreleased]
+
+풀코스 5회 반복(2026-12-17) 진행 중 변경입니다. 5회차에 버전 섹션으로 확정합니다.
+
+### 풀코스 1회차 — 릴리스 도구의 AGENTS.md 실기 상태 마커 누락
+- **`tools/bump_version.py`:** `AGENTS.md` 실기 확인 상태 줄의 `현행(vX.Y.Z)` 마커를 갱신·검사 대상에 넣었습니다. v1.3.0 릴리스 때 이 마커만 갱신 대상 밖이라 `현행(v1.2.19)`로 남아 있었습니다(이제 `--check`가 잡음).
+- **`tools/test_bump_version.py`:** 위 마커 불일치 검출 테스트를 추가하고, `--next` CLI 테스트가 테스트 출력에 `갱신: …` 줄을 흘리던 것을 `redirect_stdout`으로 막았습니다.
+- **`AGENTS.md`:** 실기 상태 마커를 `현행(v1.3.0)`으로 바로잡고, 릴리즈 명령 주석의 버전 위치 수를 7곳으로 고쳤습니다.
+
 ## [1.3.0] - 2026-12-17
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

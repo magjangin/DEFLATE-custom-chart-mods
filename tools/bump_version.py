@@ -1,7 +1,7 @@
 """릴리즈 버전 일괄 갱신 · 정합성 검사 (게임·네트워크 불필요, 표준 라이브러리만 사용).
 
-릴리즈마다 손으로 고치던 버전 표기(3곳)와 문서 현행 마커(3곳)를 한 번에 바꾸고, 어긋나면 알려 준다.
-v1.1.0~v1.1.26 동안 이 6곳을 매번 수동으로 맞췄고, 하나라도 빠지면 `release.ps1`이 늦게(테스트·빌드 후) 실패하거나
+릴리즈마다 손으로 고치던 버전 표기(3곳)와 문서 현행 마커(4곳)를 한 번에 바꾸고, 어긋나면 알려 준다.
+v1.1.0~v1.1.26 동안 이 위치들을 매번 수동으로 맞췄고, 하나라도 빠지면 `release.ps1`이 늦게(테스트·빌드 후) 실패하거나
 문서만 옛 버전으로 남았다.
 
 사용법:
@@ -13,7 +13,7 @@ v1.1.0~v1.1.26 동안 이 6곳을 매번 수동으로 맞췄고, 하나라도 �
   - `DEFLATE custom chart/Core/DeflateMod.cs`         `const string Version = "x.y.z"`
   - `DEFLATE custom chart/Properties/AssemblyInfo.cs` `AssemblyVersion`/`AssemblyFileVersion("x.y.z.0")`
   - `CHANGELOG.md`                                    최상단 `## [x.y.z] - 날짜` (없으면 템플릿 삽입, 본문은 사람이 쓴다)
-  - `AGENTS.md`                                       감사 이력 행 `v1.1.0~vx.y.z`
+  - `AGENTS.md`                                       감사 이력 행 `v1.1.0~vx.y.z` + 실기 확인 상태 줄 `현행(vx.y.z)`
   - `docs/README.md`                                  `1~N차 심층 감사`
   - `docs/CUSTOM_CHART_FOUNDATION.md`                 `vx.y.z 현행`
 검사(`--check`)는 위 위치 + `docs/handover/audit-history.md` 마지막 `## N. M차 심층 감사 기록 (…, vx.y.z)`까지 대조한다
@@ -44,6 +44,8 @@ MOD_VERSION_RE = re.compile(r'(const string Version = ")(\d+\.\d+\.\d+)(")')
 ASM_VERSION_RE = re.compile(r'(Assembly(?:File)?Version\(")(\d+\.\d+\.\d+)(\.\d+"\))')
 CHANGELOG_TOP_RE = re.compile(r"^## \[(\d+\.\d+\.\d+)\]", re.MULTILINE)
 AGENTS_RANGE_RE = re.compile(r"(v\d+\.\d+\.\d+~v)(\d+\.\d+\.\d+)")
+# 실기 확인 상태 줄의 "v1.1.5~현행(vx.y.z)". v1.3.0 때 이 마커만 갱신 대상에서 빠져 v1.2.19로 남았다(풀코스 1회차에서 발견).
+AGENTS_CURRENT_RE = re.compile(r"(현행\(v)(\d+\.\d+\.\d+)(\))")
 DOCS_ROUND_RE = re.compile(r"(1~)(\d+)(차 심층 감사)")
 FOUNDATION_RE = re.compile(r"(v)(\d+\.\d+\.\d+)( 현행)")
 AUDIT_SECTION_RE = re.compile(r"^## \d+\. (\d+)차 심층 감사 기록 \([^)]*?v(\d+\.\d+\.\d+)\)", re.MULTILINE)
@@ -118,6 +120,7 @@ def read_state(root=ROOT):
         "AssemblyFileVersion": asm_versions[1] if len(asm_versions) > 1 else None,
         "CHANGELOG": changelog.group(1) if changelog else None,
         "AGENTS.md": first(AGENTS, AGENTS_RANGE_RE),
+        "AGENTS.md 실기 상태": first(AGENTS, AGENTS_CURRENT_RE),
         "CUSTOM_CHART_FOUNDATION.md": first(FOUNDATION, FOUNDATION_RE),
         "audit-history.md": last_audit[1],
         "round:docs/README.md": int(round_text) if round_text else None,
@@ -181,6 +184,7 @@ def bump(version, date=None, audit_round=None, root=ROOT, dry_run=False):
     _sub_exact(mod, MOD_VERSION_RE, lambda m: m.group(1) + version + m.group(3), 1)
     _sub_exact(asm, ASM_VERSION_RE, lambda m: m.group(1) + version + m.group(3), 2)
     _sub_exact(agents, AGENTS_RANGE_RE, lambda m: m.group(1) + version, 1)
+    _sub_exact(agents, AGENTS_CURRENT_RE, lambda m: m.group(1) + version + m.group(3), 1)
     _sub_exact(docs, DOCS_ROUND_RE, lambda m: m.group(1) + str(audit_round) + m.group(3), 1)
     _sub_exact(foundation, FOUNDATION_RE, lambda m: m.group(1) + version + m.group(3), 1)
 

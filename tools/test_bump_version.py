@@ -1,4 +1,6 @@
 """tools/bump_version.py 단위 테스트 (게임·네트워크 불필요)."""
+import contextlib
+import io
 import os
 import shutil
 import tempfile
@@ -31,7 +33,7 @@ class BumpVersionTests(unittest.TestCase):
         _write(self.root, bv.ASM_INFO,
                '[assembly: AssemblyVersion("1.1.26.0")]\n[assembly: AssemblyFileVersion("1.1.26.0")]\n', bom=True)
         _write(self.root, bv.CHANGELOG, "# 변경 이력\n\n소개 문단.\n\n## [1.1.26] - 2026-12-05\n\n- 이전 내용\n")
-        _write(self.root, bv.AGENTS, "| 감사 이력 | x | v1.1.0~v1.1.26 심층 감사 |\n")
+        _write(self.root, bv.AGENTS, "- 실기 상태: v1.1.5~현행(v1.1.26)은 미실기\n| 감사 이력 | x | v1.1.0~v1.1.26 심층 감사 |\n")
         _write(self.root, bv.DOCS_README, "   - 초기 검증부터 1~25차 심층 감사까지의 이력\n")
         _write(self.root, bv.FOUNDATION, "> 기준 빌드: (v1.1.26 현행)\n")
         _write(self.root, bv.AUDIT_HISTORY, "## 34. 25차 심층 감사 기록 (2026-12-05, v1.1.26)\n\n본문\n")
@@ -47,7 +49,7 @@ class BumpVersionTests(unittest.TestCase):
         self.assertEqual(len(changed), 6)
         state = bv.read_state(self.root)
         for key in ("DeflateMod.Version", "AssemblyVersion", "AssemblyFileVersion", "CHANGELOG", "AGENTS.md",
-                    "CUSTOM_CHART_FOUNDATION.md"):
+                    "AGENTS.md 실기 상태", "CUSTOM_CHART_FOUNDATION.md"):
             self.assertEqual(state[key], "1.1.27", key)
         self.assertEqual(state["round:docs/README.md"], 26)
         changelog = bv.TextFile(self.root, bv.CHANGELOG).text
@@ -97,6 +99,13 @@ class BumpVersionTests(unittest.TestCase):
         self.assertEqual(len(changed), 6)
         self.assertEqual(_read_bytes(self.root, bv.MOD_CS), before)
 
+    def test_check_detects_stale_agents_current_marker(self):
+        """v1.3.0 때처럼 AGENTS.md 실기 상태 줄의 현행(v…)만 남으면 --check가 잡아야 한다."""
+        _write(self.root, bv.AGENTS, "- 실기 상태: v1.1.5~현행(v1.1.25)은 미실기\n| 감사 이력 | x | v1.1.0~v1.1.26 심층 감사 |\n")
+        problems = bv.check(self.root)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("AGENTS.md 실기 상태", problems[0])
+
     def test_check_detects_partial_mismatch(self):
         _write(self.root, bv.FOUNDATION, "> 기준 빌드: (v1.1.25 현행)\n")
         problems = bv.check(self.root)
@@ -114,7 +123,10 @@ class BumpVersionTests(unittest.TestCase):
 
     def test_cli_next_rolls_over_and_increments_round(self):
         _write(self.root, bv.MOD_CS, 'class DeflateMod {\n    public const string Version = "1.1.49";\n}\n', crlf=False)
-        rc = bv.main(["--next", "--date", "2026-12-16", "--root", self.root])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):  # 테스트 출력에 "갱신: …" 줄이 섞이지 않게
+            rc = bv.main(["--next", "--date", "2026-12-16", "--root", self.root])
+        self.assertIn("갱신:", out.getvalue())
         self.assertEqual(rc, 0)
         state = bv.read_state(self.root)
         self.assertEqual(state["DeflateMod.Version"], "1.2.0")
