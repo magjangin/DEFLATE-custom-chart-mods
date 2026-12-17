@@ -1985,3 +1985,14 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0, C# 294/294, Python 47/47, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효. 인게임 실기는 미실행.
+
+### 3회차 — 게임 쪽 훅의 업데이트 내성·핫패스
+
+범위: `Hooks/*.cs` 65패치의 `Prepare()` 가드 분포, `Core/SafePatcher.cs` 사전 JIT 범위, 매 프레임 훅 `NoteObject_UpdateNotePosition_Patch`, `InGameRhythmHooks` 숙주 에셋 원복.
+
+**발견한 문제 & 적용한 변경**
+- 내성 계층 ③(사전 JIT)의 사각지대: `TryPrejitPatchMethods`는 Prefix/Postfix/Finalizer/Transpiler만, `WarnBrokenHelpers`는 최상위 타입(`type.IsNested`면 제외)만 봐서, 중첩 패치 클래스의 보조 메서드 17개(`CreateTrackBlock`·`ScanOriginalTracks`·`BuildBmsLineBarEvents`·`PopulateCustomDropEvents`·`ApplyCustomDiffDisplay`·`EnforceCustomBgaUrl` 등)가 게임 업데이트로 깨져도 시작 로그에 드러나지 않았음(호출 때 훅 내부 try/catch에 흡수되어 기능만 조용히 빠짐) → `…Hooks` 네임스페이스의 중첩 타입도 검사, 패치 메서드·`Prepare`/`TargetMethod(s)`/`Cleanup`은 중복 검사 제외, 경고에 `DescribeType`(바깥.안 클래스명) 사용. `rationale-and-design.md` §3-⑤ 표 ③ 갱신.
+- 매 프레임 훅은 프레임 캐시·서킷 브레이커·0 오프셋 생략이 이미 있어 변경 없음. 65패치 모두 `Prepare()` 가드 보유 확인.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0, C# 294/294, Python 47/47, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효. **SafePatcher 변경은 게임 실행으로 확인하지 못함**(경고 경로만 늘어나며, 다음 실기 때 `[SafePatcher] 헬퍼 …` 경고가 없어야 정상).

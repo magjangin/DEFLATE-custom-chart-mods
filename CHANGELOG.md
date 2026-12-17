@@ -14,6 +14,10 @@
 ### 풀코스 2회차 — BMS 분기 지시어 회귀 테스트
 - **`tests/…/BmsParserTests.cs`:** `#ELSEIF`(앞 분기를 이미 골랐으면 같은 값이라도 건너뜀)와 비활성 분기 안의 중첩 `#IF`/`#ELSE`(통째로 무시) 테스트 2개를 추가했습니다. 지금까지 `#IF`/`#ELSE`/`#SETRANDOM`만 테스트돼 있었습니다. 파서 코드는 바꾸지 않았습니다(두 테스트 모두 기존 동작으로 통과).
 
+### 풀코스 3회차 — 중첩 패치 클래스 보조 메서드 사전 JIT 검사
+- **`Core/SafePatcher.cs`:** 게임 업데이트로 깨진 헬퍼를 시작 로그에서 알리는 `WarnBrokenHelpers`가 최상위 타입만 보고, 패치 사전 JIT(`TryPrejitPatchMethods`)는 Prefix/Postfix만 봐서 **중첩 패치 클래스 안의 보조 메서드**(`MainTrackList_Start_InjectCopy_Patch.CreateTrackBlock`/`ScanOriginalTracks`, `…ReplaceLaneEventsFromTrackAtSample_Patch.BuildBmsLineBarEvents`, `…ChangeDrumModeScore_Patch.PopulateCustomDropEvents`, `MainTrackList_GotoSceneData_Patch.ApplyCustomDiffDisplay` 등 17개)는 어느 검사에도 걸리지 않았습니다. 이제 `…Hooks` 네임스페이스의 중첩 타입도 검사하되 이미 본 패치 메서드와 `Prepare`/`TargetMethod(s)`/`Cleanup`은 건너뛰고, 경고에 `바깥클래스.패치클래스.메서드`를 적습니다. 경고만 하며 훅 적용 여부는 바뀌지 않습니다.
+- 매 프레임 훅(`NoteObject_UpdateNotePosition_Patch`)과 훅별 `Prepare()` 가드 분포를 다시 점검했고 고칠 것 없음.
+
 ## [1.3.0] - 2026-12-17
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
