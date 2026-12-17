@@ -168,6 +168,9 @@ namespace DEFLATE_custom_chart.Core
                 || method.GetCustomAttributes(typeof(HarmonyTranspiler), false).Length > 0;
         }
 
+        /// <summary>Harmony가 직접 부르는 보조 훅(적용 단계에서 실패가 드러나므로 헬퍼 검사에서는 다시 보지 않음).</summary>
+        private static readonly string[] HarmonyHookNames = { "Prepare", "TargetMethod", "TargetMethods", "Cleanup" };
+
         private static readonly HashSet<string> InspectedCoreHelperNames = new HashSet<string>(StringComparer.Ordinal)
         {
             "HwaAssetManager", "ChartDiagnostics", "SmokeTest", "CustomTrackWrapper",
@@ -175,7 +178,7 @@ namespace DEFLATE_custom_chart.Core
         };
 
         /// <summary>
-        /// 훅 컨테이너(…Hooks 정적 클래스)와 게임 타입에 직접 의존하는 핵심 헬퍼(HwaAssetManager 등)를 미리 JIT해,
+        /// 훅 컨테이너(…Hooks 정적 클래스)·그 안의 중첩 패치 클래스의 보조 메서드와 게임 타입에 직접 의존하는 핵심 헬퍼(HwaAssetManager 등)를 미리 JIT해,
         /// 게임 업데이트로 깨진 헬퍼를 경고만 합니다.
         /// 헬퍼는 여러 훅이 공유하므로 훅을 막지 않고, 어떤 헬퍼가 깨졌는지 로그로 알려 수정 지점을 좁힙니다.
         /// 람다/코루틴 등 컴파일러 생성 타입은 의도적으로 실패를 흡수하는 백업 경로(directGetter 등)이므로 제외합니다.
@@ -189,11 +192,18 @@ namespace DEFLATE_custom_chart.Core
                 for (int i = 0; i < allTypes.Length; i++)
                 {
                     var type = allTypes[i];
-                    if (type == null || type.IsNested || type.Namespace == null) continue;
-                    bool isHooksClass = type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal);
-                    bool isCoreHelper = (type.Namespace.EndsWith(".Core", StringComparison.Ordinal) || type.Namespace.EndsWith(".Core.Wrapper", StringComparison.Ordinal))
+                    if (type == null || type.Namespace == null || type.Name.IndexOf('<') >= 0) continue;
+                    bool inHooksNamespace = type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal);
+                    // 중첩 패치 클래스(…Hooks.X_Patch) 안의 보조 메서드(CreateTrackBlock, BuildBmsLineBarEvents 등)는
+                    // Prefix/Postfix만 미리 JIT하는 TryPrejitPatchMethods에도, 최상위 타입만 보던 이 검사에도 빠져 있었다(풀코스 3회차).
+                    // 패치 메서드는 이미 검사했으므로 중첩 타입에서는 보조 메서드만 본다.
+                    bool isNestedHooksType = type.IsNested && inHooksNamespace;
+                    if (type.IsNested && !isNestedHooksType) continue;
+                    bool isHooksClass = !type.IsNested && inHooksNamespace;
+                    bool isCoreHelper = !type.IsNested
+                        && (type.Namespace.EndsWith(".Core", StringComparison.Ordinal) || type.Namespace.EndsWith(".Core.Wrapper", StringComparison.Ordinal))
                         && InspectedCoreHelperNames.Contains(type.Name);
-                    if (!isHooksClass && !isCoreHelper) continue;
+                    if (!isHooksClass && !isCoreHelper && !isNestedHooksType) continue;
 
                     MethodInfo[] methods;
                     try
@@ -209,13 +219,14 @@ namespace DEFLATE_custom_chart.Core
                     foreach (var method in methods)
                     {
                         if (method.ContainsGenericParameters || method.Name.IndexOf('<') >= 0) continue;
+                        if (isNestedHooksType && (IsPatchMethod(method) || Array.IndexOf(HarmonyHookNames, method.Name) >= 0)) continue;
                         try
                         {
                             RuntimeHelpers.PrepareMethod(method.MethodHandle);
                         }
                         catch (Exception ex)
                         {
-                            MelonLogger.Warning($"[SafePatcher] 헬퍼 '{type.Name}.{method.Name}'가 현재 게임에 없는 멤버를 참조합니다 (이 헬퍼를 쓰는 훅이 동작하지 않을 수 있음): {ex.GetType().Name}: {ex.Message}");
+                            MelonLogger.Warning($"[SafePatcher] 헬퍼 '{DescribeType(type)}.{method.Name}'가 현재 게임에 없는 멤버를 참조합니다 (이 헬퍼를 쓰는 훅이 동작하지 않을 수 있음): {ex.GetType().Name}: {ex.Message}");
                         }
                     }
                 }

@@ -48,7 +48,7 @@
 | :--- | :--- | :--- | :--- |
 | ① 빌드 지문 | `Core/GameCompat.cs` | 게임 버전·Unity·Steam Build ID가 기준과 다름을 시작 즉시 감지 | `[GameCompat]` |
 | ② 패치 클래스 단위 격리 | `Core/SafePatcher.cs` + `[assembly: HarmonyDontPatchAll]` | 훅 하나의 실패가 나머지 훅 적용을 전부 중단시키는 Harmony `PatchAll()` 동작 | `[SafePatcher]` |
-| ③ 훅 본문 사전 JIT | `SafePatcher.TryPrejitPatchMethods` / `WarnBrokenHelpers` | 훅 본문과 Core 핵심 헬퍼(`HwaAssetManager`, `ChartDiagnostics`, `SmokeTest`, `CustomTrackWrapper`, `CustomSongEntry`, `CustomSongLibrary`, `GameCompat`)가 사라진 필드·타입을 직접 참조하는 경우 | `[SafePatcher]` |
+| ③ 훅 본문 사전 JIT | `SafePatcher.TryPrejitPatchMethods` / `WarnBrokenHelpers` | 훅 본문, 훅 컨테이너와 그 안 중첩 패치 클래스의 보조 메서드(`CreateTrackBlock`·`BuildBmsLineBarEvents` 등, 풀코스 3회차~), Core 핵심 헬퍼(`HwaAssetManager`, `ChartDiagnostics`, `SmokeTest`, `CustomTrackWrapper`, `CustomSongEntry`, `CustomSongLibrary`, `GameCompat`)가 사라진 필드·타입을 직접 참조하는 경우 | `[SafePatcher]` |
 | ④ 대상 존재 가드 | 각 패치의 `Prepare()` → `HasPatchTarget` | 문자열 기반 훅의 대상 메서드 삭제·개명 | `[HarmonyGuard]` |
 | ⑤ 내성 리플렉션 | `Il2CppReflectionHelper` + `MemberFallbacks` | 필드/프로퍼티 개명·접두사·대소문자 변경 | `[Get/Set/InvokeMethodResilient]` |
 | ⑥ 열거형 타입 비의존 | `BmsLaneMapper.ResolveLaneId(string, object)`, `ValueConversionHelper.TryResolveDifficultyIndex`, `InGameRhythmHooks.ReadLaneTypeValue`/`ReadDrumMode*Value` | 게임 열거형(`LaneType`, `NoteType`, `GameData.Difficulty`, `RhythmGameController.DrumMode`) 선언 위치 이동·순서 변경 | — |
