@@ -1973,3 +1973,15 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0, C# 292/292, Python 47/47, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효, `bump_version.py --check` 일치. 인게임 실기는 미실행.
+
+### 2회차 — BMS 파서·순수 로직
+
+범위: `Core/Bms/BmsParser.cs`(분기 `BranchState`·숫자 파서·폭 감지)·`BmsParser.Timeline.cs`(BPM/STOP 타임라인)·`BmsLaneMapper.cs`, `Core/SongInfoParser.cs`, C# 전역 위험 API(`int.Parse`·문화권 없는 `ToLower`·`.Result` 등) grep.
+
+**발견한 문제 & 적용한 변경**
+- 코드 결함 없음(변경 없음). 위험 API grep도 `SignatureDumper`의 표시용 `DateTime.Now`·`ToUpper()` 외에는 0건.
+- 테스트 공백: `BranchState`의 `#ELSEIF`와 비활성 분기 안 중첩 분기는 테스트가 없었음 → `BmsParserTests`에 2개 추가(기존 동작 고정).
+- `README.md` 테스트 개수가 282/44개로 낡아 있었음(v1.2.x 동안 미갱신) → 294/47개로 갱신.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0, C# 294/294, Python 47/47, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효. 인게임 실기는 미실행.
