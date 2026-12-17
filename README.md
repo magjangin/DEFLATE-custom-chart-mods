@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # DEFLATE Custom Chart & Song Injector Mod
 
 DEFLATE (`dizzylab.castor`, Unity / Il2Cpp) 리듬게임을 위한 **MelonLoader + Harmony** 기반 모드입니다. 기존 곡(WindShifter)을 복제해 `hwa/` 폴더의 커스텀 곡마다 사본을 곡 목록에 추가하고, 사본에 커스텀 BMS 차트·BGM·BGA·자켓을 주입합니다. 곡/차트 메타데이터도 로그로 남깁니다.
