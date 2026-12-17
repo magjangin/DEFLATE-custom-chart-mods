@@ -9,7 +9,7 @@
   3) dist\DEFLATE custom chart.dll 복사 + SHA256 + 릴리즈 노트 초안 생성
      (dist\의 이전 버전 release-notes-v*.md는 지운다 — 매 릴리스마다 손으로 지우던 것)
   -Publish: gh 설치·로그인, main이 origin/main과 같고 작업 트리가 깨끗한지, 태그·릴리스가 로컬/원격에 없는지 확인
-            → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드)
+            → 태그 v<버전> 푸시 → gh release create (DLL 직접 업로드) → (remote 'local'이 있으면) 백업 미러에 main·태그 푸시
             (태그 푸시 후 gh release create만 실패했다면: gh release create v<버전> "dist\DEFLATE custom chart.dll" --notes-file dist\release-notes-v<버전>.md)
 
 .EXAMPLE
@@ -134,7 +134,9 @@ $section
 - ``DEFLATE custom chart.dll``: ``$dllSha`` (``Latest.log``의 ``SHA256 Hash:``와 비교)
 "@
 $notesFile = Join-Path $dist "release-notes-$tag.md"
-Set-Content -Path $notesFile -Value $notes -Encoding utf8
+# BOM 없이 쓴다: PS 5.1의 Set-Content -Encoding utf8은 BOM을 붙이고, gh가 그대로 올려 릴리스 본문이 U+FEFF로
+# 시작했다(v1.3.0 본문에서 확인 — 첫 줄이 제목(###)이면 제목으로 렌더링되지 않는다).
+[System.IO.File]::WriteAllText($notesFile, $notes, (New-Object System.Text.UTF8Encoding($false)))
 # 이전 버전 노트 초안 정리 (dist/는 gitignore 대상이라 쌓이기만 했다)
 Get-ChildItem -Path $dist -Filter "release-notes-v*.md" |
     Where-Object { $_.Name -ne "release-notes-$tag.md" } |
@@ -173,3 +175,10 @@ Invoke-Native "git tag" { git tag -a $tag -m "DEFLATE Custom Chart $tag" }
 Invoke-Native "git push (태그)" { git push origin $tag }
 Invoke-Native "gh release create" { gh release create $tag $distDll --title "DEFLATE Custom Chart $tag" --notes-file $notesFile }
 Write-Host "게시 완료: $tag"
+
+# 로컬 백업 미러(remote 'local', 있을 때만)에도 main과 태그를 올린다. 예전에는 origin에만 올라가 미러가
+# 릴리스 태그·커밋을 놓쳤다(v1.3.0 태그 누락, 2026-12-17 확인). 게시는 이미 끝났으므로 실패해도 경고만 한다.
+if ((git remote) -contains "local") {
+    git push local main $tag 2>&1 | ConvertTo-OutputLine | Write-Host
+    if ($LASTEXITCODE -ne 0) { Write-Warning "로컬 미러(local) 푸시 실패 — 나중에 'git push local main $tag'로 맞추세요." }
+}

@@ -85,6 +85,21 @@ class ReleaseScriptTests(unittest.TestCase):
         self.assertIn("$distDll", release[0])
         self.assertNotRegex(release[0], r"\.zip")
 
+    def test_release_notes_are_written_without_bom(self):
+        # PS 5.1 Set-Content -Encoding utf8은 BOM을 붙여 릴리스 본문이 U+FEFF로 시작했다(v1.3.0).
+        self.assertIsNone(first_line(self.lines, r"(Set-Content|Out-File|Add-Content)\b.*\$notesFile"))
+        write = self.line(r"WriteAllText\(\$notesFile")
+        self.assertIn("UTF8Encoding($false)", dict(self.lines)[write])
+        self.assertLess(write, self.line(r"gh release create "))
+
+    def test_local_mirror_push_follows_release_and_is_non_fatal(self):
+        release_create = self.line(r"gh release create ")
+        push_local = self.line(r"git push local main \$tag")
+        self.assertGreater(push_local, release_create, "백업 미러 푸시는 게시가 끝난 뒤")
+        self.assertLess(self.line(r'\(git remote\) -contains "local"'), push_local, "remote 'local'이 없는 PC에서는 건너뜀")
+        push_line = dict(self.lines)[push_local]
+        self.assertFalse(push_line.startswith("Invoke-Native"), "미러 푸시 실패로 게시 결과를 실패 처리하면 안 됨")
+
 
 if __name__ == "__main__":
     unittest.main()

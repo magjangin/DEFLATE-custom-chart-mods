@@ -171,8 +171,12 @@ namespace SignatureDumper
                 if (_options.DumpIndividualFiles)
                 {
                     string decompileDir = Path.Combine(_options.OutputDirectory, _options.DecompileFolderName);
-                    WriteIndividualFiles(decompileDir, infos);
-                    Console.WriteLine($"[SignatureDumper] Generated {infos.Count} individual C# files in folder: {decompileDir}");
+                    if (WriteIndividualFiles(decompileDir, infos))
+                    {
+                        Console.WriteLine($"[SignatureDumper] Generated {infos.Count} individual C# files in folder: {decompileDir}");
+                        string infoPath = WriteDumpInfo(decompileDir, assemblyPath, infos.Count);
+                        Console.WriteLine($"[SignatureDumper] Recorded dump source (SHA256) to: {infoPath}");
+                    }
                 }
 
                 if (_options.DumpSummaryText)

@@ -9,8 +9,8 @@
 
 ## 상시 불변 규칙
 
-1. **빌드 동기화:** `Core/GameCompat.cs`의 `Reference*`와 본 문서 기준 빌드를 항상 일치시킨다. `.acf` `AutoUpdateBehavior=1`도 Steam 실행 시 업데이트를 막지 못하므로 `[GameCompat]`과 `update-playbook.md`로 대응한다.
-2. **오프라인 분석(`SignatureDumper`):** `Il2CppAssemblies/`를 `System.Reflection`으로 정적 분석한다(`--framework net8.0` 필수). `Outer+Inner.cs` 형식 변경 때문에 구/신 덤프 diff 대신 `tools/check_hook_targets.py`를 쓴다.
+1. **빌드 동기화:** `Core/GameCompat.cs`의 `Reference*`와 본 문서 기준 빌드를 항상 일치시킨다. `.acf` `AutoUpdateBehavior=1`도 Steam 실행 시 업데이트를 막지 못하므로 `[GameCompat]`과 `update-playbook.md`로 대응한다(현재 `.acf`는 `0`, 고정 안 함). 이전 빌드가 필요하면 DepotDownloader로 매니페스트를 받아 별도 폴더에 둔다([environment-and-build.md](docs/handover/environment-and-build.md) §1).
+2. **오프라인 분석(`SignatureDumper`):** `Il2CppAssemblies/`를 `System.Reflection`으로 정적 분석한다(`--framework net8.0` 필수). `Outer+Inner.cs` 형식 변경 때문에 구/신 덤프 diff 대신 `tools/check_hook_targets.py`를 쓴다. 덤퍼가 남기는 `Decompiled/dump-info.json`(원본 SHA256)으로 대조기가 재덤프를 잊은 낡은 덤프를 `STALE_DUMP`로 막는다. `Decompiled/`(디컴파일 산출물)는 커밋 금지(gitignore).
 3. **빌드·실행 제약:** `Il2CppAssemblies\` 생성을 위해 게임 1회 실행 후 빌드하며, 게임 실행은 `steam://rungameid/3921360`만 사용한다(exe 직접 실행 시 중복 인스턴스 Fatal error).
 4. **업데이트 내성·세이브 보호:** `HarmonyDontPatchAll` + `SafePatcher` 격리, `MemberFallbacks.cs` 단일 후보 관리, 게임 열거형 노출 금지(`ToString()` 이름 판정), `BlockSave=1`/커스텀 곡 활성 시 로컬·클라우드 세이브를 차단한다.
 5. **릴리스 규칙:** `DeflateMod.Version`(`Core/DeflateMod.cs`), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 3곳 버전(+문서 현행 마커)을 `tools/bump_version.py`로 동기화한다. 패치 번호가 50에 도달·초과하면 마이너(중간) 버전을 올리고 패치를 0으로 롤오버한다(`python tools/bump_version.py --next`). GitHub 릴리스는 zip 금지, `.dll` 파일만 개별 첨부한다.

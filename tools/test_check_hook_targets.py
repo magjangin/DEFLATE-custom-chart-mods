@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import tempfile
@@ -293,6 +294,94 @@ public static class UniqueArgsHook
         self.assertEqual(cht.literal_type("1.5"), "double")
         self.assertIsNone(cht.literal_type("someVariable"))
         self.assertEqual(cht.return_type_of("public static System.Collections.Generic.List<int> Get(int a)", "Get"), "List<int>")
+
+    def test_unparsed_patch_attributes_are_counted_as_problems(self):
+        # 예전에는 PATCH_RE에 안 맞는 형식이 총 개수에서 조용히 빠져 "문제 0건"으로 보였다.
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks_dir = os.path.join(tmp, "Hooks")
+            dump_dir = os.path.join(tmp, "Decompiled")
+            os.makedirs(hooks_dir)
+            os.makedirs(dump_dir)
+            with open(os.path.join(dump_dir, "SampleCtrl.cs"), "w", encoding="utf-8") as f:
+                f.write("public class SampleCtrl\n{\n    public void Play(string songId) {}\n}\n")
+            with open(os.path.join(hooks_dir, "MixedHooks.cs"), "w", encoding="utf-8") as f:
+                f.write(
+                    """
+[HarmonyPatch(typeof(SampleCtrl), nameof(SampleCtrl.Play))]
+public static class ParsedHook
+{
+    public static void Prefix() {}
+}
+
+[HarmonyPatch(typeof(SampleCtrl), nameof(SampleCtrl.Volume), MethodType.Getter)]
+public static class GetterHook
+{
+    public static void Postfix() {}
+}
+
+[HarmonyPatch]
+public static class TargetMethodHook
+{
+    static System.Reflection.MethodBase TargetMethod() => null;
+}
+"""
+                )
+            self.assertEqual([(f, n) for f, n, _ in cht.find_unparsed_patches(hooks_dir)],
+                             [("MixedHooks.cs", 8), ("MixedHooks.cs", 14)])
+            report = cht.analyze_hooks(hooks_dir=hooks_dir, dump_dir=dump_dir)
+            self.assertEqual(report["total"], 3)
+            self.assertEqual(report["ok"], 1)
+            self.assertEqual(report["problems"], 2)
+            unparsed = [item for item in report["items"] if item["status"] == "UNPARSED"]
+            self.assertEqual([item["where"] for item in unparsed], ["MixedHooks.cs:8", "MixedHooks.cs:14"])
+            self.assertIn("MethodType.Getter", unparsed[0]["message"])
+
+    def test_dump_freshness_detects_stale_dump(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            hooks_dir = os.path.join(tmp, "Hooks")
+            dump_dir = os.path.join(tmp, "Decompiled")
+            os.makedirs(hooks_dir)
+            os.makedirs(dump_dir)
+            source = os.path.join(tmp, "Assembly-CSharp.dll")
+            with open(source, "wb") as f:
+                f.write(b"v1 interop")
+            info_path = os.path.join(dump_dir, cht.DUMP_INFO_NAME)
+
+            # 기록 없음(예전 덤퍼) → 안내만, 문제 아님
+            self.assertEqual(cht.dump_freshness(dump_dir)["status"], "UNKNOWN")
+            self.assertEqual(cht.analyze_hooks(hooks_dir=hooks_dir, dump_dir=dump_dir)["problems"], 0)
+
+            def write_info(src, sha):
+                # SignatureDumper는 BOM 없는 UTF-8로 쓰지만 BOM이 붙어도 읽혀야 한다
+                with open(info_path, "w", encoding="utf-8-sig") as f:
+                    json.dump({"source": src, "sourceSha256": sha, "dumpedAtUtc": "2026-12-17T00:00:00Z"}, f)
+
+            write_info(source, cht.file_sha256(source).upper())
+            fresh = cht.dump_freshness(dump_dir)
+            self.assertEqual(fresh["status"], "FRESH")
+            self.assertEqual(fresh["source"], source)
+
+            with open(source, "wb") as f:
+                f.write(b"v2 interop after game update")
+            self.assertEqual(cht.dump_freshness(dump_dir)["status"], "STALE")
+            report = cht.analyze_hooks(hooks_dir=hooks_dir, dump_dir=dump_dir)
+            self.assertEqual(report["problems"], 1)
+            self.assertEqual(report["dump"]["status"], "STALE")
+
+            write_info(os.path.join(tmp, "other-pc", "Assembly-CSharp.dll"), "00")
+            self.assertEqual(cht.dump_freshness(dump_dir)["status"], "UNKNOWN")
+
+            with open(info_path, "w", encoding="utf-8") as f:
+                f.write("{ broken")
+            self.assertEqual(cht.dump_freshness(dump_dir)["status"], "UNKNOWN")
+
+    def test_dump_info_name_matches_signature_dumper(self):
+        writers = os.path.join(cht.ROOT, "SignatureDumper", "SignatureDumper.Writers.cs")
+        with open(writers, encoding="utf-8-sig") as f:
+            text = f.read()
+        self.assertIn(f'DumpInfoFileName = "{cht.DUMP_INFO_NAME}"', text)
+        for key in ('\\"source\\"', '\\"sourceSha256\\"'):
+            self.assertIn(key, text, "체커가 읽는 키를 SignatureDumper가 써야 함")
 
 
 if __name__ == "__main__":
