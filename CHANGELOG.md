@@ -18,6 +18,15 @@
 - **`Core/SafePatcher.cs`:** 게임 업데이트로 깨진 헬퍼를 시작 로그에서 알리는 `WarnBrokenHelpers`가 최상위 타입만 보고, 패치 사전 JIT(`TryPrejitPatchMethods`)는 Prefix/Postfix만 봐서 **중첩 패치 클래스 안의 보조 메서드**(`MainTrackList_Start_InjectCopy_Patch.CreateTrackBlock`/`ScanOriginalTracks`, `…ReplaceLaneEventsFromTrackAtSample_Patch.BuildBmsLineBarEvents`, `…ChangeDrumModeScore_Patch.PopulateCustomDropEvents`, `MainTrackList_GotoSceneData_Patch.ApplyCustomDiffDisplay` 등 17개)는 어느 검사에도 걸리지 않았습니다. 이제 `…Hooks` 네임스페이스의 중첩 타입도 검사하되 이미 본 패치 메서드와 `Prepare`/`TargetMethod(s)`/`Cleanup`은 건너뛰고, 경고에 `바깥클래스.패치클래스.메서드`를 적습니다. 경고만 하며 훅 적용 여부는 바뀌지 않습니다.
 - 매 프레임 훅(`NoteObject_UpdateNotePosition_Patch`)과 훅별 `Prepare()` 가드 분포를 다시 점검했고 고칠 것 없음.
 
+### 풀코스 4회차 — 오프라인 도구(훅 대조기·SignatureDumper·release.ps1)와 인수인계 문서
+- **`tools/check_hook_targets.py` — 낡은 덤프 검출(`STALE_DUMP`):** 대조기는 `Decompiled/`가 지금 게임 어셈블리로 만든 것인지 몰라서, 게임·MelonLoader 업데이트 뒤 재덤프를 잊으면 옛 덤프와 비교해 "모든 훅 일치"를 냈습니다. 이제 `SignatureDumper`가 덤프 폴더에 `dump-info.json`(원본 경로·SHA256·크기·수정 시각·타입 수·덤프 시각)을 남기고, 대조기가 원본의 지금 SHA256과 다르면 `STALE_DUMP`로 실패합니다. 기록이 없는 예전 덤프나 원본이 없는 PC는 안내만 합니다.
+- **`tools/check_hook_targets.py` — 못 읽는 특성 보고(`UNPARSED`):** `PATCH_RE` 형식이 아닌 `[HarmonyPatch …]`(`MethodType` 지정, 맨 `[HarmonyPatch]`+`TargetMethod` 등)는 총 개수에서 조용히 빠졌습니다. 이제 `파일:줄`과 함께 문제로 셉니다(지금 65개는 모두 해석됨).
+- **`SignatureDumper/`:** 위 `dump-info.json` 기록(`WriteDumpInfo`, BOM 없는 UTF-8). 실제 게임 어셈블리로 재덤프한 결과 이전(11-19) 덤프 809개 파일과 바이트 단위로 같았습니다.
+- **`tools/release.ps1`:** ① 릴리스 노트 초안을 BOM 없는 UTF-8로 씁니다 — PS 5.1 `Set-Content -Encoding utf8`이 BOM을 붙여 GitHub 릴리스 본문이 U+FEFF로 시작하고 있었습니다(v1.3.0 본문에서 확인, 지난 본문은 그대로 둠). ② `-Publish`가 게시 뒤 remote `local`(백업 미러)이 있으면 `main`과 태그도 푸시합니다(실패해도 경고만). 미러는 v1.3.0 태그와 그 뒤 4커밋이 빠져 있었고 이번에 맞췄습니다.
+- **테스트:** 대조기 3개(`UNPARSED`, 덤프 신선도, Python·C# 파일 이름 일치)·릴리스 스크립트 2개(노트 BOM 없음, 미러 푸시가 게시 뒤·비치명) 추가 → Python 52개.
+- **문서:** `AGENTS.md` 규칙 1에 DepotDownloader 롤백·`.acf` 현재 값, 규칙 2에 덤프 신선도·`Decompiled/` 커밋 금지를 보충(인수인계 6대 항목 ①②). `update-playbook.md` 3단계 상태 목록에 빠져 있던 `PARAM_TYPE`·`ARGS_AMBIGUOUS`와 새 `UNPARSED`·`STALE_DUMP`를 추가, `rationale-and-design.md` §⑨의 CI 설명을 실제 워크플로와 맞춤.
+- CI 워크플로(`offline-tests.yml`)는 다시 읽었고 고칠 것 없음(최근 실행 모두 성공).
+
 ## [1.3.0] - 2026-12-17
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

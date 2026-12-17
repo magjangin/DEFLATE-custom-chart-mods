@@ -1996,3 +1996,18 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0, C# 294/294, Python 47/47, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 링크 유효. **SafePatcher 변경은 게임 실행으로 확인하지 못함**(경고 경로만 늘어나며, 다음 실기 때 `[SafePatcher] 헬퍼 …` 경고가 없어야 정상).
+
+### 4회차 — 오프라인 도구·인수인계 문서
+
+범위: `tools/check_hook_targets.py`·`SignatureDumper/`(덤프 경로·출력)·`tools/release.ps1`·`.github/workflows/offline-tests.yml`, `AGENTS.md` 인수인계 6대 항목과 `docs/handover/` 정합성, 원격 `origin`/`local` 동기 상태.
+
+**발견한 문제 & 적용한 변경**
+- 대조기가 덤프의 신선도를 몰랐음: 재덤프를 잊으면 옛 덤프와 비교해 "모든 훅 일치" → `SignatureDumper`가 `Decompiled/dump-info.json`(원본 SHA256 등)을 쓰고 대조기가 비교해 `STALE_DUMP`로 실패. 실제 재덤프 결과는 기존 809개 파일과 동일.
+- 대조기가 `PATCH_RE`에 안 맞는 `[HarmonyPatch …]`를 조용히 건너뜀 → `UNPARSED`로 보고(현재 0건).
+- 릴리스 노트에 BOM: GitHub v1.3.0 본문 첫 바이트가 `EF BB BF`(U+FEFF)였음. 원인은 PS 5.1 `Set-Content -Encoding utf8` → `WriteAllText` + `UTF8Encoding($false)`.
+- 백업 미러 `local`이 `main` 4커밋(v1.3.0·1~3회차)과 태그 `v1.3.0`을 놓치고 있었음 → 빨리감기로 푸시. `release.ps1 -Publish`가 게시 뒤 미러에도 푸시하도록(경고만).
+- 문서: `update-playbook.md` 3단계 상태 목록에 `PARAM_TYPE`·`ARGS_AMBIGUOUS` 누락, `rationale-and-design.md` §⑨의 CI 설명이 실제 워크플로보다 적었음, `AGENTS.md`에 DepotDownloader 롤백 경로 없음 → 보충.
+- CI 워크플로·`SignatureDumper`의 나머지(타입명·접근자·출력 경로 탐색)는 고칠 것 없음.
+
+**확인 상태**
+- 빌드 경고 0 / 오류 0(`SignatureDumper` `-warnaserror` 포함), C# 294/294, Python 52/52, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP, 덤프 원본 일치), `check_docs.py` 링크 유효, `release.ps1` PowerShell 파서 오류 0. **`release.ps1 -Publish`의 미러 푸시는 5회차 릴리스에서 처음 실제로 돕니다.** 인게임 실기는 미실행.

@@ -18,11 +18,11 @@
 2. **어셈블리 갱신 & 시그니처 재덤프:**
    - **Steam 경유로** 게임을 1회 실행(`Start-Process "steam://rungameid/3921360"`)해 MelonLoader가 `MelonLoader/Il2CppAssemblies/`를 재생성하게 합니다. MelonLoader를 재설치했거나 버전을 올린 직후에는 이 폴더가 아예 없어 빌드가 불가능합니다.
    - 재덤프 전에 기존 `Decompiled/`를 스크래치 폴더에 복사해 둡니다(구/신 비교용, `Decompiled/`는 gitignore 대상).
-   - `dotnet run --project SignatureDumper -c Release --framework net8.0`
+   - `dotnet run --project SignatureDumper -c Release --framework net8.0` — 덤프 폴더에 원본 경로·SHA256을 적은 `Decompiled/dump-info.json`도 남깁니다(풀코스 4회차~). 다음 단계의 대조기가 이 값으로 **재덤프를 잊은 낡은 덤프**를 잡아냅니다(`STALE_DUMP`).
 3. **변경점 특정:**
    - `dotnet build -c Release`의 컴파일 오류가 가장 정확한 1차 목록입니다(단, 선언부 오류가 있으면 C#이 메서드 본문 오류 보고를 생략하므로 고친 뒤 반복 빌드).
    - 훅 대상 시그니처 대조(저장소 루트): `python tools/check_hook_targets.py` (`--verbose`면 정상 훅의 대상 시그니처도 출력, `--json`이면 구조화된 JSON 리포트 출력). 예전 bash 스니펫을 대체하며, 오버로드 타입 배열(`new Type[] { ... }`) 필터링과 이름으로 받는 Prefix/Postfix 파라미터(`isSelected`, `__instance` 제외 등)가 새 시그니처에 있는지까지 봅니다([rationale-and-design.md](rationale-and-design.md) §3-⑨). `python -m unittest discover -s tools -p "test_*.py"`로 파싱 규칙 회귀를 확인하며, `tools/release.ps1`도 빌드 전에 Python/C# 단위 테스트·(`Decompiled/` 존재 시) 훅 대조·`SignatureDumper` 멀티타깃 빌드를 자동 검증합니다.
-     `MISSING`(대상 삭제·개명), `OVERLOADED`(Harmony 모호성 예외 — `[HarmonyPatch]`에 인자 타입 배열 지정 필요), `PARAM`(파라미터 개명 → 훅 파라미터 수정 또는 `HookArgs`로 전환), `GUARD_MISMATCH`(`Prepare()`의 `HasPatchTarget` 대상과 `[HarmonyPatch]` 대상 불일치). 종료 코드 1이면 문제 있음.
+     `MISSING`(대상 삭제·개명), `OVERLOADED`(Harmony 모호성 예외 — `[HarmonyPatch]`에 인자 타입 배열 지정 필요), `PARAM`(파라미터 개명 → 훅 파라미터 수정 또는 `HookArgs`로 전환), `PARAM_TYPE`(이름 바인딩 파라미터·`__result` 타입 변경), `ARGS_AMBIGUOUS`(`__args`에서 타입으로 고르는 인자가 새 시그니처에 둘 이상 → 이름 바인딩으로 전환), `GUARD_MISMATCH`(`Prepare()`의 `HasPatchTarget` 대상과 `[HarmonyPatch]` 대상 불일치), `UNPARSED`(대조기가 읽지 못한 `[HarmonyPatch …]` 형식 — `MethodType` 지정·맨 `[HarmonyPatch]`+`TargetMethod` 등. 형식을 맞추거나 `PATCH_RE`를 넓힘), `STALE_DUMP`(덤프 원본 SHA256 ≠ 지금 `Il2CppAssemblies/Assembly-CSharp.dll` → 재덤프 후 다시 실행). 종료 코드 1이면 문제 있음. `dump-info.json`이 없는 예전 덤프는 `덤프 확인: … 확인할 수 없습니다` 안내만 나옵니다.
    - 게임 없이 도는 부분(BMS 파서·인코딩)은 `dotnet test tests/DEFLATE.CustomChart.Tests`로 회귀를 확인합니다.
 4. **단일 지점 수정:**
    - 필드/프로퍼티 이름 변경 → `DEFLATE custom chart/Core/Wrapper/MemberFallbacks.cs`의 해당 후보 배열에 새 이름 추가 (모든 래퍼/훅에 자동 전파).

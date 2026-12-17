@@ -1,19 +1,25 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace SignatureDumper
 {
     public partial class AssemblySignatureDumper
     {
-        private void WriteIndividualFiles(string decompileDir, List<TypeSignatureInfo> infos)
+        /// <summary>덤프 폴더에 남기는 원본 기록 파일 이름 (tools/check_hook_targets.py의 DUMP_INFO_NAME과 같아야 함).</summary>
+        internal const string DumpInfoFileName = "dump-info.json";
+
+        /// <returns>새로 썼으면 true, 분석된 타입이 없어 기존 폴더를 보존했으면 false.</returns>
+        private bool WriteIndividualFiles(string decompileDir, List<TypeSignatureInfo> infos)
         {
             if (infos == null || infos.Count == 0)
             {
                 Console.WriteLine("[SignatureDumper] Warning: No types analyzed; preserving existing Decompiled/ folder.");
-                return;
+                return false;
             }
 
             if (Directory.Exists(decompileDir))
@@ -57,6 +63,36 @@ namespace SignatureDumper
                     writer.WriteLine("}");
                 }
             }
+            return true;
+        }
+
+        /// <summary>
+        /// 덤프 원본 기록(<see cref="DumpInfoFileName"/>)을 덤프 폴더에 쓴다. <c>tools/check_hook_targets.py</c>가 원본의
+        /// 지금 SHA256과 비교해, 게임·MelonLoader 업데이트 뒤 재덤프를 잊은 낡은 덤프로 "모든 훅 일치"를 내지 않게 한다(STALE_DUMP).
+        /// </summary>
+        private string WriteDumpInfo(string decompileDir, string sourcePath, int typeCount)
+        {
+            var source = new FileInfo(sourcePath);
+            string sha;
+            using (var sha256 = SHA256.Create())
+            using (var stream = source.OpenRead())
+            {
+                sha = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+            }
+
+            var sb = new StringBuilder();
+            sb.Append("{\n");
+            sb.Append($"  \"source\": \"{EscapeJson(source.FullName)}\",\n");
+            sb.Append($"  \"sourceSha256\": \"{sha}\",\n");
+            sb.Append($"  \"sourceLength\": {source.Length.ToString(CultureInfo.InvariantCulture)},\n");
+            sb.Append($"  \"sourceLastWriteUtc\": \"{source.LastWriteTimeUtc.ToString("o", CultureInfo.InvariantCulture)}\",\n");
+            sb.Append($"  \"typeCount\": {typeCount.ToString(CultureInfo.InvariantCulture)},\n");
+            sb.Append($"  \"dumpedAtUtc\": \"{DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)}\"\n");
+            sb.Append("}\n");
+
+            string path = Path.Combine(decompileDir, DumpInfoFileName);
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            return path;
         }
 
         private void WriteTypeDeclaration(StreamWriter writer, TypeSignatureInfo info, string declaringTypeComment, bool trailingBlankLine)

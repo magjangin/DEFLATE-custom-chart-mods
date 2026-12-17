@@ -14,13 +14,19 @@
   ARGS_AMBIGUOUS object[] __args에서 타입으로 고르는 인자(HookArgs.First<T>/FirstInt/FirstValue)의 타입이
                  대상 시그니처에 둘 이상 있음 → 첫 번째가 골라져 순서에 의존(이름 바인딩을 쓸 것)
   GUARD_MISMATCH Prepare()의 HasPatchTarget(...) 대상이 [HarmonyPatch] 대상과 불일치
+  UNPARSED       위 형식으로 읽지 못한 [HarmonyPatch …] 특성(MethodType 지정, 맨 [HarmonyPatch]+TargetMethod 등)
+                 → 대조에서 조용히 빠지지 않도록 문제로 센다. 형식을 맞추거나 PATCH_RE를 넓힐 것
+  STALE_DUMP     Decompiled/dump-info.json에 적힌 덤프 원본(Il2CppAssemblies/Assembly-CSharp.dll)의 SHA256이
+                 지금 파일과 다름 → 게임·MelonLoader 업데이트 뒤 재덤프를 잊은 낡은 덤프와 대조한 것(결과를 믿을 수 없음)
   SKIP           대상 타입이 덤프에 없음(Unity 엔진 타입 등) — 정보용
 
 사용:  python tools/check_hook_targets.py            (저장소 루트에서, Decompiled/ 필요)
        python tools/check_hook_targets.py --verbose  (정상 훅의 대상 시그니처 + 이름 바인딩 훅 목록도 출력)
        python tools/check_hook_targets.py --json     (구조화된 JSON 리포트 출력)
-종료 코드: 문제(MISSING/OVERLOADED/PARAM/PARAM_TYPE/ARGS_AMBIGUOUS/GUARD_MISMATCH)가 있으면 1, Decompiled/ 없음이면 2.
+종료 코드: 문제(MISSING/OVERLOADED/PARAM/PARAM_TYPE/ARGS_AMBIGUOUS/GUARD_MISMATCH/UNPARSED/STALE_DUMP)가 있으면 1,
+          Decompiled/ 없음이면 2. dump-info.json이 없는 예전 덤프는 신선도를 알 수 없다는 안내만 출력한다.
 """
+import hashlib
 import json
 import os
 import re
@@ -29,10 +35,14 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOKS_DIR = os.path.join(ROOT, "DEFLATE custom chart", "Hooks")
 DUMP_DIR = os.path.join(ROOT, "Decompiled")
+# SignatureDumper가 덤프 폴더에 남기는 원본 기록 (SignatureDumper.Writers.cs WriteDumpInfo)
+DUMP_INFO_NAME = "dump-info.json"
 
 PATCH_RE = re.compile(
     r'\[HarmonyPatch\(typeof\(([\w.]+)\),\s*(?:nameof\([\w.]+\.(\w+)\)|"(\w+)")(?:\s*,\s*(?:new(?:\s+Type)?\[\]\s*\{([^}]*)\}|(Type\.EmptyTypes)))?\s*\)\]'
 )
+# PATCH_RE가 못 읽는 형식까지 포함한 모든 [HarmonyPatch(…)] / [HarmonyPatch] 특성 시작 위치
+ANY_PATCH_ATTR_RE = re.compile(r'\[HarmonyPatch\s*[(\]]')
 HOOK_METHOD_RE = re.compile(
     r'(?:\[(HarmonyPrefix|HarmonyPostfix|HarmonyFinalizer)\]\s*)?(?:public|private|internal)\s+static\s+\w+\s+(\w+)\s*\(([^)]*)\)'
 )
@@ -244,14 +254,88 @@ def parse_hooks(hooks_dir=HOOKS_DIR):
     return hooks
 
 
+def find_unparsed_patches(hooks_dir=HOOKS_DIR):
+    """PATCH_RE로 읽지 못한 [HarmonyPatch …] 특성 목록 [(파일, 줄 번호, 줄 내용)].
+
+    parse_hooks는 PATCH_RE에 맞는 특성만 보므로, 다른 형식으로 쓴 훅은 예전에는 총 개수에서 조용히 빠졌다.
+    """
+    found = []
+    for f in sorted(os.listdir(hooks_dir)):
+        if not f.endswith(".cs"):
+            continue
+        with open(os.path.join(hooks_dir, f), encoding="utf-8") as fp:
+            text = fp.read()
+        parsed = {m.start() for m in PATCH_RE.finditer(text)}
+        for m in ANY_PATCH_ATTR_RE.finditer(text):
+            if m.start() in parsed:
+                continue
+            lineno = text.count("\n", 0, m.start()) + 1
+            line_end = text.find("\n", m.start())
+            found.append((f, lineno, text[m.start():line_end if line_end >= 0 else len(text)].strip()))
+    return found
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as fp:
+        for chunk in iter(lambda: fp.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def dump_freshness(dump_dir=DUMP_DIR):
+    """덤프가 지금 게임 어셈블리로 만든 것인지: {"status": FRESH|STALE|UNKNOWN, "message", "source"}.
+
+    STALE만 문제로 센다. 기록이 없거나(예전 덤퍼 산출물) 원본이 이 PC에 없으면 UNKNOWN(안내만).
+    """
+    path = os.path.join(dump_dir, DUMP_INFO_NAME)
+    if not os.path.isfile(path):
+        return {"status": "UNKNOWN", "source": None,
+                "message": f"{DUMP_INFO_NAME} 없음(예전 덤퍼 산출물) — 덤프가 지금 게임과 같은지 확인할 수 없습니다. 재덤프하면 검사가 켜집니다."}
+    try:
+        with open(path, encoding="utf-8-sig") as fp:
+            info = json.load(fp)
+    except (OSError, ValueError) as e:
+        return {"status": "UNKNOWN", "source": None, "message": f"{DUMP_INFO_NAME}를 읽지 못함: {e}"}
+    source = info.get("source") if isinstance(info, dict) else None
+    recorded = info.get("sourceSha256") if isinstance(info, dict) else None
+    if not source or not recorded:
+        return {"status": "UNKNOWN", "source": source, "message": f"{DUMP_INFO_NAME}에 source/sourceSha256 없음"}
+    if not os.path.isfile(source):
+        return {"status": "UNKNOWN", "source": source, "message": f"덤프 원본이 이 PC에 없어 비교하지 못함: {source}"}
+    if file_sha256(source).lower() != str(recorded).lower():
+        return {"status": "STALE", "source": source,
+                "message": f"덤프 뒤에 원본이 바뀜(게임·MelonLoader 업데이트?): {source} — "
+                           "`dotnet run --project SignatureDumper -c Release --framework net8.0`로 재덤프 후 다시 실행하세요."}
+    return {"status": "FRESH", "source": source,
+            "message": f"덤프 원본과 일치: {source} (덤프 {info.get('dumpedAtUtc', '?')})"}
+
+
 def analyze_hooks(hooks_dir=HOOKS_DIR, dump_dir=DUMP_DIR):
     dump = index_dump(dump_dir)
     hooks = parse_hooks(hooks_dir)
+    unparsed = find_unparsed_patches(hooks_dir)
+    freshness = dump_freshness(dump_dir)
     problems = 0
     ok_count = 0
     skip_count = 0
     items = []
     name_bound = []  # 이름 바인딩 인벤토리 (게임이 파라미터 이름을 바꾸면 깨질 수 있는 훅)
+
+    if freshness["status"] == "STALE":
+        problems += 1
+
+    for f, lineno, line in unparsed:
+        items.append({
+            "status": "UNPARSED",
+            "file": f,
+            "type": None,
+            "method": None,
+            "where": f"{f}:{lineno}",
+            "message": f"이 형식은 대조하지 못함(검사 누락): {line}",
+            "decls": [],
+        })
+        problems += 1
 
     for f, typ, method, overload_types, hook_methods, guards, selected_types in hooks:
         where = f"{typ}.{method}  ({f})"
@@ -404,12 +488,13 @@ def analyze_hooks(hooks_dir=HOOKS_DIR, dump_dir=DUMP_DIR):
             })
 
     return {
-        "total": len(hooks),
+        "total": len(hooks) + len(unparsed),
         "ok": ok_count,
         "skip": skip_count,
         "problems": problems,
         "items": items,
         "name_bound": name_bound,
+        "dump": freshness,
     }
 
 
@@ -429,10 +514,18 @@ def main(argv=None):
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 1 if report["problems"] else 0
 
+    dump = report["dump"]
+    if dump["status"] == "STALE":
+        print(f"STALE_DUMP {dump['message']}")
+    elif dump["status"] == "UNKNOWN" or verbose:
+        print(f"덤프 확인: {dump['message']}")
+
     for item in report["items"]:
         status = item["status"]
         where = item["where"]
-        if status == "GUARD_MISMATCH":
+        if status == "UNPARSED":
+            print(f"UNPARSED   {where} — {item['message']}")
+        elif status == "GUARD_MISMATCH":
             print(f"GUARD_MISMATCH {where} — {item['message']}")
         elif status == "SKIP":
             print(f"SKIP       {where} — {item['message']}")
@@ -458,7 +551,7 @@ def main(argv=None):
 
     problems = report["problems"]
     print(f"\n총 {report['total']}개 훅 (OK {report['ok']} / SKIP {report['skip']} / 문제 {problems}건)"
-          + (" — docs/handover/update-playbook.md(단일 지점 수정)로 대응하세요." if problems else " — 모든 훅 대상이 덤프와 일치"))
+          + (" — docs/handover/update-playbook.md(재덤프·단일 지점 수정)로 대응하세요." if problems else " — 모든 훅 대상이 덤프와 일치"))
     return 1 if problems else 0
 
 
