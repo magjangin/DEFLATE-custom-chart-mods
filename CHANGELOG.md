@@ -2,6 +2,17 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.0] - 2026-12-17
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 마이너 버전 업(v1.2.19 → v1.3.0) 및 전수 검증 재배포
+- 패치 번호가 10을 넘긴 `v1.2.19`를 마이너 버전 `v1.3.0`으로 올리고, 전수 감사(개선 필요 사항 0건 확인) 및 전체 빌드·테스트·훅 대조 검증을 거쳐 재배포했습니다.
+
+### 테스트 & 품질
+- C# 단위 테스트 **292개**(`292/292`) + Python 툴링 `unittest` **46개**(`46/46`) 전체 통과.
+- Release 빌드(`-warnaserror`) 경고 0 / 오류 0, `SignatureDumper` 빌드 경고 0 / 오류 0, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP), `check_docs.py` 62개 링크 모두 유효.
+
 ## [1.2.19] - 2026-12-16
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
