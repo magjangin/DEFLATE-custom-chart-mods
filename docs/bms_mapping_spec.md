@@ -1,3 +1,5 @@
+[한국어](bms_mapping_spec.md) · [English](bms_mapping_spec.en.md) · [日本語](bms_mapping_spec.ja.md) · [简体中文](bms_mapping_spec.zh-CN.md)
+
 # DEFLATE BMS 채널 및 #WAV 매핑 규격 문서 (Hwa Custom Spec)
 
 > [!NOTE]

@@ -1,3 +1,5 @@
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
 # DEFLATE Custom Chart Documentation
 
 이 디렉토리는 DEFLATE (`dizzylab.castor`) 게임의 커스텀 차트 및 에셋 주입 모드 관련 개발 기술 문서들을 담고 있습니다.

@@ -1,3 +1,5 @@
+[한국어](custom_asset_modding_guide.md) · [English](custom_asset_modding_guide.en.md) · [日本語](custom_asset_modding_guide.ja.md) · [简体中文](custom_asset_modding_guide.zh-CN.md)
+
 # DEFLATE 커스텀 에셋 주입 모드 개발 & 훅 매뉴얼 (DEFLATE Custom Asset Modding)
 
 *DEFLATE* (Unity / Il2Cpp) 게임에서 외부 미디어 에셋(`hwa/` 폴더)인 **BGM 오디오**, **BGA 비디오**, **PNG 자켓 커버**를 오프라인 오버라이드하고 인게임에 완벽히 연동하기 위해 구축된 **`HwaAssetManager`** 아키텍처 및 훅 포인트 기술 문서입니다.
