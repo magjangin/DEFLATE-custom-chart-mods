@@ -1,4 +1,4 @@
-[한국어](drop_note_analysis.md) · [English](drop_note_analysis.en.md) · [日本語](drop_note_analysis.ja.md) · [简体中文](drop_note_analysis.zh-CN.md)
+[한국어](../docs/drop_note_analysis.md) · [English](../docs-en/drop_note_analysis.md) · [日本語](drop_note_analysis.md) · [简体中文](../docs-zh-CN/drop_note_analysis.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -101,4 +101,4 @@ public static class RhythmGameController_LoadDropEventTimesFromKore_Patch
 
 > [!TIP]
 > **BMS パーサーとドロップノーツ連携時のチャンネルマッピング**  
-> ドロップノーツは **`14`番チャンネル専用**です（規格: [`bms_mapping_spec.ja.md`](bms_mapping_spec.ja.md)）。`14`番に置かれたノーツは `lane_drop` レーンに注入されると同時に `dropEventSamples` 配列にも登録され、純正のドロップシンバル演出がカスタム譜面でもそのまま再現されます。
+> ドロップノーツは **`14`番チャンネル専用**です（規格: [`bms_mapping_spec.md`](bms_mapping_spec.md)）。`14`番に置かれたノーツは `lane_drop` レーンに注入されると同時に `dropEventSamples` 配列にも登録され、純正のドロップシンバル演出がカスタム譜面でもそのまま再現されます。

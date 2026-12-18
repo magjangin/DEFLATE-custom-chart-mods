@@ -1,4 +1,4 @@
-[한국어](CUSTOM_CHART_FOUNDATION.md) · [English](CUSTOM_CHART_FOUNDATION.en.md) · [日本語](CUSTOM_CHART_FOUNDATION.ja.md) · [简体中文](CUSTOM_CHART_FOUNDATION.zh-CN.md)
+[한국어](../docs/CUSTOM_CHART_FOUNDATION.md) · [English](../docs-en/CUSTOM_CHART_FOUNDATION.md) · [日本語](CUSTOM_CHART_FOUNDATION.md) · [简体中文](../docs-zh-CN/CUSTOM_CHART_FOUNDATION.md)
 
 > このドキュメントは韓国語版の翻訳です。
 
@@ -73,7 +73,7 @@ DEFLATE は Unity 専用リズムゲームミドルウェアである **SonicBlo
 - **`Koreography`**: 譜面の最上位クラス
   - `SampleRate`: オーディオサンプルレート（例: `44100` Hz）
   - `Tracks`: `List<KoreographyTrack>`（各トラックはレーンまたは特定イベントチャンネルを担当） — **読み込まれた純正譜面データ**であり、実行時に `LaneController.laneEvents` をいくら空にしたり差し替えたりしてもこちらはそのまま維持される（実測確認済み）。
-    - 例外: この MOD は **BMS がないカスタム曲**のとき `InitializeKoreographyTracks` Postfix で `hihat_3` 以外のトラックの `mEventList` を直接空にする（[drop_note_analysis.ja.md](drop_note_analysis.ja.md) 第4節）。BMS がある曲は純正トラックに触れない。
+    - 例外: この MOD は **BMS がないカスタム曲**のとき `InitializeKoreographyTracks` Postfix で `hihat_3` 以外のトラックの `mEventList` を直接空にする（[drop_note_analysis.md](drop_note_analysis.md) 第4節）。BMS がある曲は純正トラックに触れない。
   - ⚠️ 注意: 「`laneEvents` が本物のノーツデータだからそこだけ触ればよい」と**プロパティ自体を正解と誤解しやすい**。実際の核心はプロパティではなく**タイミング**である — 詳細は 4.5.1 参照。
 - **`KoreographyTrack`**:
   - `EventID`: トラック識別子
@@ -313,7 +313,7 @@ public static class MainTrackList_Start_Patch
 
 ### ステップ 1: カスタムアセット準備
 - **オーディオ:** OGG / WAV / MP3 ファイル
-- **譜面:** BMS ファイル（`.bms`/`.bme`/`.bml`） — チャンネル／キー音規格は [bms_mapping_spec.ja.md](bms_mapping_spec.ja.md)。`BmsParser` がノーツをティック ➔ 秒 ➔ サンプル位置に変換し、インゲームフックが `KoreographyEvent` として組み込みます。
+- **譜面:** BMS ファイル（`.bms`/`.bme`/`.bml`） — チャンネル／キー音規格は [bms_mapping_spec.md](bms_mapping_spec.md)。`BmsParser` がノーツをティック ➔ 秒 ➔ サンプル位置に変換し、インゲームフックが `KoreographyEvent` として組み込みます。
 
 ### ステップ 2: オーディオ置換
 - 曲リストプレビュー: `TrackAssetManager.LoadAudioClip` Prefix でカスタム曲のオーディオ Key が要求されたら純正ロードをスキップしカスタム BGM `AudioClip` をコールバックへ渡します。

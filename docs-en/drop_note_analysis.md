@@ -1,4 +1,4 @@
-[한국어](drop_note_analysis.md) · [English](drop_note_analysis.en.md) · [日本語](drop_note_analysis.ja.md) · [简体中文](drop_note_analysis.zh-CN.md)
+[한국어](../docs/drop_note_analysis.md) · [English](drop_note_analysis.md) · [日本語](../docs-ja/drop_note_analysis.md) · [简体中文](../docs-zh-CN/drop_note_analysis.md)
 
 > This is a translation of the Korean document.
 
@@ -101,4 +101,4 @@ In `InitializeKoreographyTracks` Postfix, in addition to calling `PopulateCustom
 
 > [!TIP]
 > **Channel Mapping for BMS Parser & Drop Note Integration**  
-> Drop notes are **exclusively channel `14`** (spec: [`bms_mapping_spec.en.md`](bms_mapping_spec.en.md)). Notes placed on `14` are injected into the `lane_drop` lane and also registered in `dropEventSamples`, reproducing the original drop cymbal presentation faithfully in custom charts.
+> Drop notes are **exclusively channel `14`** (spec: [`bms_mapping_spec.md`](bms_mapping_spec.md)). Notes placed on `14` are injected into the `lane_drop` lane and also registered in `dropEventSamples`, reproducing the original drop cymbal presentation faithfully in custom charts.

@@ -1,4 +1,4 @@
-[한국어](drop_note_analysis.md) · [English](drop_note_analysis.en.md) · [日本語](drop_note_analysis.ja.md) · [简体中文](drop_note_analysis.zh-CN.md)
+[한국어](drop_note_analysis.md) · [English](../docs-en/drop_note_analysis.md) · [日本語](../docs-ja/drop_note_analysis.md) · [简体中文](../docs-zh-CN/drop_note_analysis.md)
 
 # DEFLATE 드롭(Drop) 노트 시스템 분석 및 모딩 가이드
 

@@ -1,4 +1,4 @@
-[한국어](CUSTOM_CHART_FOUNDATION.md) · [English](CUSTOM_CHART_FOUNDATION.en.md) · [日本語](CUSTOM_CHART_FOUNDATION.ja.md) · [简体中文](CUSTOM_CHART_FOUNDATION.zh-CN.md)
+[한국어](../docs/CUSTOM_CHART_FOUNDATION.md) · [English](CUSTOM_CHART_FOUNDATION.md) · [日本語](../docs-ja/CUSTOM_CHART_FOUNDATION.md) · [简体中文](../docs-zh-CN/CUSTOM_CHART_FOUNDATION.md)
 
 > This is a translation of the Korean document.
 
@@ -73,7 +73,7 @@ DEFLATE uses the Unity rhythm-game middleware **SonicBloom Koreography**.
 - **`Koreography`**: Top-level chart class
   - `SampleRate`: Audio sample rate (e.g., `44100` Hz)
   - `Tracks`: `List<KoreographyTrack>` (each track handles a lane or specific event channel) — **loaded original chart data**; no matter how you clear or swap `LaneController.laneEvents` at runtime, this remains intact (verified by measurement).
-    - Exception: For **custom songs without BMS**, this mod clears `mEventList` on tracks other than `hihat_3` in `InitializeKoreographyTracks` Postfix ([drop_note_analysis.en.md](drop_note_analysis.en.md) Section 4). Songs with BMS do not touch original tracks.
+    - Exception: For **custom songs without BMS**, this mod clears `mEventList` on tracks other than `hihat_3` in `InitializeKoreographyTracks` Postfix ([drop_note_analysis.md](drop_note_analysis.md) Section 4). Songs with BMS do not touch original tracks.
   - ⚠️ Caution: It is easy to mistakenly think "`laneEvents` is the real note list so touching that property alone is the answer." The real key is not the property, but the **timing** — see 4.5.1 for details.
 - **`KoreographyTrack`**:
   - `EventID`: Track identifier
@@ -313,7 +313,7 @@ public static class MainTrackList_Start_Patch
 
 ### Step 1: Prepare Custom Assets
 - **Audio:** OGG / WAV / MP3 files
-- **Chart:** BMS files (`.bms`/`.bme`/`.bml`) — see [bms_mapping_spec.en.md](bms_mapping_spec.en.md) for channel/keysound specs. `BmsParser` converts notes from ticks -> seconds -> sample positions, and in-game hooks populate `KoreographyEvent`s.
+- **Chart:** BMS files (`.bms`/`.bme`/`.bml`) — see [bms_mapping_spec.md](bms_mapping_spec.md) for channel/keysound specs. `BmsParser` converts notes from ticks -> seconds -> sample positions, and in-game hooks populate `KoreographyEvent`s.
 
 ### Step 2: Audio Replacement
 - Song list preview: When a custom song's audio key is requested in `TrackAssetManager.LoadAudioClip` Prefix, skip original load and pass custom BGM `AudioClip` to the callback.
