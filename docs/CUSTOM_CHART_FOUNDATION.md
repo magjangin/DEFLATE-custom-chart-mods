@@ -1,4 +1,4 @@
-[한국어](CUSTOM_CHART_FOUNDATION.md) · [English](CUSTOM_CHART_FOUNDATION.en.md) · [日本語](CUSTOM_CHART_FOUNDATION.ja.md) · [简体中文](CUSTOM_CHART_FOUNDATION.zh-CN.md)
+[한국어](CUSTOM_CHART_FOUNDATION.md) · [English](../docs-en/CUSTOM_CHART_FOUNDATION.md) · [日本語](../docs-ja/CUSTOM_CHART_FOUNDATION.md) · [简体中文](../docs-zh-CN/CUSTOM_CHART_FOUNDATION.md)
 
 # DEFLATE Custom Chart Foundation Guide
 > **DEFLATE 게임 (dizzylab) MelonLoader Il2Cpp 기반 커스텀 차트 개발 & 내부 아키텍처 기초 문서**  

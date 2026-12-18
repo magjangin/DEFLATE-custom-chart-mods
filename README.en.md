@@ -11,7 +11,7 @@ A **MelonLoader + Harmony** based mod for the rhythm game DEFLATE (`dizzylab.cas
 - **Logging (`LogLevel`)**: By default it logs only a one-line summary per song plus warnings; at `LogLevel=1`/`2` it also records per-lane injection, asset replacement, cursor movement, and progress
 - **Album/song folder library (`CustomSongLibrary`)**: Scans the folders under `hwa/` and catalogs multiple custom songs by album
 - **Song clone injection (`SongInjectorHooks`)**: Casts and copies an existing track as a `CustomTrackWrapper` and injects as many new `MainTrackListBlock` instances into the song list as there are custom songs (with an automatic fallback unique ID when ID regeneration fails, and built-in safety guards)
-- **BMS chart injection (`BmsParser` / `BmsLaneMapper`)**: Reads the BMS in the song folder, converts it into lane notes, holds, and drop notes, and rebuilds the line bars (measure lines/beat lines) from the BMS as well — see [docs/bms_mapping_spec.en.md](docs/bms_mapping_spec.en.md) for the specification
+- **BMS chart injection (`BmsParser` / `BmsLaneMapper`)**: Reads the BMS in the song folder, converts it into lane notes, holds, and drop notes, and rebuilds the line bars (measure lines/beat lines) from the BMS as well — see [docs-en/bms_mapping_spec.md](docs-en/bms_mapping_spec.md) for the specification
 - **Custom asset override (`HwaAssetManager`)**: Applies the PNG/JPG jacket, BGA (`.mp4`/`.webm`/`.mov`/`.m4v`), and BGM (`.ogg`/`.wav`/`.mp3`) from the selected custom song folder only to the injected copy (the original song stays unchanged)
 - **Song list preview support**: Custom assets also apply to the automatic PV preview (BGA/BGM) that plays when you move the cursor in the list. Only the audio/video Key requests that the copy inherited from the original song are swapped, so it does not interfere with other songs' previews or in-game loading
 - **Resilience to game updates**: When a field or property is renamed, it reads a candidate name instead (`Il2CppReflectionHelper`), and only broken hooks are dropped while the rest keep working (`SafePatcher`). A game build mismatch warning appears in the startup log, and a warning is shown if BMS injection is skipped during play
@@ -49,7 +49,7 @@ hwa/
 ```
 
   - For the cover, a `.png` (or `.jpg`) whose name contains `cover`/`jacket`/`thumbnail`/`thumb`/`커버`/`자켓` is chosen first; if there is none, the first `.png` found is used. Covers larger than 2048×2048 use a lot of memory, so a warning is written to the log (1024×1024 or smaller is recommended). If info.txt has no artist, the BMS `#ARTIST` is used.
-- Hi-hat vs. kick/snare is decided by the keysound file name: if the name contains `kick`/`snare` or `킥`/`스네어`, it is a kick/snare; everything else is a hi-hat ([mapping specification](docs/bms_mapping_spec.en.md)).
+- Hi-hat vs. kick/snare is decided by the keysound file name: if the name contains `kick`/`snare` or `킥`/`스네어`, it is a kick/snare; everything else is a hi-hat ([mapping specification](docs-en/bms_mapping_spec.md)).
 - BMS and info.txt do not have to be UTF-8 (Shift-JIS and CP949 are detected automatically).
 - For `#RANDOM` branches in BMS, only branch 1 (`#IF 1`) is read. Long notes are supported via keysound names ("hold start/hold end"), `#LNOBJ`, or the standard 5x/6x LN channels, and `#STOPxx` and channel `09` stop gimmicks are also supported.
 - A folder is recognized as a song folder if it directly contains at least one of the following: `info.txt` (or another `.txt`), a BMS chart (`.bms`/`.bme`/`.bml`), a cover image (`.png`, etc.), or a BGA video (`.mp4`/`.webm`/`.mov`/`.m4v`) (keysound folders that contain only `.wav` files are excluded automatically)
@@ -81,7 +81,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - Both Notepad ANSI (CP949) and UTF-8 are read.
 
 3. On first launch, `savecustomkey/config.txt` is created. See [Settings](#settings-savecustomkeyconfigtxt) below.
-4. For detailed hook points and troubleshooting, see the [`docs/`](docs/README.en.md) and [`AGENTS.md`](AGENTS.md) documentation.
+4. For detailed hook points and troubleshooting, see the [`docs/`](docs-en/README.md) and [`AGENTS.md`](AGENTS.md) documentation.
 
 ### Supported version & checks after a game update
 - Reference build: DEFLATE **1.2** (Steam Build `26402105`) · Unity `2022.3.62f2` · MelonLoader **0.7.3**
@@ -122,10 +122,10 @@ chart_hard = hard.bms       (하드 차트 / hd)
 ## Documentation
 
 - [AGENTS.md](AGENTS.md) — Handover guide for developers/agents (version, rationale, failure cases, hooking pipeline)
-- [docs/CUSTOM_CHART_FOUNDATION.en.md](docs/CUSTOM_CHART_FOUNDATION.en.md) — Internal data structures, scene transition pipeline, full list of hook points
-- [docs/bms_mapping_spec.en.md](docs/bms_mapping_spec.en.md) — BMS channel ↔ lane mapping, `#WAV` keysound table, hold matching rules
-- [docs/custom_asset_modding_guide.en.md](docs/custom_asset_modding_guide.en.md) — Custom asset injection architecture & hook manual
-- [docs/drop_note_analysis.en.md](docs/drop_note_analysis.en.md) — Drop note structure and cleanup of leftover notes
+- [docs-en/CUSTOM_CHART_FOUNDATION.md](docs-en/CUSTOM_CHART_FOUNDATION.md) — Internal data structures, scene transition pipeline, full list of hook points
+- [docs-en/bms_mapping_spec.md](docs-en/bms_mapping_spec.md) — BMS channel ↔ lane mapping, `#WAV` keysound table, hold matching rules
+- [docs-en/custom_asset_modding_guide.md](docs-en/custom_asset_modding_guide.md) — Custom asset injection architecture & hook manual
+- [docs-en/drop_note_analysis.md](docs-en/drop_note_analysis.md) — Drop note structure and cleanup of leftover notes
 
 ## Contributors
 

@@ -1,4 +1,4 @@
-[한국어](drop_note_analysis.md) · [English](drop_note_analysis.en.md) · [日本語](drop_note_analysis.ja.md) · [简体中文](drop_note_analysis.zh-CN.md)
+[한국어](../docs/drop_note_analysis.md) · [English](../docs-en/drop_note_analysis.md) · [日本語](../docs-ja/drop_note_analysis.md) · [简体中文](drop_note_analysis.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -101,4 +101,4 @@ public static class RhythmGameController_LoadDropEventTimesFromKore_Patch
 
 > [!TIP]
 > **BMS 解析器与下落音符联动时的通道映射**  
-> 下落音符**专属于 `14` 号通道**（规格：[`bms_mapping_spec.zh-CN.md`](bms_mapping_spec.zh-CN.md)）。放置在 `14` 号通道的音符在注入 `lane_drop` 轨道的同时也会登记到 `dropEventSamples` 数组中，使原版的下落镲片演出在自制谱面中得以完整再现。
+> 下落音符**专属于 `14` 号通道**（规格：[`bms_mapping_spec.md`](bms_mapping_spec.md)）。放置在 `14` 号通道的音符在注入 `lane_drop` 轨道的同时也会登记到 `dropEventSamples` 数组中，使原版的下落镲片演出在自制谱面中得以完整再现。

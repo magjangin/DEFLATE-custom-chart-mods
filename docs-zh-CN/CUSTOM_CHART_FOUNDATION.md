@@ -1,4 +1,4 @@
-[한국어](CUSTOM_CHART_FOUNDATION.md) · [English](CUSTOM_CHART_FOUNDATION.en.md) · [日本語](CUSTOM_CHART_FOUNDATION.ja.md) · [简体中文](CUSTOM_CHART_FOUNDATION.zh-CN.md)
+[한국어](../docs/CUSTOM_CHART_FOUNDATION.md) · [English](../docs-en/CUSTOM_CHART_FOUNDATION.md) · [日本語](../docs-ja/CUSTOM_CHART_FOUNDATION.md) · [简体中文](CUSTOM_CHART_FOUNDATION.md)
 
 > 本文档为韩语原版的翻译。
 
@@ -73,7 +73,7 @@ DEFLATE 使用 Unity 专用节奏游戏中间件 **SonicBloom Koreography**。
 - **`Koreography`**：谱面顶层类
   - `SampleRate`：音频采样率（如 `44100` Hz）
   - `Tracks`：`List<KoreographyTrack>`（每条轨道负责一条游玩轨或特定事件通道）——**已加载的原版谱面数据**，运行时无论怎样清空或替换 `LaneController.laneEvents`，这里都会保持原样（实测确认）。
-    - 例外：本模组在**没有 BMS 的自制曲目**时，会在 `InitializeKoreographyTracks` Postfix 中直接清空除 `hihat_3` 外其余轨道的 `mEventList`（[drop_note_analysis.zh-CN.md](drop_note_analysis.zh-CN.md) 第 4 节）。有 BMS 的曲目不会触碰原版轨道。
+    - 例外：本模组在**没有 BMS 的自制曲目**时，会在 `InitializeKoreographyTracks` Postfix 中直接清空除 `hihat_3` 外其余轨道的 `mEventList`（[drop_note_analysis.md](drop_note_analysis.md) 第 4 节）。有 BMS 的曲目不会触碰原版轨道。
   - ⚠️ 注意：很容易误以为“既然 `laneEvents` 才是真正的音符数据，只改那个属性就行”。真正的关键不是属性，而是**时机** — 详见 4.5.1。
 - **`KoreographyTrack`**：
   - `EventID`：轨道标识符
@@ -313,7 +313,7 @@ public static class MainTrackList_Start_Patch
 
 ### 第 1 步：准备自制资源
 - **音频：** OGG / WAV / MP3 文件
-- **谱面：** BMS 文件（`.bms`/`.bme`/`.bml`）——通道/键音规格见 [bms_mapping_spec.zh-CN.md](bms_mapping_spec.zh-CN.md)。`BmsParser` 将音符从 Tick ➔ 秒 ➔ 采样位置换算，局内 Hook 再构建为 `KoreographyEvent` 填入。
+- **谱面：** BMS 文件（`.bms`/`.bme`/`.bml`）——通道/键音规格见 [bms_mapping_spec.md](bms_mapping_spec.md)。`BmsParser` 将音符从 Tick ➔ 秒 ➔ 采样位置换算，局内 Hook 再构建为 `KoreographyEvent` 填入。
 
 ### 第 2 步：替换音频
 - 曲目列表试听：在 `TrackAssetManager.LoadAudioClip` Prefix 中请求自制曲目音频 Key 时跳过原版加载，将自制 BGM `AudioClip` 传给回调。

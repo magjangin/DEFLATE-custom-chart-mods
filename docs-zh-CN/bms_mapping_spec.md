@@ -1,4 +1,4 @@
-[한국어](bms_mapping_spec.md) · [English](bms_mapping_spec.en.md) · [日本語](bms_mapping_spec.ja.md) · [简体中文](bms_mapping_spec.zh-CN.md)
+[한국어](../docs/bms_mapping_spec.md) · [English](../docs-en/bms_mapping_spec.md) · [日本語](../docs-ja/bms_mapping_spec.md) · [简体中文](bms_mapping_spec.md)
 
 > 本文档为韩语原版的翻译。
 

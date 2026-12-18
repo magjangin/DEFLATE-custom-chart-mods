@@ -11,7 +11,7 @@
 - **ログ (`LogLevel`)**: 既定では楽曲ごとの 1 行の要約と警告のみを記録し、`LogLevel=1`/`2` ではレーンごとの注入・アセット差し替え・カーソル移動・進行状況まで記録します
 - **アルバム/楽曲フォルダライブラリ (`CustomSongLibrary`)**: `hwa/` 以下のフォルダをスキャンし、複数のカスタム楽曲をアルバム単位でカタログ化します
 - **楽曲複製による注入 (`SongInjectorHooks`)**: 既存のトラックを `CustomTrackWrapper` にキャスト・コピーし、カスタム楽曲の数だけ新しい `MainTrackListBlock` インスタンスを楽曲リストに注入します (ID の再生成に失敗した場合の自動フォールバック用ユニーク ID の付与と安全ガードを内蔵)
-- **BMS 譜面の注入 (`BmsParser` / `BmsLaneMapper`)**: 楽曲フォルダの BMS を読み込んでレーンのノーツ・ホールド・ドロップノーツに変換し、ラインバー (小節線/拍線) も BMS を基準に作り直します — 仕様は [docs/bms_mapping_spec.ja.md](docs/bms_mapping_spec.ja.md) を参照してください
+- **BMS 譜面の注入 (`BmsParser` / `BmsLaneMapper`)**: 楽曲フォルダの BMS を読み込んでレーンのノーツ・ホールド・ドロップノーツに変換し、ラインバー (小節線/拍線) も BMS を基準に作り直します — 仕様は [docs-ja/bms_mapping_spec.md](docs-ja/bms_mapping_spec.md) を参照してください
 - **カスタムアセットのオーバーライド (`HwaAssetManager`)**: 選択したカスタム楽曲フォルダの PNG/JPG ジャケット・BGA (`.mp4`/`.webm`/`.mov`/`.m4v`)・BGM (`.ogg`/`.wav`/`.mp3`) を、注入したコピーにのみ適用します (元の楽曲はそのまま維持されます)
 - **楽曲リストのプレビューにも対応**: リストでカーソルを動かしたときに自動再生される PV プレビュー (BGA/BGM) にもカスタムアセットを適用します。コピーが元の楽曲から引き継いだ音声・映像の Key リクエストだけを差し替えるため、ほかの楽曲のプレビューやゲーム内のロードには干渉しません
 - **ゲームアップデートへの耐性**: フィールドやプロパティの名前が変わった場合は候補名で代わりに読み取り (`Il2CppReflectionHelper`)、壊れたフックだけを外して残りは動作し続けます (`SafePatcher`)。起動ログにはゲームビルドの不一致警告が出て、プレイ中に BMS の注入が抜けた場合も警告します
@@ -49,7 +49,7 @@ hwa/
 ```
 
   - カバーは、名前に `cover`/`jacket`/`thumbnail`/`thumb`/`커버`/`자켓` を含む `.png` (または `.jpg`) を優先して選び、なければ最初に見つかった `.png` を使います。2048×2048 より大きいカバーはメモリを多く使うため、ログに警告が出ます (1024×1024 以下を推奨)。info.txt にアーティストがない場合は BMS の `#ARTIST` を使います。
-- ハイハットとキック・スネアはキー音のファイル名で決まります。名前に `kick`・`snare` または `킥`・`스네어` が含まれていればキック・スネア、それ以外はハイハットです ([マッピング仕様](docs/bms_mapping_spec.ja.md))。
+- ハイハットとキック・スネアはキー音のファイル名で決まります。名前に `kick`・`snare` または `킥`・`스네어` が含まれていればキック・スネア、それ以外はハイハットです ([マッピング仕様](docs-ja/bms_mapping_spec.md))。
 - BMS・info.txt は UTF-8 でなくてもかまいません (Shift-JIS、CP949 を自動判別します)。
 - BMS の `#RANDOM` 分岐は 1 番目の分岐 (`#IF 1`) だけを読み込みます。ロングノーツはキー音の名前 (「ホールド開始/ホールド終了」)、`#LNOBJ`、または標準の 5x/6x LN チャンネルに対応しており、`#STOPxx` および `09` チャンネルの停止ギミックにも対応しています。
 - 楽曲フォルダとして認識される条件: `info.txt` (またはほかの `.txt`)・BMS 譜面 (`.bms`/`.bme`/`.bml`)・カバー画像 (`.png` など)・BGA 動画 (`.mp4`/`.webm`/`.mov`/`.m4v`) のうち、いずれか 1 つでもフォルダ内に直接あること (`.wav` だけを集めたキー音フォルダは自動的に除外されます)
@@ -81,7 +81,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - メモ帳の ANSI (CP949)・UTF-8 のどちらも読み込めます。
 
 3. 初回起動時に `savecustomkey/config.txt` が作成されます。下の[設定](#設定-savecustomkeyconfigtxt)を参照してください。
-4. フックポイントの詳細とトラブルシューティングは、[`docs/`](docs/README.ja.md) および [`AGENTS.md`](AGENTS.md) のドキュメントを参照してください。
+4. フックポイントの詳細とトラブルシューティングは、[`docs/`](docs-ja/README.md) および [`AGENTS.md`](AGENTS.md) のドキュメントを参照してください。
 
 ### 対応バージョンとゲームアップデート後の確認
 - 基準ビルド: DEFLATE **1.2** (Steam Build `26402105`) · Unity `2022.3.62f2` · MelonLoader **0.7.3**
@@ -122,10 +122,10 @@ chart_hard = hard.bms       (하드 차트 / hd)
 ## ドキュメント
 
 - [AGENTS.md](AGENTS.md) — 開発者/エージェント向け引き継ぎガイド (バージョン、Rationale、失敗事例、フックのパイプライン)
-- [docs/CUSTOM_CHART_FOUNDATION.ja.md](docs/CUSTOM_CHART_FOUNDATION.ja.md) — 内部データ構造、シーン遷移のパイプライン、フックポイントの全一覧
-- [docs/bms_mapping_spec.ja.md](docs/bms_mapping_spec.ja.md) — BMS チャンネル ↔ レーンのマッピング、`#WAV` キー音テーブル、ホールドのマッチング規則
-- [docs/custom_asset_modding_guide.ja.md](docs/custom_asset_modding_guide.ja.md) — カスタムアセット注入のアーキテクチャとフックのマニュアル
-- [docs/drop_note_analysis.ja.md](docs/drop_note_analysis.ja.md) — ドロップノーツの構造と残留ノーツの整理
+- [docs-ja/CUSTOM_CHART_FOUNDATION.md](docs-ja/CUSTOM_CHART_FOUNDATION.md) — 内部データ構造、シーン遷移のパイプライン、フックポイントの全一覧
+- [docs-ja/bms_mapping_spec.md](docs-ja/bms_mapping_spec.md) — BMS チャンネル ↔ レーンのマッピング、`#WAV` キー音テーブル、ホールドのマッチング規則
+- [docs-ja/custom_asset_modding_guide.md](docs-ja/custom_asset_modding_guide.md) — カスタムアセット注入のアーキテクチャとフックのマニュアル
+- [docs-ja/drop_note_analysis.md](docs-ja/drop_note_analysis.md) — ドロップノーツの構造と残留ノーツの整理
 
 ## Contributors
 
