@@ -1,6 +1,6 @@
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-> 本文是韩文 README 的翻译。链接的文档均为韩文。
+> 本文是韩文 README 的翻译。
 
 # DEFLATE Custom Chart & Song Injector Mod
 
@@ -11,7 +11,7 @@
 - **日志（`LogLevel`）**：默认只记录每首曲目一行的摘要和警告；在 `LogLevel=1`/`2` 下还会记录按轨道的注入、资源替换、光标移动和进度
 - **专辑/曲目文件夹库（`CustomSongLibrary`）**：扫描 `hwa/` 下的文件夹，按专辑为多首自制曲目建立目录
 - **复制曲目注入（`SongInjectorHooks`）**：将现有曲目转换（cast）并复制为 `CustomTrackWrapper`，按自制曲目的数量向曲目列表注入新的 `MainTrackListBlock` 实例（内置 ID 重新生成失败时自动分配备用唯一 ID 的机制以及安全防护）
-- **BMS 谱面注入（`BmsParser` / `BmsLaneMapper`）**：读取曲目文件夹中的 BMS，将其转换为轨道音符、长按和下落音符（drop note），并以 BMS 为基准重新生成线条（小节线/拍线）——规格见 [docs/bms_mapping_spec.md](docs/bms_mapping_spec.md)
+- **BMS 谱面注入（`BmsParser` / `BmsLaneMapper`）**：读取曲目文件夹中的 BMS，将其转换为轨道音符、长按和下落音符（drop note），并以 BMS 为基准重新生成线条（小节线/拍线）——规格见 [docs/bms_mapping_spec.zh-CN.md](docs/bms_mapping_spec.zh-CN.md)
 - **自制资源覆盖（`HwaAssetManager`）**：将所选自制曲目文件夹中的 PNG/JPG 封面、BGA（`.mp4`/`.webm`/`.mov`/`.m4v`）、BGM（`.ogg`/`.wav`/`.mp3`）仅应用于注入的副本（原曲保持不变）
 - **同样适用于曲目列表试听**：在列表中移动光标时自动播放的 PV 试听（BGA/BGM）也会应用自制资源。由于只替换副本从原曲继承的音频/视频 Key 请求，不会干扰其他曲目的试听和游戏内加载
 - **应对游戏更新**：字段或属性改名时会改用候选名称读取（`Il2CppReflectionHelper`），只有失效的 Hook 会被跳过，其余部分继续工作（`SafePatcher`）。启动日志中会显示游戏构建版本不一致的警告，游玩时如果 BMS 注入被跳过也会发出警告
@@ -49,7 +49,7 @@ hwa/
 ```
 
   - 封面优先选择名称中包含 `cover`/`jacket`/`thumbnail`/`thumb`/`커버`/`자켓` 的 `.png`（或 `.jpg`），没有时使用找到的第一个 `.png`。大于 2048×2048 的封面会占用大量内存，因此会在日志中留下警告（建议 1024×1024 以下）。info.txt 中没有艺术家时，使用 BMS 的 `#ARTIST`。
-- 踩镲与底鼓·军鼓由键音文件名决定：名称中包含 `kick`·`snare` 或 `킥`·`스네어` 时为底鼓·军鼓，其余为踩镲（[映射规格](docs/bms_mapping_spec.md)）。
+- 踩镲与底鼓·军鼓由键音文件名决定：名称中包含 `kick`·`snare` 或 `킥`·`스네어` 时为底鼓·军鼓，其余为踩镲（[映射规格](docs/bms_mapping_spec.zh-CN.md)）。
 - BMS 和 info.txt 不必是 UTF-8（会自动识别 Shift-JIS、CP949）。
 - BMS 的 `#RANDOM` 分支只读取第 1 个分支（`#IF 1`）。长条支持通过键音名称（“长按开始/长按结束”）、`#LNOBJ` 或标准 5x/6x LN 通道指定，也支持 `#STOPxx` 以及 `09` 通道的停顿机制。
 - 被识别为曲目文件夹的条件：文件夹中直接包含 `info.txt`（或其他 `.txt`）、BMS 谱面（`.bms`/`.bme`/`.bml`）、封面图片（`.png` 等）、BGA 视频（`.mp4`/`.webm`/`.mov`/`.m4v`）中的至少一项（只存放 `.wav` 的键音文件夹会被自动排除）
@@ -81,7 +81,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 记事本的 ANSI（CP949）和 UTF-8 均可读取。
 
 3. 首次运行时会生成 `savecustomkey/config.txt`。请参阅下方的[设置](#设置savecustomkeyconfigtxt)。
-4. 有关详细的 Hook 点和故障排除，请参阅 [`docs/`](docs/) 和 [`AGENTS.md`](AGENTS.md) 文档。
+4. 有关详细的 Hook 点和故障排除，请参阅 [`docs/`](docs/README.zh-CN.md) 和 [`AGENTS.md`](AGENTS.md) 文档。
 
 ### 支持的版本与游戏更新后的检查
 - 基准构建：DEFLATE **1.2**（Steam Build `26402105`）· Unity `2022.3.62f2` · MelonLoader **0.7.3**
@@ -122,10 +122,10 @@ chart_hard = hard.bms       (하드 차트 / hd)
 ## 文档
 
 - [AGENTS.md](AGENTS.md) — 面向开发者/代理的交接指南（版本、Rationale、失败案例、Hook 流程）
-- [docs/CUSTOM_CHART_FOUNDATION.md](docs/CUSTOM_CHART_FOUNDATION.md) — 内部数据结构、场景切换流程、全部 Hook 点列表
-- [docs/bms_mapping_spec.md](docs/bms_mapping_spec.md) — BMS 通道 ↔ 轨道映射、`#WAV` 键音表、长按匹配规则
-- [docs/custom_asset_modding_guide.md](docs/custom_asset_modding_guide.md) — 自制资源注入架构与 Hook 手册
-- [docs/drop_note_analysis.md](docs/drop_note_analysis.md) — 下落音符的结构与残留音符的清理
+- [docs/CUSTOM_CHART_FOUNDATION.zh-CN.md](docs/CUSTOM_CHART_FOUNDATION.zh-CN.md) — 内部数据结构、场景切换流程、全部 Hook 点列表
+- [docs/bms_mapping_spec.zh-CN.md](docs/bms_mapping_spec.zh-CN.md) — BMS 通道 ↔ 轨道映射、`#WAV` 键音表、长按匹配规则
+- [docs/custom_asset_modding_guide.zh-CN.md](docs/custom_asset_modding_guide.zh-CN.md) — 自制资源注入架构与 Hook 手册
+- [docs/drop_note_analysis.zh-CN.md](docs/drop_note_analysis.zh-CN.md) — 下落音符的结构与残留音符的清理
 
 ## Contributors
 

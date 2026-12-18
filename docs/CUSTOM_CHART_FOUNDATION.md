@@ -1,3 +1,5 @@
+[한국어](CUSTOM_CHART_FOUNDATION.md) · [English](CUSTOM_CHART_FOUNDATION.en.md) · [日本語](CUSTOM_CHART_FOUNDATION.ja.md) · [简体中文](CUSTOM_CHART_FOUNDATION.zh-CN.md)
+
 # DEFLATE Custom Chart Foundation Guide
 > **DEFLATE 게임 (dizzylab) MelonLoader Il2Cpp 기반 커스텀 차트 개발 & 내부 아키텍처 기초 문서**  
 > **작성자:** 화영왕 (Hwa-young-wang) | **기준 빌드:** DEFLATE 1.2 (Steam Build `26402105`, v1.3.1 현행)
