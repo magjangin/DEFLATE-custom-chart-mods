@@ -2023,3 +2023,24 @@
 
 **확인 상태**
 - 빌드 경고 0 / 오류 0 (`-warnaserror`), C# 295/295, Python 52/52, `check_hook_targets.py` 문제 0건(63 OK / 2 SKIP, 덤프 원본 일치), `check_docs.py` 링크 유효, `bump_version.py --check` 일치. 인게임 실기는 미실행.
+
+
+---
+
+## 116. 107차 심층 감사 기록 (2026-12-19, v1.3.2) — Build 27472588 ISIL 사전 분석
+
+범위: Steam `.acf`가 Build `26402105` → **`27472588`**(`GameAssembly.dll` 2026-12-18, `31,737,856` bytes)로 업데이트된 것을 감지해 `modding-support-tool`의 `dump_game_isil`로 신 빌드 전체 ISIL(5,993파일)을 덤프하고, 17개 후킹 타입·65개 패치 타깃을 구 빌드(`26402105`) 덤프와 전수 대조했습니다. `MelonLoader/Il2CppAssemblies/`는 아직 구 빌드(2026-11-19) 상태입니다.
+
+**발견한 문제 & 적용한 변경**
+- **HIGH — `GameDataCloudSync.StartUpload` 클라우드 업로드 우회 경로:** Build `27472588`에서 신규 중앙 업로드 진입점 `StartUpload(bool isAutomatic, Action<bool, string> onComplete = null)`이 추가되었고, `<ShowConflictDialog>b__66_0`, `<AutoUploadDelayedCoroutine>d__73.MoveNext`, `<CheckRoutine>d__90.MoveNext`(2곳)가 기존 `UploadLatestSave`/`KeepLocalSave` 훅을 거치지 않고 직접 호출합니다. `Hooks/NoteHooks.cs`에 문자열 대상 `"StartUpload"` + `Prepare()` 가드 + `BlockCloudCallbackPrefix` 기반 `GameDataCloudSync_StartUpload_Patch`를 추가했습니다(구 빌드 `26402105`에서도 안전하게 건너뜀).
+- **MEDIUM — `FavControl.PlayAudioWhenReady` 시그니처 확장:** 2인자 `(audioSource, clip)` → 3인자 `(audioSource, clip, int requestVersion)`. 기존 Prefix는 `audioSource`와 `ref clip`만 바인딩하므로 Harmony 바인딩은 유지됨. `return false` 시 `__result`가 `null`이 되는 잠재 함정은 `Il2CppAssemblies` 재생성·실기 검증 전이라 변경 보류(기존 감사 항목 유지).
+- **SAFE — 핵심 BMS 주입 경로 & 나머지 훅:** `RhythmGameController.LoadKoreographyEvents`(`InitializeKoreographyTracks` 9회, `<WaitAndInitialize>d__285.MoveNext` 9회), `LoadDropEventTimesFromKore` 등 핵심 경로와 63개 `Assembly-CSharp` 훅 대상 모두 정상. 신규 `RhythmGameController.PreloadClipIfUnloaded(AudioClip)`은 `loadState == Unloaded`일 때만 `LoadAudioData()`를 호출해 커스텀 클립을 덮어쓰지 않음.
+- **참고 — 기타 신 빌드 추가/변경(미후킹):** `FavControl.PreloadNearbyTracks`(1→2인자, `+expectedVersion = -1`), `GameDataCloudSync.UploadRoutine`(1→2인자, `+onComplete`, `StartUpload` 훅으로 차단), `GameData.LoadTargetKoreAsync`/`ReleaseTargetKore`, `LoadingGamePlay.PreloadTargetKoreAudioAndMarkReady`, `CoverArtController` 3D 배경 제어 메서드 6종, `TrackAssetManager.SetRetainedAudioKeys`, `Bank_PV_Ctrl.ReleaseKoreography`.
+
+**확인 상태**
+- `dotnet build -c Release`: 경고 0 / 오류 0 (`26402105` Interop 기준).
+- `dotnet test tests/DEFLATE.CustomChart.Tests`: 295/295 통과.
+- `python -m unittest discover -s tools -p "test_*.py"`: 52/52 통과.
+- `python tools/check_docs.py` 및 `python tools/bump_version.py --check`: 통과.
+- `python tools/check_hook_targets.py`: 구 `Decompiled/`(`26402105`) 기준 신규 `GameDataCloudSync.StartUpload` 1건만 `MISSING` (Build `27472588` Steam 1회 실행 → `SignatureDumper` 재덤프 후 해소 예정).
+- GitHub 릴리스는 `Il2CppAssemblies` 재생성 및 스모크 테스트 확인 전까지 보류.

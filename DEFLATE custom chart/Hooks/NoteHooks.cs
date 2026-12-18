@@ -223,6 +223,16 @@ namespace DEFLATE_custom_chart.Hooks
             public static bool Prefix(object[] __args) => BlockCloudCallbackPrefix("GameDataCloudSync.KeepLocalSave", "KeepLocalSave", __args);
         }
 
+        // Build 27472588+에서 추가된 중앙 업로드 진입점(<ShowConflictDialog>/<AutoUploadDelayedCoroutine>/<CheckRoutine>가 직접 호출).
+        // 구 빌드(26402105) Interop 호환을 위해 문자열 대상으로 지정하고 Prepare()로 존재 여부를 확인한다.
+        [HarmonyPatch(typeof(GameDataCloudSync), "StartUpload")]
+        public static class GameDataCloudSync_StartUpload_Patch
+        {
+            public static bool Prepare() => Il2CppReflectionHelper.HasPatchTarget(typeof(GameDataCloudSync), "StartUpload");
+
+            public static bool Prefix(object[] __args) => BlockCloudCallbackPrefix("GameDataCloudSync.StartUpload", "StartUpload", __args);
+        }
+
         // 커스텀 곡 사본이 DLC/잠금 체크에 걸려 잠기지 않도록 ID 일치 시 잠금 해제를 보장한다.
         [HarmonyPatch(typeof(GameData), nameof(GameData.IsTrackUnlockedOrFree))]
         public static class GameData_IsTrackUnlockedOrFree_Patch
