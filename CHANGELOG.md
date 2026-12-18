@@ -2,6 +2,24 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.2] - 2026-12-19
+
+기준 게임 빌드: **실기·Interop 기준 DEFLATE 1.2 (Steam Build `26402105`)** 유지. *(참고: 설치 폴더의 `GameAssembly.dll`이 Build **`27472588`**(2026-12-18)로 업데이트되었으며, `MelonLoader/Il2CppAssemblies/`는 아직 구 빌드(2026-11-19) 상태입니다. 게임 1회 Steam 실행 후 `SignatureDumper` 재덤프·재대조가 필요합니다.)*
+
+### Build `27472588` ISIL 사전 분석 & 클라우드 업로드 우회 차단
+- **`Hooks/NoteHooks.cs` (`GameDataCloudSync_StartUpload_Patch`):** `dump_game_isil`로 분석한 Build `27472588` ISIL에서 신규 중앙 업로드 진입점 `GameDataCloudSync.StartUpload(bool isAutomatic, Action<bool, string> onComplete = null)`이 `<ShowConflictDialog>b__66_0`, `<AutoUploadDelayedCoroutine>d__73.MoveNext`, `<CheckRoutine>d__90.MoveNext`(2곳)에서 기존 `UploadLatestSave`/`KeepLocalSave`를 거치지 않고 직접 호출되는 것을 확인했습니다. `BlockSave=1` 또는 커스텀 곡 활성 시 우회 업로드되지 않도록 문자열 대상 `"StartUpload"` + `Prepare()` 가드 + `BlockCloudCallbackPrefix` 훅을 추가했습니다(구 빌드 `26402105`에서도 `Prepare()`가 안전하게 건너뜀).
+- **Build `27472588` ISIL 점검 결과:**
+  - `FavControl.PlayAudioWhenReady`: 2인자 `(audioSource, clip)` → **3인자** `(audioSource, clip, int requestVersion)`으로 확장됨. 기존 Prefix는 `audioSource`와 `ref clip`만 바인딩하므로 Harmony 바인딩은 유지됨.
+  - `RhythmGameController.LoadKoreographyEvents`(9회 호출), `<WaitAndInitialize>d__285.MoveNext`(9회 호출), `LoadDropEventTimesFromKore` 등 핵심 BMS 노트 주입 경로 및 나머지 63개 `Assembly-CSharp` 훅 대상 시그니처 정상 유지.
+  - 신규 `RhythmGameController.PreloadClipIfUnloaded(AudioClip)`은 `loadState == Unloaded`일 때만 `LoadAudioData()`를 호출하므로 커스텀 클립을 덮어쓰지 않음.
+
+### 테스트 & 품질
+- `dotnet build -c Release` 경고 0 / 오류 0 (현행 `26402105` `Il2CppAssemblies` 기준).
+- `dotnet test tests/DEFLATE.CustomChart.Tests` 및 `python -m unittest discover -s tools -p "test_*.py"` 통과.
+- `python tools/check_docs.py` 및 `python tools/bump_version.py --check` 통과.
+- `python tools/check_hook_targets.py`: 구 `Decompiled/`(`26402105`) 기준 신규 `GameDataCloudSync.StartUpload` 1건만 `MISSING` 표시 예상(`27472588` Interop 재생성·재덤프 후 해소 예정).
+- GitHub 릴리스는 `Il2CppAssemblies` 재생성 및 스모크 테스트 확인 전까지 보류합니다.
+
 ## [1.3.1] - 2026-12-17
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

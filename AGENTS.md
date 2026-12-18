@@ -2,8 +2,9 @@
 
 **DEFLATE (`dizzylab.castor`, Steam App ID `3921360`)** 커스텀 차트(BMS)·에셋 주입 MelonLoader 모드입니다.
 - **기준 환경:** 게임 **`1.2`** / Build ID **`26402105`** (`GameAssembly.dll` 2026-11-06) · Unity `2022.3.62f2 (7670c08855a9)` (Il2Cpp x64) · MelonLoader **v0.7.3 Open-Beta** (`net6`, `hostfxr`)
+  - **⚠ 업데이트 감지 (2026-12-18):** Steam `.acf`가 Build **`27472588`**(`GameAssembly.dll` 2026-12-18, `31,737,856` bytes)로 갱신되었으나 `MelonLoader/Il2CppAssemblies/`는 구 빌드(2026-11-19) 상태다. ISIL 사전 분석(`dump_game_isil`)으로 `GameDataCloudSync.StartUpload` 우회 경로를 차단(v1.3.2)했고, `FavControl.PlayAudioWhenReady`가 3인자(`+requestVersion`)로 확장된 것을 확인했다. **게임 1회 Steam 실행 → `SignatureDumper` 재덤프 → `check_hook_targets.py` → `GameCompat.cs` 갱신**이 필요하다.
 
-- **실기 확인 상태 (2026-12-17):** 게임에서 마지막으로 돌린 버전은 **v1.1.4**(2026-11-25 로그)다. v1.1.5~현행(v1.3.1)은 단위 테스트·경고 0 빌드·훅 대조(63 OK / 2 SKIP)만 통과했고 **게임에서 돌린 적이 없다.** 다음 작업 전에 무인 스모크 테스트(`SmokeTest=1`, [update-playbook.md](docs/handover/update-playbook.md) 5단계)로 확인하고 이 줄을 갱신한다.
+- **실기 확인 상태 (2026-12-17):** 게임에서 마지막으로 돌린 버전은 **v1.1.4**(2026-11-25 로그)다. v1.1.5~현행(v1.3.2)은 단위 테스트·경고 0 빌드·훅 대조(63 OK / 2 SKIP)만 통과했고 **게임에서 돌린 적이 없다.** 다음 작업 전에 무인 스모크 테스트(`SmokeTest=1`, [update-playbook.md](docs/handover/update-playbook.md) 5단계)로 확인하고 이 줄을 갱신한다.
 
 ---
 
@@ -57,6 +58,6 @@ python tools/bump_version.py --check
 | 설계 의도 & 내성 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제, 씬 컨텍스트, 11계층 내성, 스모크/단위 테스트, `LogLevel` |
 | 실패 사례 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP/Harmony/BMS/BGM/BGA/스모크 테스트 함정과 해결책 |
 | 업데이트 복구 | [update-playbook.md](docs/handover/update-playbook.md) | 로그 진단 → 재덤프 → `check_hook_targets.py` → 단일 지점 수정 → 검증 |
-| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.3.1 심층 감사 및 테스트 변경 이력 |
+| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.3.2 심층 감사 및 테스트 변경 이력 |
 | BMS 매핑 규격 | [bms_mapping_spec.md](docs/bms_mapping_spec.md) | BMS 채널(`16`/`11`~`14`)·키음 기반 레인, 홀드·라인바 규격 |
 | 기술 문서 색인 | [docs/README.md](docs/README.md) | `CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `drop_note_analysis.md` |
