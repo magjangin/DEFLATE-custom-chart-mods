@@ -2051,3 +2051,21 @@
 - 무인 스모크 테스트 3회 FAIL → 원인 2개를 고침: ① 순환하지 않는 `Next()`/`Last()`(0번에서 `Last()` 헛돎) → `SmokeNavigation`으로 목표 쪽 직진, ② 타이틀 목록에서 핸들 없이 `GotoSceneData()` → 네이티브 NRE → 핸들·커스텀 곡 활성 확인 후에만 확정. 남은 원인 ③ 새 빌드는 `SetSelected`를 `FavControl`만 불러 `Next()`로는 커스텀 곡이 켜지지 않음 → 스모크는 여전히 FAIL(dead-ends §5-25, 다음 과제).
 - 대신 사용자가 커스텀 곡을 직접 골라 끝까지 플레이: `BMS [Easy] 노트 552개 → 주입 … 라인바 296 | 음악 'music' 44100Hz | BGA 있음`, 주입 누락 경고 없음.
 - 단위 테스트 303/303(스모크 이동 8개 추가), Python 52/52, `check_docs.py`·`bump_version.py --check` 통과. 위 확인으로 GitHub 릴리스 보류를 풀었다.
+
+---
+
+## 117. 108차 심층 감사 기록 (2026-12-19, v1.3.3) — 무인 스모크 테스트를 곡 목록 UI·플레이 버튼 경로로
+
+범위: v1.3.2에 남긴 한계(Build `27472588`에서 스모크 테스트가 커스텀 곡을 켜지 못함)를 ISIL로 추적해 `Core/SmokeTest.cs`의 곡 고르기·플레이 확정 경로를 사용자 경로로 바꾸고 게임에서 PASS까지 확인.
+
+**발견한 문제 & 적용한 변경**
+- **HIGH(테스트 도구) — `SetSelected`는 곡 목록 UI만 부름:** 새 빌드에서 `TrackListBlockCtrl.SetSelected`를 부르는 곳은 `FavControl.SelectItem`/`RefreshSelectionVisuals`/`OnDifficultyChanged`, `FavControl.OldList` 등뿐이다(ISIL). 모드의 커스텀 곡 활성은 이 Postfix에서 켜지므로 `MainTrackList.Next()`로는 켜지지 않았다 → `FavControl.SelectItem(위치)`로 고른다. 위치 계산은 순수 함수 `SmokeNavigation.FindCustomItemPosition`(ID 우선, `IndexInTrackList` 폴백).
+- **MEDIUM — 지난번 곡 복원이 선택을 덮음:** `FavControl.DelayedStart`(정렬 복원 → `InitializeList` → `FocusOnItem`/`SelectItem`)가 목록 준비 뒤 늦게 돈다. 3초 만에 고르면 덮였다 → `canEnterGameplay`·`isRestoringFromScene`·`isMoving`·`isTransitioningToGameplay`로 자리 잡을 때까지 대기 + 선택 유지 확인·재시도(3회).
+- **MEDIUM — `hasKoreHandle`이 준비 신호가 아님:** 선택 유지 30초 동안 계속 False(새 빌드는 `FavControl.changeTrack` → `GameData.SetTargetKore`). 판정에서 빼고 상태 줄에만 남김.
+- **개선 — 플레이 버튼 경로:** `GotoSceneData()` 직접 호출(로딩 씬 생략) → `FavControl.GotoGameplayScene()`(→ `DelayedSceneTransition` → `GameData.SaveGameData` → `SceneManger.GoToScene`). 30초 안에 인게임이 안 오면 FAIL.
+- `SmokeNavigation.Direction`/`MaxSteps`(v1.3.2)는 이동 방식이 바뀌어 삭제, 단위 테스트 8개 → 5개로 교체.
+
+**확인 상태**
+- 게임(Build `27472588`) 20:41: `[SmokeTest] PASS — 커스텀 곡 활성=True | BGM 커스텀=True('music') 재생중=True t=8.8→9.8s | BMS 노트 주입 552개/9레인 (차트 552개) · 라인바 296개 · 드롭 0개 | 게임 AllNoteCount 552 | 활성 노트 4 | BGA=OK | 컨텍스트=인게임 | 훅 실패 0 (적용 54)`.
+- 중간 실행 기록: 20:25 `SelectItem` 직후 활성 True → 10초 뒤 False(복원에 덮임), 20:31 자리 잡은 뒤 선택 유지·`hasKoreHandle` 30초 False, 20:41 PASS.
+- `dotnet build -c Release` 경고 0 / 오류 0, C# 300/300, Python 52/52, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`, `check_docs.py`·`bump_version.py --check` 통과.
