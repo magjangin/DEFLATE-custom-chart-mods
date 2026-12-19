@@ -84,7 +84,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 4. 有关详细的 Hook 点和故障排除，请参阅 [`docs/`](docs-zh-CN/README.md) 和 [`AGENTS.md`](AGENTS.md) 文档。
 
 ### 支持的版本与游戏更新后的检查
-- 基准构建：DEFLATE **1.2**（Steam Build `26402105`）· Unity `2022.3.62f2` · MelonLoader **0.7.3**
+- 基准构建：DEFLATE **1.2**（Steam Build `27472588`）· Unity `2022.3.62f2` · MelonLoader **0.7.3**
 - 如果游玩时看到 `[커스텀 차트] … 호출되지 않았습니다` 或 `주입된 노트 N개 ≠ BMS` 警告，说明谱面注入因游戏更新而失效（将以原曲谱面游玩）。
 - 游戏更新后，`MelonLoader/Latest.log` 开头会出现 `[GameCompat] … 불일치!`（不一致）警告（MelonLoader 版本与基准不同时也会另行警告）。如果有待安装的 Steam 更新，会先出现 `[GameCompat] Steam 업데이트가 대기 중입니다` 警告。接着请确认 `[SafePatcher] 훅 적용 요약` 中 `실패`（失败）的数量——只有失效的 Hook 会被跳过，其余功能继续工作。
 - 如需一次性确认到实际游玩为止，请在 `config.txt` 中加入 `SmokeTest=1` 后运行，并在日志中确认 `[SmokeTest] PASS`。如果标题画面出现登录菜单，请选择 `Offline mode`（测试会一直等待到你选择为止）。之后约 30 秒内请不要操作。结束后请改回 `SmokeTest=0`。

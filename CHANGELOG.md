@@ -4,7 +4,7 @@
 
 ## [1.3.2] - 2026-12-19
 
-기준 게임 빌드: **실기·Interop 기준 DEFLATE 1.2 (Steam Build `26402105`)** 유지. *(참고: 설치 폴더의 `GameAssembly.dll`이 Build **`27472588`**(2026-12-18)로 업데이트되었으며, `MelonLoader/Il2CppAssemblies/`는 아직 구 빌드(2026-11-19) 상태입니다. 게임 1회 Steam 실행 후 `SignatureDumper` 재덤프·재대조가 필요합니다.)*
+기준 게임 빌드: DEFLATE **1.2** (Steam Build **`27472588`**, `GameAssembly.dll` 2026-12-18), Unity `2022.3.62f2`, MelonLoader **0.7.3**. 이전 기준 `26402105`에서 올렸습니다.
 
 ### Build `27472588` ISIL 사전 분석 & 클라우드 업로드 우회 차단
 - **`Hooks/NoteHooks.cs` (`GameDataCloudSync_StartUpload_Patch`):** `dump_game_isil`로 분석한 Build `27472588` ISIL에서 신규 중앙 업로드 진입점 `GameDataCloudSync.StartUpload(bool isAutomatic, Action<bool, string> onComplete = null)`이 `<ShowConflictDialog>b__66_0`, `<AutoUploadDelayedCoroutine>d__73.MoveNext`, `<CheckRoutine>d__90.MoveNext`(2곳)에서 기존 `UploadLatestSave`/`KeepLocalSave`를 거치지 않고 직접 호출되는 것을 확인했습니다. `BlockSave=1` 또는 커스텀 곡 활성 시 우회 업로드되지 않도록 문자열 대상 `"StartUpload"` + `Prepare()` 가드 + `BlockCloudCallbackPrefix` 훅을 추가했습니다(구 빌드 `26402105`에서도 `Prepare()`가 안전하게 건너뜀).
@@ -13,12 +13,21 @@
   - `RhythmGameController.LoadKoreographyEvents`(9회 호출), `<WaitAndInitialize>d__285.MoveNext`(9회 호출), `LoadDropEventTimesFromKore` 등 핵심 BMS 노트 주입 경로 및 나머지 63개 `Assembly-CSharp` 훅 대상 시그니처 정상 유지.
   - 신규 `RhythmGameController.PreloadClipIfUnloaded(AudioClip)`은 `loadState == Unloaded`일 때만 `LoadAudioData()`를 호출하므로 커스텀 클립을 덮어쓰지 않음.
 
+### Build `27472588` Interop 재생성 & 실기 확인 (2026-12-19)
+- 게임을 Steam으로 1회 실행해 `MelonLoader/Il2CppAssemblies/`를 재생성(819타입)하고 `SignatureDumper`로 재덤프했습니다. `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0) — 위에서 예상한 `StartUpload` `MISSING`이 해소됐습니다.
+- **`Core/GameCompat.cs`:** 기준 Steam Build를 `26402105` → **`27472588`**로 올렸습니다. 게임 로그 `[GameCompat] … → 일치`.
+- **실기:** `[SafePatcher] 성공 54 / 건너뜀(Prepare=false) 12 / 실패 0 (총 66)` — 건너뛴 12개는 모두 `LogLevel=0`·`NoteSway=False` 설정 가드입니다. 사용자가 곡 목록에서 커스텀 곡 `どりーむもーど`(Easy)를 직접 골라 끝까지 플레이: `[커스텀 차트] … BMS 노트 552개 → 주입 … 라인바 296 | 음악 'music' 44100Hz | BGA 있음`, 주입 누락 경고 없음. v1.1.4 이후 처음으로 게임에서 돌린 버전입니다.
+
+### 무인 스모크 테스트 — 새 빌드의 곡 목록 이동 대응 (`Core/SmokeTest.cs`, 신규 `Core/SmokeNavigation.cs`)
+- **순환하지 않는 `Next()`/`Last()`:** Build `27472588`의 `MainTrackList.Next()`는 `NowIndex + 1 < tracks.Length`일 때만, `Last()`는 `NowIndex >= 1`일 때만 움직입니다(ISIL 확인). 스모크 테스트는 목록이 순환한다고 보고 '가까운 쪽'으로 `Last()`를 골라 0번에서 헛돌았고, 이를 '타이틀 로그인 메뉴 대기'로 안내해 FAIL했습니다. 목표 쪽으로 곧게 가도록 바꾸고(`SmokeNavigation.Direction`), 이동 상한을 목록 길이 이상으로 잡았습니다(`SmokeNavigation.MaxSteps`). 단위 테스트 8개 추가(303개).
+- **곡 데이터 없이 플레이 확정 금지:** 이동을 고치자 타이틀 배경용 목록(#1)에서도 커서가 커스텀 곡까지 가고, Koreography 핸들 없이 `GotoSceneData()`를 불러 네이티브 `NullReferenceException`이 났습니다. 이제 핸들과 커스텀 곡 활성이 둘 다 준비되지 않으면 플레이를 확정하지 않고 새 곡 목록(`Offline mode` 선택 후 #2)을 기다립니다. 예전 PASS 로그는 모두 둘 다 `True`였습니다.
+- **남은 한계:** 새 빌드에서 커스텀 곡을 켜는 `TrackListBlockCtrl.SetSelected`는 곡 목록 UI(`FavControl.SelectItem`·`RefreshSelectionVisuals` 등)만 부르고 `MainTrackList.Next()`/`ChangeTrack()`은 부르지 않습니다. 그래서 스모크 테스트는 실제 곡 선택 목록(#2)에서도 `커스텀 곡 활성 False`로 기다리다 FAIL합니다(모드 본체 문제 아님 — 위 실기 확인). 다음 과제: 스모크 이동을 `FavControl` 경로로 바꾸기([dead-ends.md](docs/handover/dead-ends.md) §5-25).
+
 ### 테스트 & 품질
-- `dotnet build -c Release` 경고 0 / 오류 0 (현행 `26402105` `Il2CppAssemblies` 기준).
-- `dotnet test tests/DEFLATE.CustomChart.Tests` 및 `python -m unittest discover -s tools -p "test_*.py"` 통과.
+- `dotnet build -c Release` 경고 0 / 오류 0 (Build `27472588` `Il2CppAssemblies` 기준).
+- `dotnet test tests/DEFLATE.CustomChart.Tests` 303/303, `python -m unittest discover -s tools -p "test_*.py"` 52/52 통과.
 - `python tools/check_docs.py` 및 `python tools/bump_version.py --check` 통과.
-- `python tools/check_hook_targets.py`: 구 `Decompiled/`(`26402105`) 기준 신규 `GameDataCloudSync.StartUpload` 1건만 `MISSING` 표시 예상(`27472588` Interop 재생성·재덤프 후 해소 예정).
-- GitHub 릴리스는 `Il2CppAssemblies` 재생성 및 스모크 테스트 확인 전까지 보류합니다.
+- `python tools/check_hook_targets.py`: 재덤프(Build `27472588`) 기준 66훅 `64 OK / 2 SKIP`, 문제 0건.
 
 ## [1.3.1] - 2026-12-17
 

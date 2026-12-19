@@ -21,7 +21,7 @@ namespace DEFLATE_custom_chart.Core
         // ── 기준 빌드 (시그니처 재덤프 + 컴파일 + 훅 대상 시그니처 대조 완료 시점) ──
         public const string ReferenceGameVersion = "1.2";
         public const string ReferenceUnityVersion = "2022.3.62f2";
-        public const string ReferenceSteamBuildId = "26402105";
+        public const string ReferenceSteamBuildId = "27472588";
 
         /// <summary>
         /// 기준 MelonLoader 버전(앞 3자리). 게임과 별개로 MelonLoader를 올리면 Il2CppAssemblies가 다른 생성기로 다시 만들어져

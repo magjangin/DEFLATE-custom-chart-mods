@@ -2044,3 +2044,10 @@
 - `python tools/check_docs.py` 및 `python tools/bump_version.py --check`: 통과.
 - `python tools/check_hook_targets.py`: 구 `Decompiled/`(`26402105`) 기준 신규 `GameDataCloudSync.StartUpload` 1건만 `MISSING` (Build `27472588` Steam 1회 실행 → `SignatureDumper` 재덤프 후 해소 예정).
 - GitHub 릴리스는 `Il2CppAssemblies` 재생성 및 스모크 테스트 확인 전까지 보류.
+
+**추가 확인 (2026-12-19 19:27~20:06, Interop 재생성 후)**
+- 사용자가 게임을 1회 실행 → `Il2CppAssemblies` 재생성(819타입) → `SignatureDumper` 재덤프 → `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0) → `GameCompat.ReferenceSteamBuildId = "27472588"` → 빌드 경고 0 / 오류 0.
+- 게임 로그: `[GameCompat] … → 일치`, `[SafePatcher] 성공 54 / 건너뜀(Prepare=false) 12 / 실패 0 (총 66)`(건너뜀은 모두 `LogLevel`·`NoteSway` 가드).
+- 무인 스모크 테스트 3회 FAIL → 원인 2개를 고침: ① 순환하지 않는 `Next()`/`Last()`(0번에서 `Last()` 헛돎) → `SmokeNavigation`으로 목표 쪽 직진, ② 타이틀 목록에서 핸들 없이 `GotoSceneData()` → 네이티브 NRE → 핸들·커스텀 곡 활성 확인 후에만 확정. 남은 원인 ③ 새 빌드는 `SetSelected`를 `FavControl`만 불러 `Next()`로는 커스텀 곡이 켜지지 않음 → 스모크는 여전히 FAIL(dead-ends §5-25, 다음 과제).
+- 대신 사용자가 커스텀 곡을 직접 골라 끝까지 플레이: `BMS [Easy] 노트 552개 → 주입 … 라인바 296 | 음악 'music' 44100Hz | BGA 있음`, 주입 누락 경고 없음.
+- 단위 테스트 303/303(스모크 이동 8개 추가), Python 52/52, `check_docs.py`·`bump_version.py --check` 통과. 위 확인으로 GitHub 릴리스 보류를 풀었다.

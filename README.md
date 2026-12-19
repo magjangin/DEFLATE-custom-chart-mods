@@ -82,7 +82,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 4. 자세한 훅 포인트와 트러블슈팅은 [`docs/`](docs/) 및 [`AGENTS.md`](AGENTS.md) 문서를 참고하세요.
 
 ### 지원 버전 & 게임 업데이트 후 확인
-- 기준 빌드: DEFLATE **1.2** (Steam Build `26402105`) · Unity `2022.3.62f2` · MelonLoader **0.7.3**
+- 기준 빌드: DEFLATE **1.2** (Steam Build `27472588`) · Unity `2022.3.62f2` · MelonLoader **0.7.3**
 - 플레이 중 `[커스텀 차트] … 호출되지 않았습니다` 또는 `주입된 노트 N개 ≠ BMS` 경고가 보이면 게임 업데이트로 차트 주입이 빠진 것입니다(원곡 차트로 플레이됨).
 - 게임이 업데이트되면 `MelonLoader/Latest.log` 첫머리에 `[GameCompat] … 불일치!` 경고가 뜹니다(MelonLoader 버전이 기준과 달라도 별도로 경고합니다). Steam 업데이트가 대기 중이면 `[GameCompat] Steam 업데이트가 대기 중입니다` 경고가 먼저 뜹니다. 이어서 `[SafePatcher] 훅 적용 요약`의 `실패` 개수를 확인하세요 — 깨진 훅만 빠지고 나머지 기능은 계속 동작합니다.
 - 실제 플레이까지 한 번에 확인하려면 `config.txt`에 `SmokeTest=1`을 넣고 실행한 뒤 로그에서 `[SmokeTest] PASS`를 확인하세요. 타이틀에 로그인 메뉴가 뜨면 `Offline mode`를 고르세요(고를 때까지 테스트가 기다립니다). 그 뒤 약 30초 동안 조작하지 마세요. 끝나면 `SmokeTest=0`으로 되돌리세요.

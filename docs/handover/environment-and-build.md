@@ -9,7 +9,7 @@
 
 - **게임명:** DEFLATE (`dizzylab.castor`) — Steam App ID **`3921360`**
 - **배포 플랫폼:** Steam (PC)
-- **기준 게임 빌드:** 게임 버전 **`1.2`** / Steam Build ID **`26402105`** (`GameAssembly.dll` 2026-11-06 갱신분)
+- **기준 게임 빌드:** 게임 버전 **`1.2`** / Steam Build ID **`27472588`** (`GameAssembly.dll` 2026-12-18 갱신분, 2026-12-19 Interop 재생성·재덤프로 기준 갱신. 이전 기준 `26402105`)
   - 이 값은 `Core/GameCompat.cs`의 `Reference*` 상수와 **항상 같이** 갱신합니다. 불일치 시 시작 로그에 `[GameCompat] … → 불일치!` 경고가 뜹니다.
 - **Unity 버전:** `2022.3.62f2 (7670c08855a9)` (64-bit)
 - **런타임 백엔드:** **Unity Il2Cpp (x64)**
