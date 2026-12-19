@@ -4,7 +4,7 @@
 
 # DEFLATE Custom Chart Foundation Guide
 > **DEFLATE ゲーム（dizzylab）MelonLoader Il2Cpp ベース カスタム譜面開発 & 内部アーキテクチャ基礎ドキュメント**  
-> **作成者:** Hwa-young-wang | **基準ビルド:** DEFLATE 1.2（Steam Build `26402105`、v1.3.1 現行）
+> **作成者:** Hwa-young-wang | **基準ビルド:** DEFLATE 1.2（Steam Build `27472588`、v1.3.2 現行）
 
 ---
 

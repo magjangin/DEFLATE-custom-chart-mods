@@ -83,5 +83,10 @@
    - `MelonLoader/net6/MelonLoader.runtimeconfig.json`이 `System.Globalization.Invariant: true`입니다. 이 모드의 .NET 6은 `Normalize`가 **예외 없이 원문을 그대로 돌려줍니다.** 보통 모드로 돌던 단위 테스트는 모두 통과했지만 v1.1.75(전각 설정 읽기)와 v1.1.82(맥에서 만든 곡의 자모 합치기)는 게임 안에서 아무 일도 하지 않았습니다.
    - `new CultureInfo("de-DE")` 같은 문화권 생성도 예외가 납니다(`PredefinedCulturesOnly`).
    - **해결(v1.1.83):** 표로 직접 합치는 `Core/TextNormalizer.cs`. 테스트 프로젝트에 `<InvariantGlobalization>true</InvariantGlobalization>`을 켜 게임과 같은 조건으로 돌리고, `tools/test_repo_hygiene.py`가 모드 소스의 `.Normalize(` 호출과 이 설정이 꺼지는 것을 막습니다.
+25. **스모크 테스트가 곡 목록이 순환한다고 가정 (Build `27472588`, 2026-12-19):**
+   - 커스텀 곡은 목록 끝(117곡 중 116번)에 있고, 테스트는 '가까운 쪽'으로 가려고 0번에서 `Last()`를 불렀습니다. 새 빌드의 `Last()`는 `NowIndex >= 1`일 때만, `Next()`는 `NowIndex + 1 < tracks.Length`일 때만 움직여(ISIL) 커서가 0에 멈췄고, 테스트는 이를 '타이틀 로그인 메뉴 대기'로 안내했습니다. 사용자가 `Offline mode`를 눌러도 새 목록에서 똑같이 멈춰 FAIL이 반복됐습니다 — **'커서가 안 움직임 = 로그인 메뉴'(18번)로 단정하지 마세요.**
+   - 이동을 고치자 타이틀 목록(#1)에서도 커서가 커스텀 곡까지 가고, Koreography 핸들 없이 `GotoSceneData()`를 불러 네이티브 `NullReferenceException`이 났습니다.
+   - 실제 곡 목록(#2)에서도 `커스텀 곡 활성 False`·핸들 `False`였습니다. 새 빌드에서 `TrackListBlockCtrl.SetSelected`를 부르는 곳은 `FavControl.SelectItem`/`RefreshSelectionVisuals`/`OnDifficultyChanged`, `FavControl.OldList.SelectItemAtIndex`/`changeTrack` 등 곡 목록 UI뿐이고 `MainTrackList.Next()`/`ChangeTrack()`은 부르지 않습니다(ISIL). 모드의 커스텀 곡 활성은 `SetSelected` Postfix에서 켜지므로 `Next()`로 옮겨서는 켜지지 않습니다. 사람이 목록에서 고르면 정상입니다(같은 날 직접 플레이로 552노트 주입 확인).
+   - **해결(v1.3.2):** 목표 쪽 직진(`Core/SmokeNavigation.cs`) + 핸들·커스텀 곡 활성이 없으면 플레이를 확정하지 않고 새 목록 대기. **미해결:** 스모크 이동을 `FavControl` 경로(`SelectItem(index)` — `FavControl` 인덱스와 `MainTrackList` 인덱스가 같은지부터 확인)로 바꾸기.
 
 ---
