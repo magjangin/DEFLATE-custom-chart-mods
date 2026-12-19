@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using DEFLATE_custom_chart.Core.Wrapper;
 using Il2Cppdizzylab.castor;
 using MelonLoader;
 using UnityEngine;
@@ -19,13 +21,19 @@ namespace DEFLATE_custom_chart.Core
     public static class SmokeTest
     {
         private const float SelectDelaySeconds = 3f;
-        private const float ConfirmDelaySeconds = 2f;
-        private const float StepDelaySeconds = 0.3f;
         private const float KoreographyWaitSeconds = 10f;
-        private const int MaxNavigationSteps = 200;
-        private const int MaxStuckSteps = 15;
+        // 곡 목록 UI(FavControl)가 켜지고 항목이 채워질 때까지 기다리는 시간과 다시 찾는 간격.
+        private const float ListUiWaitSeconds = 10f;
+        private const float ListUiPollSeconds = 0.5f;
+        // 곡 목록 UI가 지난번 곡 복원·애니메이션을 끝내고 플레이를 받을 때까지 기다리는 최대 시간, 그 뒤 덧붙이는 여유, 선택 재시도 횟수.
+        private const float UiSettleWaitSeconds = 20f;
+        private const float SettleExtraSeconds = 1f;
+        private const int MaxSelectAttempts = 3;
+        // 고른 뒤 플레이 버튼을 누르기 전 여유(미디어·곡 데이터 로드), 플레이 버튼 뒤 인게임 시작까지 기다리는 최대 시간.
+        private const float SelectionHoldSeconds = 3f;
+        private const float PlayStartTimeoutSeconds = 30f;
         // 1.2는 실행할 때 타이틀 화면에 로그인 메뉴(Login with dizzylab / Offline mode …)를 띄우고 선택을 기다릴 수 있다.
-        // 그동안 곡 목록 #1(타이틀 배경용)은 커서가 움직이지 않는다. 사람이 메뉴를 고를 시간을 준다.
+        // 그동안 곡 목록 #1(타이틀 배경용)에는 켜진 곡 목록 UI가 없거나 곡 데이터가 로드되지 않는다. 사람이 메뉴를 고를 시간을 준다.
         // (Intro_ctrl.GoToOfflineMode를 자동 호출하지 않는 이유: 로그인/프로필 내부 동작을 모르는 채로 계정 상태를 바꿀 수 있음)
         private const float StuckListWaitSeconds = 180f;
         private const float InGameProbeSeconds = 12f;
@@ -138,6 +146,84 @@ namespace DEFLATE_custom_chart.Core
             while (Time.realtimeSinceStartup < until && generation == _generation) yield return null;
         }
 
+        /// <summary>이 곡 목록(MainTrackList)을 다루는 켜진 곡 목록 UI(FavControl). 없거나 다른 목록의 UI뿐이면 null.</summary>
+        private static FavControl FindSongListUi(MainTrackList list)
+        {
+            if (list == null) return null;
+            var all = UnityEngine.Object.FindObjectsOfType<FavControl>();
+            if (all == null) return null;
+            for (int i = 0; i < all.Length; i++)
+            {
+                var ui = all[i];
+                if (ui == null || !ui.isActiveAndEnabled) continue;
+                MainTrackList owner = null;
+                try { owner = ui.mainTrackList; } catch { }
+                // 필드를 못 읽으면(null) 켜진 UI를 그대로 쓰고, 읽었는데 다른 목록이면 건너뛴다.
+                if (owner == null || owner.Pointer == list.Pointer) return ui;
+            }
+            return null;
+        }
+
+        /// <summary>곡 목록 UI가 복원·이동을 끝내고 플레이를 받는 상태인지. 필드를 못 읽으면 준비된 것으로 봅니다.</summary>
+        private static bool IsSongListUiSettled(FavControl ui)
+        {
+            try
+            {
+                return ui != null && ui.canEnterGameplay && !ui.isRestoringFromScene && !ui.isMoving && !ui.isTransitioningToGameplay;
+            }
+            catch
+            {
+                return true;
+            }
+        }
+
+        /// <summary>커스텀 곡이 활성이고 MainTrackList 커서도 커스텀 블록에 있는지.</summary>
+        private static bool IsCustomSelectionHeld(MainTrackList list, int customTrackIndex)
+        {
+            int now = int.MinValue;
+            try { if (list != null) now = list.NowIndex; } catch { }
+            return HwaAssetManager.IsTargetTrackActive && now == customTrackIndex;
+        }
+
+        /// <summary>선택 상태를 한 줄로(다음 실행에서 무엇이 선택을 되돌렸는지 보기 위함).</summary>
+        private static string DescribeSelectionState(FavControl ui, MainTrackList list)
+        {
+            string Read(Func<object> get) { try { return get()?.ToString() ?? "null"; } catch { return "?"; } }
+            return $"NowIndex {Read(() => list.NowIndex)} · 커스텀 곡 활성 {HwaAssetManager.IsTargetTrackActive} · 핸들 {Read(() => list.hasKoreHandle)}"
+                + $" · canEnterGameplay {Read(() => ui.canEnterGameplay)} · isRestoringFromScene {Read(() => ui.isRestoringFromScene)}"
+                + $" · isMoving {Read(() => ui.isMoving)} · isLoadingMedia {Read(() => ui.isLoadingMedia)}";
+        }
+
+        /// <summary>FavControl.items에서 커스텀 곡 블록의 위치(<c>SelectItem</c> 인자)를 찾습니다. 판정은 <see cref="SmokeNavigation"/>.</summary>
+        private static int FindCustomItemPosition(FavControl ui, int customTrackIndex, out int itemCount)
+        {
+            itemCount = 0;
+            var items = ui.items;
+            if (items == null) return -1;
+            itemCount = items.Count;
+            var ids = new List<string>(itemCount);
+            var trackIndices = new List<int>(itemCount);
+            for (int i = 0; i < itemCount; i++)
+            {
+                string id = null;
+                int trackIndex = -1;
+                try
+                {
+                    var item = items[i];
+                    var ctrl = item != null ? item.GetComponent<TrackListBlockCtrl>() : null;
+                    if (ctrl != null)
+                    {
+                        id = Il2CppReflectionHelper.GetValueResilient(ctrl, () => ctrl.UniqueID, "UniqueID", MemberFallbacks.TrackList.BlockCtrlUniqueId, string.Empty);
+                        try { trackIndex = ctrl.IndexInTrackList; } catch { }
+                    }
+                }
+                catch { }
+                ids.Add(id);
+                trackIndices.Add(trackIndex);
+            }
+            return SmokeNavigation.FindCustomItemPosition(ids, trackIndices, customTrackIndex, trackId => CustomSongLibrary.FindByTrackID(trackId) != null);
+        }
+
         /// <summary>더 새 곡 목록이 생겼거나 현재 목록이 파괴되었으면 이 실행을 조용히 종료해야 합니다.</summary>
         private static bool Superseded(int generation, MainTrackList list)
         {
@@ -176,120 +262,122 @@ namespace DEFLATE_custom_chart.Core
                 yield break;
             }
 
-            // 사용자 조작과 같은 경로(Next/Last → ChangeTrack → Koreography 비동기 로드)로 이동한다.
-            // GoToTrack만 호출하면 currentKoreHandle이 채워지지 않아 GotoSceneData가 네이티브 NRE를 던진다(2026-11-20 확인).
-            int maxSteps = MaxNavigationSteps;
-            try { maxSteps = SmokeNavigation.MaxSteps(MaxNavigationSteps, list.tracks.Length); } catch { }
-            int steps = 0;
-            int lastIndex = int.MinValue;
-            int stuckSteps = 0;
-            while (steps < maxSteps)
+            // Build 27472588: 커스텀 곡을 켜는 TrackListBlockCtrl.SetSelected는 곡 목록 UI(FavControl.SelectItem 등)만 부르고
+            // MainTrackList.Next()/Last()/ChangeTrack()은 부르지 않는다(ISIL, 2026-12-19). Next()로 옮기면 커서는 가도 커스텀 곡이 켜지지 않는다.
+            // → 사용자가 목록에서 고르는 것과 같은 FavControl.SelectItem(위치) → changeTrack → GameData.SetTargetKore → MainTrackList.ChangeTrack 경로로 고른다.
+            // 켜진 FavControl이 없으면(타이틀 화면의 곡 목록 #1) 'Offline mode' 뒤의 새 목록(#2)을 기다린다.
+            FavControl songListUi = null;
+            int position = -1;
+            int itemCount = 0;
+            float uiDeadline = Time.realtimeSinceStartup + ListUiWaitSeconds;
+            while (true)
             {
-                int now;
                 try
                 {
-                    now = list.NowIndex;
-                    if (now == index) break;
-
-                    stuckSteps = now == lastIndex ? stuckSteps + 1 : 0;
-                    lastIndex = now;
+                    songListUi = FindSongListUi(list);
+                    position = songListUi != null ? FindCustomItemPosition(songListUi, index, out itemCount) : -1;
                 }
                 catch (Exception ex)
                 {
-                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 이동(Next/Last) 예외: {ex.Message}");
+                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 목록 UI(FavControl) 탐색 중 예외: {ex.Message}");
                     yield break;
                 }
-
-                // 커서가 움직이지 않는 목록: 게임 시작 직후의 인트로용 첫 목록이 정상적으로 이렇다(약 25초 뒤 두 번째 목록이 온다).
-                // 이동을 멈추고 새 목록(세대 교체)을 기다리고, 끝내 안 오면 원인 힌트와 함께 FAIL한다(200회 헛이동 대신).
-                if (stuckSteps >= MaxStuckSteps)
-                {
-                    MelonLogger.Msg($"[SmokeTest] 곡 목록 커서가 움직이지 않습니다. 타이틀 로그인 메뉴가 떠 있으면 'Offline mode'를 골라 주세요({StuckListWaitSeconds:F0}초 대기).");
-                    var stuckWait = WaitForNewList(generation);
-                    while (stuckWait.MoveNext()) yield return stuckWait.Current;
-                    if (generation != _generation) yield break; // 새 목록에서 다시 시작됨
-                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 목록 커서가 {lastIndex}에서 움직이지 않고 {StuckListWaitSeconds:F0}초 동안 새 곡 목록도 오지 않았습니다. "
-                        + "타이틀 화면의 로그인 메뉴에서 선택을 기다리는 중일 수 있습니다 → 'Offline mode'(또는 로그인)를 고르면 새 곡 목록에서 테스트가 다시 시작됩니다.");
-                    yield break;
-                }
-
-                try
-                {
-                    int count = list.tracks.Length;
-                    if (count <= 0)
-                    {
-                        MelonLogger.Warning("[SmokeTest] FAIL: 곡 목록이 비어 이동할 수 없습니다.");
-                        yield break;
-                    }
-                    // Build 27472588부터 Next()/Last()가 목록 끝에서 반대쪽으로 넘어가지 않는다(SmokeNavigation 참고).
-                    // 예전의 '가까운 쪽' 선택은 0번에서 Last()가 헛돌아 커서가 멈췄다(2026-12-19 스모크 FAIL) → 목표 쪽으로 곧게 간다.
-                    if (SmokeNavigation.Direction(now, index) > 0) list.Next(); else list.Last();
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 이동(Next/Last) 예외: {ex.Message}");
-                    yield break;
-                }
-                steps++;
-                var stepWait = WaitRealtime(StepDelaySeconds);
-                while (stepWait.MoveNext()) yield return stepWait.Current;
+                if (position >= 0 || Time.realtimeSinceStartup >= uiDeadline) break;
+                var pollWait = WaitRealtime(ListUiPollSeconds);
+                while (pollWait.MoveNext()) yield return pollWait.Current;
                 if (Superseded(generation, list)) yield break;
             }
 
-            // 반복기(코루틴) 안의 IL2CPP 읽기는 try 밖에서 예외가 나면 코루틴 전체가 PASS/FAIL 줄 없이 끝난다(v1.1.32 보호).
-            int finalIndex = int.MinValue;
-            try { if (list != null) finalIndex = list.NowIndex; } catch { }
-            if (finalIndex != index)
+            if (position < 0)
             {
-                MelonLogger.Warning($"[SmokeTest] FAIL: {steps}회 이동 후에도 커스텀 곡(인덱스 {index})에 도달하지 못했습니다.");
-                yield break;
-            }
-            MelonLogger.Msg($"[SmokeTest] 커스텀 곡 선택: 인덱스 {index} ({steps}회 이동) | 커스텀 곡 활성: {HwaAssetManager.IsTargetTrackActive}");
-
-            // 선택 곡 Koreography 핸들이 준비될 때까지 대기
-            float deadline = Time.realtimeSinceStartup + KoreographyWaitSeconds;
-            while (Time.realtimeSinceStartup < deadline)
-            {
-                if (generation != _generation) yield break;
-                bool ready = false;
-                try { ready = list != null && list.hasKoreHandle; } catch { }
-                if (ready) break;
-                yield return null;
-            }
-
-            // 타이틀 배경용 목록(#1)에서는 Build 27472588부터 커서는 움직이지만(순환 없는 Next/Last 대응 후) 곡 데이터가 로드되지 않는다.
-            // 그 상태로 GotoSceneData를 부르면 네이티브 NullReferenceException이 난다(2026-12-19, 핸들 False·커스텀 곡 활성 False).
-            // 예전 PASS는 모두 둘 다 True였다 → 둘 중 하나라도 아니면 플레이를 확정하지 않고 'Offline mode' 뒤의 새 목록(#2)을 기다린다.
-            bool handleReady = false;
-            try { handleReady = list != null && list.hasKoreHandle; } catch { }
-            bool customActive = HwaAssetManager.IsTargetTrackActive;
-            if (!handleReady || !customActive)
-            {
-                MelonLogger.Msg($"[SmokeTest] 커스텀 곡으로 옮겼지만 곡 데이터가 준비되지 않았습니다(Koreography 핸들 {handleReady}, 커스텀 곡 활성 {customActive}). "
-                    + $"타이틀 화면의 곡 목록일 수 있습니다 → 로그인 메뉴가 떠 있으면 'Offline mode'를 골라 주세요({StuckListWaitSeconds:F0}초 대기).");
-                var titleWait = WaitForNewList(generation);
-                while (titleWait.MoveNext()) yield return titleWait.Current;
+                string reason = songListUi == null
+                    ? "켜진 곡 목록 UI(FavControl)가 없습니다"
+                    : $"곡 목록 UI 항목 {itemCount}개 중 커스텀 곡 블록을 찾지 못했습니다";
+                MelonLogger.Msg($"[SmokeTest] {reason}. 타이틀 화면의 곡 목록일 수 있습니다 → 로그인 메뉴가 떠 있으면 'Offline mode'를 골라 주세요({StuckListWaitSeconds:F0}초 대기).");
+                var uiWait = WaitForNewList(generation);
+                while (uiWait.MoveNext()) yield return uiWait.Current;
                 if (generation != _generation) yield break; // 새 목록에서 다시 시작됨
-                MelonLogger.Warning($"[SmokeTest] FAIL: 커스텀 곡(인덱스 {index})으로 옮겼지만 Koreography 핸들 {handleReady} · 커스텀 곡 활성 {customActive}이고 "
-                    + $"{StuckListWaitSeconds:F0}초 동안 새 곡 목록도 오지 않았습니다. 플레이 확정(GotoSceneData)은 호출하지 않았습니다.");
+                MelonLogger.Warning($"[SmokeTest] FAIL: {reason}. {StuckListWaitSeconds:F0}초 동안 새 곡 목록도 오지 않았습니다.");
                 yield break;
             }
 
-            var confirmWait = WaitRealtime(ConfirmDelaySeconds);
-            while (confirmWait.MoveNext()) yield return confirmWait.Current;
+            // 게임은 곡 목록에 들어온 뒤 FavControl.DelayedStart에서 정렬 복원 → InitializeList → 지난번 곡 FocusOnItem/SelectItem을 늦게 하고,
+            // 그 뒤에야 플레이를 받는다(canEnterGameplay). 그 전에 고르면 복원 선택에 덮인다
+            // (2026-12-19: 목록 준비 3초 뒤 고르자 활성 True → 10초 뒤 False). 사람처럼 화면이 자리 잡은 뒤 고른다.
+            float settleDeadline = Time.realtimeSinceStartup + UiSettleWaitSeconds;
+            while (Time.realtimeSinceStartup < settleDeadline && !IsSongListUiSettled(songListUi))
+            {
+                yield return null;
+                if (Superseded(generation, list)) yield break;
+            }
+            var settleWait = WaitRealtime(SettleExtraSeconds);
+            while (settleWait.MoveNext()) yield return settleWait.Current;
             if (Superseded(generation, list)) yield break;
+            MelonLogger.Msg($"[SmokeTest] 곡 목록 UI 준비 | {DescribeSelectionState(songListUi, list)}");
 
+            // 고른 뒤 커스텀 곡 활성과 NowIndex(커스텀 블록)가 유지되는지 본다. 무언가가 선택을 되돌리면 다시 고른다.
+            // Build 27472588은 곡 데이터를 FavControl.changeTrack → GameData.SetTargetKore로 따로 로드해
+            // MainTrackList.hasKoreHandle이 True가 되지 않는다(2026-12-19, 선택 유지 30초 동안 계속 False) → 판정에서 뺐다(상태 줄에만 남김).
+            bool selected = false;
+            for (int attempt = 1; attempt <= MaxSelectAttempts && !selected; attempt++)
+            {
+                try
+                {
+                    position = FindCustomItemPosition(songListUi, index, out itemCount);
+                    if (position >= 0) songListUi.SelectItem(position);
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 선택(FavControl.SelectItem({position})) 예외: {ex.Message}");
+                    yield break;
+                }
+                if (position < 0)
+                {
+                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 목록 UI 항목 {itemCount}개 중 커스텀 곡 블록을 찾지 못했습니다(시도 {attempt}).");
+                    yield break;
+                }
+                MelonLogger.Msg($"[SmokeTest] 커스텀 곡 선택(시도 {attempt}/{MaxSelectAttempts}): 곡 목록 UI 위치 {position}/{itemCount} (커스텀 블록 {index}) | {DescribeSelectionState(songListUi, list)}");
+
+                // 사람이 고른 뒤 플레이 버튼을 누르기까지의 여유(미디어·곡 데이터 로드). 그동안 선택이 되돌려지는지 본다.
+                var holdWait = WaitRealtime(SelectionHoldSeconds);
+                while (holdWait.MoveNext()) yield return holdWait.Current;
+                if (Superseded(generation, list)) yield break;
+                selected = IsCustomSelectionHeld(list, index);
+                if (!selected)
+                    MelonLogger.Msg($"[SmokeTest] 선택이 유지되지 않았습니다(시도 {attempt}/{MaxSelectAttempts}) | {DescribeSelectionState(songListUi, list)}");
+            }
+
+            if (!selected)
+            {
+                MelonLogger.Warning($"[SmokeTest] FAIL: 커스텀 곡(인덱스 {index})을 {MaxSelectAttempts}번 골랐지만 선택이 유지되지 않았습니다 | {DescribeSelectionState(songListUi, list)}");
+                yield break;
+            }
+
+            // 사람이 누르는 플레이 버튼과 같은 경로: FavControl.GotoGameplayScene → DelayedSceneTransition → GameData.SaveGameData → SceneManger.GoToScene(로딩 씬).
+            // 예전의 MainTrackList.GotoSceneData 직접 호출은 로딩 씬을 건너뛰어 사용자 경로와 달랐다(rationale §3-⑥ '한계').
             try
             {
                 _playConfirmed = true;
-                MelonLogger.Msg($"[SmokeTest] 플레이 확정(GotoSceneData) 호출 | Koreography 핸들 준비: {list.hasKoreHandle} | 커스텀 곡 활성: {HwaAssetManager.IsTargetTrackActive}");
-                list.GotoSceneData();
+                MelonLogger.Msg($"[SmokeTest] 플레이 확정(FavControl.GotoGameplayScene, 플레이 버튼 경로) 호출 | {DescribeSelectionState(songListUi, list)}");
+                songListUi.GotoGameplayScene();
             }
             catch (Exception ex)
             {
                 _playConfirmed = false;
-                MelonLogger.Warning($"[SmokeTest] FAIL: GotoSceneData 예외: {ex.Message}");
+                MelonLogger.Warning($"[SmokeTest] FAIL: GotoGameplayScene 예외: {ex.Message}");
+                yield break;
             }
+
+            // 플레이 버튼이 막히면(잠금·난이도·전환 중 가드) 씬이 바뀌지 않는다 → 시간 안에 인게임이 시작되지 않으면 FAIL.
+            float playDeadline = Time.realtimeSinceStartup + PlayStartTimeoutSeconds;
+            while (Time.realtimeSinceStartup < playDeadline)
+            {
+                if (_inGameProbeStarted) yield break;
+                yield return null;
+            }
+            string state;
+            try { state = DescribeSelectionState(songListUi, list); } catch { state = "?"; }
+            MelonLogger.Warning($"[SmokeTest] FAIL: 플레이 버튼 경로(GotoGameplayScene)를 불렀지만 {PlayStartTimeoutSeconds:F0}초 안에 인게임이 시작되지 않았습니다 | {state}");
         }
 
         private static IEnumerator ProbeInGame(RhythmGameController controller)

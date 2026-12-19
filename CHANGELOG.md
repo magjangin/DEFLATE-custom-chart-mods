@@ -2,6 +2,26 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.3] - 2026-12-19
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 무인 스모크 테스트 — 곡 목록 UI·플레이 버튼 경로로 전환 (`Core/SmokeTest.cs`, `Core/SmokeNavigation.cs`)
+v1.3.2에 남긴 한계(새 빌드에서 스모크가 커스텀 곡을 켜지 못함)를 풀었습니다. 게임에서 **`[SmokeTest] PASS`** 를 확인했습니다(아래).
+- **곡 고르기:** `MainTrackList.Next()`/`Last()` 대신 사용자가 목록에서 고르는 것과 같은 `FavControl.SelectItem(위치)`를 부릅니다. 새 빌드에서 커스텀 곡을 켜는 `TrackListBlockCtrl.SetSelected`는 이 경로에서만 불립니다. 위치는 `FavControl.items`의 블록 `UniqueID`(모드가 커스텀 곡을 켜는 판정과 같은 ID), 못 읽으면 `IndexInTrackList`로 찾습니다(`SmokeNavigation.FindCustomItemPosition`, 정렬로 UI 순서가 달라도 맞음). 켜진 `FavControl`이 없으면 타이틀 화면의 곡 목록(#1)으로 보고 `Offline mode` 뒤의 새 목록을 기다립니다.
+- **화면이 자리 잡은 뒤 고르기:** 게임은 곡 목록에 들어온 뒤 `FavControl.DelayedStart`에서 정렬 복원 → `InitializeList` → 지난번 곡 `SelectItem`을 늦게 합니다. 목록 준비 3초 만에 고르면 이 복원에 덮였습니다(활성 True → 10초 뒤 False). 이제 `canEnterGameplay`·복원·이동이 끝날 때까지(최대 20초) 기다리고, 고른 뒤 3초 동안 선택(커스텀 곡 활성 + `NowIndex`)이 유지되는지 확인해 최대 3번 다시 고릅니다. 상태 줄(`NowIndex`·활성·`canEnterGameplay`·`isMoving` 등)을 로그에 남깁니다.
+- **플레이 버튼 경로:** `MainTrackList.GotoSceneData()` 직접 호출 대신 `FavControl.GotoGameplayScene()`(→ `DelayedSceneTransition` → 저장 → 로딩 씬)을 부릅니다. 예전 방식이 로딩 씬을 건너뛰던 한계가 사라졌습니다. 30초 안에 인게임이 시작되지 않으면(잠금·난이도 가드 등) FAIL로 기록합니다.
+- **판정에서 `MainTrackList.hasKoreHandle` 제외:** 새 빌드는 곡 데이터를 `FavControl.changeTrack` → `GameData.SetTargetKore`로 로드해 이 값이 True가 되지 않습니다(선택 유지 30초 동안 계속 False). 상태 줄에만 남깁니다.
+- v1.3.2의 `SmokeNavigation.Direction`/`MaxSteps`(순환하지 않는 `Next()`/`Last()` 대응)는 이동 방식이 바뀌어 지웠습니다.
+
+### 실기 확인 (2026-12-19 20:41)
+- `[SmokeTest] PASS — 커스텀 곡 활성=True | BGM 커스텀=True('music') 재생중=True t=8.8→9.8s | BMS 노트 주입 552개/9레인 (차트 552개) · 라인바 296개 · 드롭 0개 | 게임 AllNoteCount 552 | 활성 노트 4 | BGA=OK | 컨텍스트=인게임 | 훅 실패 0 (적용 54)` — 타이틀 목록 대기 → `Offline mode` → 곡 목록 UI 준비 → 1번째 시도에서 선택 유지 → 플레이 버튼 → 로딩 씬 → 인게임.
+
+### 테스트 & 품질
+- `dotnet build -c Release` 경고 0 / 오류 0 (Build `27472588` `Il2CppAssemblies` 기준).
+- `dotnet test tests/DEFLATE.CustomChart.Tests` 300/300(스모크 위치 찾기 5개로 교체), `python -m unittest discover -s tools -p "test_*.py"` 52/52 통과.
+- `python tools/check_hook_targets.py` 66훅 `64 OK / 2 SKIP`, `check_docs.py`·`bump_version.py --check` 통과.
+
 ## [1.3.2] - 2026-12-19
 
 기준 게임 빌드: DEFLATE **1.2** (Steam Build **`27472588`**, `GameAssembly.dll` 2026-12-18), Unity `2022.3.62f2`, MelonLoader **0.7.3**. 이전 기준 `26402105`에서 올렸습니다.

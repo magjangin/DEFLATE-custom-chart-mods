@@ -4,7 +4,7 @@
 
 # DEFLATE Custom Chart Foundation Guide
 > **Foundation documentation for MelonLoader Il2Cpp custom chart development & internal architecture on DEFLATE (dizzylab)**  
-> **Author:** Hwa-young-wang | **Reference Build:** DEFLATE 1.2 (Steam Build `27472588`, v1.3.2 current)
+> **Author:** Hwa-young-wang | **Reference Build:** DEFLATE 1.2 (Steam Build `27472588`, v1.3.3 current)
 
 ---
 

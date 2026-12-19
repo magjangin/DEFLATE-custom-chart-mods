@@ -42,7 +42,7 @@
 
 12. **`GoToTrack(index)` + `GotoSceneData()`로 곡 자동 선택·시작 (네이티브 NRE):**
    - `GoToTrack`은 인덱스만 옮기고 `ChangeTrack`/`LoadKoreography`를 거치지 않아 `currentKoreHandle`이 비어 있고, `GotoSceneData` 내부에서 `NullReferenceException`이 납니다(2026-11-20 확인). 커스텀 곡 활성화(`SetSelected`)도 일어나지 않습니다.
-   - **해결:** 사용자처럼 `Next()`/`Last()`로 이동하고 `hasKoreHandle == true`를 기다린 뒤 호출(`SmokeTest.SelectAndPlay`).
+   - **해결:** 사용자처럼 `Next()`/`Last()`로 이동하고 `hasKoreHandle == true`를 기다린 뒤 호출(`SmokeTest.SelectAndPlay`). **Build `27472588`부터는 이 방법도 통하지 않는다** — 지금은 `FavControl.SelectItem` + `FavControl.GotoGameplayScene`(§25).
 13. **곡 목록 첫 인스턴스에 코루틴 고정:**
    - 게임 시작 직후 `MainTrackList.Start`가 두 번 불리고 첫 인스턴스는 곧 파괴됩니다. 첫 인스턴스를 붙잡고 기다리는 로직은 중간에 대상이 사라집니다.
    - **해결:** 목록이 새로 생길 때마다 세대 토큰으로 재시작(`SmokeTest._generation`). 곡 목록 관련 지연 작업을 새로 만들 때도 같은 패턴을 쓰세요.
@@ -87,6 +87,8 @@
    - 커스텀 곡은 목록 끝(117곡 중 116번)에 있고, 테스트는 '가까운 쪽'으로 가려고 0번에서 `Last()`를 불렀습니다. 새 빌드의 `Last()`는 `NowIndex >= 1`일 때만, `Next()`는 `NowIndex + 1 < tracks.Length`일 때만 움직여(ISIL) 커서가 0에 멈췄고, 테스트는 이를 '타이틀 로그인 메뉴 대기'로 안내했습니다. 사용자가 `Offline mode`를 눌러도 새 목록에서 똑같이 멈춰 FAIL이 반복됐습니다 — **'커서가 안 움직임 = 로그인 메뉴'(18번)로 단정하지 마세요.**
    - 이동을 고치자 타이틀 목록(#1)에서도 커서가 커스텀 곡까지 가고, Koreography 핸들 없이 `GotoSceneData()`를 불러 네이티브 `NullReferenceException`이 났습니다.
    - 실제 곡 목록(#2)에서도 `커스텀 곡 활성 False`·핸들 `False`였습니다. 새 빌드에서 `TrackListBlockCtrl.SetSelected`를 부르는 곳은 `FavControl.SelectItem`/`RefreshSelectionVisuals`/`OnDifficultyChanged`, `FavControl.OldList.SelectItemAtIndex`/`changeTrack` 등 곡 목록 UI뿐이고 `MainTrackList.Next()`/`ChangeTrack()`은 부르지 않습니다(ISIL). 모드의 커스텀 곡 활성은 `SetSelected` Postfix에서 켜지므로 `Next()`로 옮겨서는 켜지지 않습니다. 사람이 목록에서 고르면 정상입니다(같은 날 직접 플레이로 552노트 주입 확인).
-   - **해결(v1.3.2):** 목표 쪽 직진(`Core/SmokeNavigation.cs`) + 핸들·커스텀 곡 활성이 없으면 플레이를 확정하지 않고 새 목록 대기. **미해결:** 스모크 이동을 `FavControl` 경로(`SelectItem(index)` — `FavControl` 인덱스와 `MainTrackList` 인덱스가 같은지부터 확인)로 바꾸기.
+   - **1차 해결(v1.3.2):** 목표 쪽 직진 + 핸들·커스텀 곡 활성이 없으면 플레이를 확정하지 않고 새 목록 대기. 그래도 실제 곡 목록에서 커스텀 곡이 켜지지 않아 FAIL했다.
+   - `FavControl.SelectItem`으로 바꾸자 커스텀 곡은 켜졌지만 10초 뒤 꺼졌다: 곡 목록 진입 직후 `FavControl.DelayedStart`가 정렬 복원 → `InitializeList` → **지난번 곡을 늦게 다시 고른다.** 그 뒤에는 선택이 유지됐지만 `MainTrackList.hasKoreHandle`은 30초 내내 False였다(새 빌드는 곡 데이터를 `GameData.SetTargetKore`로 로드) — **`hasKoreHandle`을 준비 신호로 쓰지 마세요.**
+   - **해결(v1.3.3, 게임에서 PASS):** 켜진 `FavControl`이 `canEnterGameplay`·복원·이동을 끝낼 때까지 기다린 뒤 `FavControl.SelectItem(위치)`(위치는 블록 `UniqueID`, 없으면 `IndexInTrackList`), 커스텀 곡 활성 + `NowIndex`가 3초 유지되는지 확인(최대 3번 재시도), 플레이는 `FavControl.GotoGameplayScene()`(플레이 버튼 경로).
 
 ---
