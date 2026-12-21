@@ -104,14 +104,14 @@ chart_hard = hard.bms       (하드 차트 / hd)
 
 > キー名を書き間違えると (例: `NoteSwy=1`)、その行は無視され、ログに `[ModConfig] … 알 수 없는 설정 키` (不明な設定キー) の警告と似たキーの候補が記録されます。値の後ろのコメント (`AutoPlay=1 # 켜짐`)、`:` 区切り、引用符、全角文字 (`＝`・`１`) はそのまま読み込みます。`키=값` (キー=値) として読めない行や、同じキーが異なる値で複数回出てきた場合 (最後の値を使用) もログに記録されます。
 
-> **`BlockSave` の動作について:** `BlockSave=1` (既定値) の場合、元の楽曲・カスタム楽曲の区別なく、`GameData` の保存呼び出し (`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`/`SaveLocalOnlyData`/`SaveCharBlockStates`/`QueueDeferredSave`/`FlushDeferredSaveIfNeeded`) とクラウドへのアップロード (`GameDataCloudSync.ScheduleAutoUpload`/`HandleGameDataSaved`/`UploadLatestSave`/`KeepLocalSave`) をブロックします (キー設定・音量・オフセットなども保存されません)。ゲームの設定を保存したり元の楽曲の記録を残したりするには、`BlockSave=0` にしてください — `BlockSave=0` でも、**カスタム楽曲のプレイ中は**セーブ・ランキング・クラウド同期の汚染を防ぐため、自動的に保存をブロックします。
+> **`BlockSave` の動作について:** `BlockSave=1` (既定値) の場合、元の楽曲・カスタム楽曲の区別なく、`GameData` の保存呼び出し (`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`/`SaveLocalOnlyData`/`SaveCharBlockStates`/`QueueDeferredSave`/`FlushDeferredSaveIfNeeded`) とクラウドへのアップロード (`GameDataCloudSync.ScheduleAutoUpload`/`HandleGameDataSaved`/`UploadLatestSave`/`KeepLocalSave`/`StartUpload`) をブロックします (キー設定・音量・オフセットなども保存されません)。ゲームの設定を保存したり元の楽曲の記録を残したりするには、`BlockSave=0` にしてください — `BlockSave=0` でも、**カスタム楽曲のプレイ中は**セーブ・ランキング・クラウド同期の汚染を防ぐため、自動的に保存をブロックします。
 
 ## ビルド
 
 - ゲームのインストールパスは `.csproj` の `GameDir` プロパティ 1 つで指定します (既定値 `H:\steam\steamapps\common\DEFLATE\`)。パスが異なる場合は `dotnet build -p:GameDir=<ゲームフォルダ>\` で上書きしてください。
 - 参照 DLL は `MelonLoader/Il2CppAssemblies/` から取得します。このフォルダは、MelonLoader のインストール (またはバージョンアップ) 後にゲームを**一度起動しないと**作成されません。
 - ビルドが終わると、`DeployToMods` ターゲットが `<GameDir>Mods\` に DLL をコピーします。
-- 単体テスト (ゲーム不要): `dotnet test tests/DEFLATE.CustomChart.Tests` (**295 件**) および Python ツールの単体テスト (`python -m unittest discover -s tools -p "test_*.py"`, **52 件**)。GitHub Actions は PR ごとに 2 つのテストスイート・`SignatureDumper` のビルド・`tools/*.py` の構文チェック・ドキュメントのリンク (`check_docs.py`)・バージョンマーカーの検査を実行し、`tools/release.ps1` はビルドの前にバージョン・ドキュメントマーカーの一致 (`python tools/bump_version.py --check`)・C#/Python の単体テスト・`check_hook_targets.py` による照合 (`Decompiled/` がある場合)・`SignatureDumper` のビルドをあわせて実行します。
+- 単体テスト (ゲーム不要): `dotnet test tests/DEFLATE.CustomChart.Tests` (**300 件**) および Python ツールの単体テスト (`python -m unittest discover -s tools -p "test_*.py"`, **53 件**)。GitHub Actions は PR ごとに 2 つのテストスイート・`SignatureDumper` のビルド・`tools/*.py` の構文チェック・ドキュメントのリンク (`check_docs.py`)・バージョンマーカーの検査を実行し、`tools/release.ps1` はビルドの前にバージョン・ドキュメントマーカーの一致 (`python tools/bump_version.py --check`)・C#/Python の単体テスト・`check_hook_targets.py` による照合 (`Decompiled/` がある場合)・`SignatureDumper` のビルドをあわせて実行します。
 - ゲームアップデート後にフックが壊れるかを事前に確認するには: SignatureDumper で `Decompiled/` を作り直してから `python tools/check_hook_targets.py` を実行します (再ダンプを忘れてダンプが現在のゲームアセンブリと異なる場合は、`STALE_DUMP` で停止します)。
 
 ## リリース

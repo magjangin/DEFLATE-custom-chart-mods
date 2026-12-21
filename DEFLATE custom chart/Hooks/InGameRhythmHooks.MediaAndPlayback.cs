@@ -54,6 +54,7 @@ namespace DEFLATE_custom_chart.Hooks
             if (_inGameBgmLoadPending) return;
             _inGameBgmLoadPending = true;
 
+            int playGen = _inGamePlayGeneration;
             var requestedEntry = HwaAssetManager.Active;
             MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmForEntryCoroutine(
                 requestedEntry,
@@ -62,6 +63,7 @@ namespace DEFLATE_custom_chart.Hooks
                 requireStillActive: false,
                 _ =>
                 {
+                    if (playGen != _inGamePlayGeneration) return;
                     _inGameBgmLoadPending = false;
                     try
                     {
@@ -82,6 +84,7 @@ namespace DEFLATE_custom_chart.Hooks
                 },
                 () =>
                 {
+                    if (playGen != _inGamePlayGeneration) return;
                     _inGameBgmLoadPending = false;
                     try
                     {

@@ -353,7 +353,8 @@ namespace DEFLATE_custom_chart.Core
         {
             if (requestedEntry == null)
             {
-                onFailed?.Invoke();
+                try { onFailed?.Invoke(); }
+                catch (Exception ex) { ModLog.Debug($"[HwaAssetManager] BGM 실패 콜백 예외 생략: {ex.Message}"); }
                 yield break;
             }
 

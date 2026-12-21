@@ -38,6 +38,7 @@ CHANGELOG = "CHANGELOG.md"
 AGENTS = "AGENTS.md"
 DOCS_README = os.path.join("docs", "README.md")
 FOUNDATION = os.path.join("docs", "CUSTOM_CHART_FOUNDATION.md")
+GAME_COMPAT = os.path.join("DEFLATE custom chart", "Core", "GameCompat.cs")
 AUDIT_HISTORY = os.path.join("docs", "handover", "audit-history.md")
 
 MOD_VERSION_RE = re.compile(r'(const string Version = ")(\d+\.\d+\.\d+)(")')
@@ -50,14 +51,33 @@ DOCS_ROUND_RE = re.compile(r"(1~)(\d+)(차 심층 감사)")
 FOUNDATION_RE = re.compile(r"(v)(\d+\.\d+\.\d+)( 현행)")
 AUDIT_SECTION_RE = re.compile(r"^## \d+\. (\d+)차 심층 감사 기록 \([^)]*?v(\d+\.\d+\.\d+)\)", re.MULTILINE)
 
+COMPAT_CONST_RE = re.compile(r'public const string Reference(GameVersion|UnityVersion|SteamBuildId|MelonLoaderVersion) = "([^"]+)";')
+
 CHANGELOG_TEMPLATE = (
     "## [{version}] - {date}{nl}{nl}"
-    "기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `26402105`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.{nl}{nl}"
+    "기준 게임 빌드는 그대로입니다: DEFLATE **{game_version}** (Steam Build `{build_id}`), Unity `{unity_version}`, MelonLoader **{melon_version}**.{nl}{nl}"
     "### (주제를 적어 주세요){nl}"
     "- (변경 사항){nl}{nl}"
     "### 테스트 & 품질{nl}"
     "- (테스트 결과){nl}{nl}"
 )
+
+
+def read_reference_env(root=ROOT):
+    """Core/GameCompat.cs에서 기준 게임/엔진/빌드/로더 버전을 읽는다(없으면 안내 자리표시자)."""
+    defaults = {
+        "GameVersion": "?",
+        "UnityVersion": "?",
+        "SteamBuildId": "?",
+        "MelonLoaderVersion": "?",
+    }
+    path = os.path.join(root, GAME_COMPAT)
+    if not os.path.isfile(path):
+        return defaults
+    text = TextFile(root, GAME_COMPAT).text
+    for key, value in COMPAT_CONST_RE.findall(text):
+        defaults[key] = value
+    return defaults
 
 
 class TextFile:
@@ -192,7 +212,16 @@ def bump(version, date=None, audit_round=None, root=ROOT, dry_run=False):
     if top is None:
         raise RuntimeError(f"{changelog.rel}: '## [x.y.z]' 섹션을 찾지 못했습니다")
     if top.group(1) != version:
-        template = CHANGELOG_TEMPLATE.format(version=version, date=date, nl=changelog.newline)
+        env = read_reference_env(root)
+        template = CHANGELOG_TEMPLATE.format(
+            version=version,
+            date=date,
+            nl=changelog.newline,
+            game_version=env["GameVersion"],
+            build_id=env["SteamBuildId"],
+            unity_version=env["UnityVersion"],
+            melon_version=env["MelonLoaderVersion"],
+        )
         changelog.text = changelog.text[: top.start()] + template + changelog.text[top.start():]
 
     changed = [f for f in (mod, asm, changelog, agents, docs, foundation) if f.changed]

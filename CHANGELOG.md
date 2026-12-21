@@ -2,6 +2,28 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.4] - 2026-12-21
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 정확성 · 예외 격리 · 업데이트 내성 · 도구/문서 정합성 (풀코스 5회차)
+- **`Hooks/InGameRhythmHooks.cs` / `Hooks/InGameRhythmHooks.MediaAndPlayback.cs`:**
+  - `EnsureInGameCustomBgm` 비동기 BGM 로딩 콜백에 `_inGamePlayGeneration` 세대 가드를 추가해, 이전 곡의 지연 콜백이 다음 곡의 `_inGameBgmLoadPending`을 조기 해제하거나 로딩 중 `audioCom.mute`를 풀던 경합 조건을 차단했습니다.
+  - `ClearHostTrack`의 백업 트랙 중복 확인에 `saved.Track != null` 가드를 추가했습니다.
+- **`Core/HwaAssetManager.cs`:** `LoadCustomBgmForEntryCoroutine`의 `requestedEntry == null` 조기 반환 경로에서도 `onFailed` 콜백 예외를 격리해 코루틴 이탈을 방지했습니다(하단 경로와 일관화).
+- **`Core/ChartDiagnostics.cs`:** `DumpLane`의 `laneType` 직접 접근 람다(`() => lane.laneType`)를 `null`로 바꿔 `InGameRhythmHooks.ReadLaneTypeValue`와 동일하게 열거형 타입 의존을 제거했습니다.
+- **`tools/bump_version.py`:** `CHANGELOG_TEMPLATE`에 구 Build `26402105`가 하드코딩돼 있던 문제를 `Core/GameCompat.cs`의 `Reference*` 상수 동적 로드로 수정하고 회귀 테스트(`test_changelog_template_uses_game_compat_reference`)를 추가했습니다.
+- **문서 동기화:** 4개 언어 `README*.md`의 테스트 수(`295/52` → `300/53`)와 `BlockSave` 차단 목록(`GameDataCloudSync.StartUpload` 추가), `docs/handover/rationale-and-design.md`의 훅 대조 기준(`Build 27472588`, `64 OK / 2 SKIP`)을 갱신했습니다.
+
+### 테스트 & 품질
+- `dotnet build -c Release -warnaserror`: 경고 0 / 오류 0 (Build `27472588` `Il2CppAssemblies` 기준).
+- `SignatureDumper` Release 빌드(`-warnaserror`): 경고 0 / 오류 0.
+- `dotnet test tests/DEFLATE.CustomChart.Tests`: **300/300** 통과.
+- `python -m unittest discover -s tools -p "test_*.py"`: **53/53** 통과.
+- `python tools/check_hook_targets.py`: 66훅 `64 OK / 2 SKIP`, 문제 0건.
+- `python tools/check_docs.py` 및 `python tools/bump_version.py --check`: 통과.
+- 인게임 실기는 미실행(직전 v1.3.3에서 Build `27472588` 무인 스모크 PASS).
+
 ## [1.3.3] - 2026-12-19
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

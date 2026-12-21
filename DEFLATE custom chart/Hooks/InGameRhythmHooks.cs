@@ -58,6 +58,7 @@ namespace DEFLATE_custom_chart.Hooks
 
         private static bool _rateMismatchWarned;
         private static bool _clipMissingWarned;
+        private static int _inGamePlayGeneration;
 
         // 곡당 한 줄 요약(LogLevel 0에서도 기록)용 집계. 하이햇/킥·스네어 레인이 같은 슬롯을 공유하므로 슬롯 단위로 덮어쓴다.
         private static readonly Dictionary<string, int> _summaryLaneCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -72,6 +73,7 @@ namespace DEFLATE_custom_chart.Hooks
             _summaryTimelineRate = 0;
             _summaryLogged = false;
             _clipMissingWarned = false;
+            _inGamePlayGeneration++;
             _inGameBgmLoadPending = false;
             _rateMismatchWarned = false; // 곡마다 다시 알린다(예전에는 실행당 1회라 두 번째 곡부터 안내가 빠졌음)
         }
@@ -156,7 +158,7 @@ namespace DEFLATE_custom_chart.Hooks
             bool alreadySaved = false;
             foreach (var saved in _clearedHostTracks)
             {
-                if (saved.Track.Pointer == track.Pointer) { alreadySaved = true; break; }
+                if (saved.Track != null && saved.Track.Pointer == track.Pointer) { alreadySaved = true; break; }
             }
             if (!alreadySaved)
             {

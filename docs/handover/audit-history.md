@@ -2069,3 +2069,27 @@
 - 게임(Build `27472588`) 20:41: `[SmokeTest] PASS — 커스텀 곡 활성=True | BGM 커스텀=True('music') 재생중=True t=8.8→9.8s | BMS 노트 주입 552개/9레인 (차트 552개) · 라인바 296개 · 드롭 0개 | 게임 AllNoteCount 552 | 활성 노트 4 | BGA=OK | 컨텍스트=인게임 | 훅 실패 0 (적용 54)`.
 - 중간 실행 기록: 20:25 `SelectItem` 직후 활성 True → 10초 뒤 False(복원에 덮임), 20:31 자리 잡은 뒤 선택 유지·`hasKoreHandle` 30초 False, 20:41 PASS.
 - `dotnet build -c Release` 경고 0 / 오류 0, C# 300/300, Python 52/52, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`, `check_docs.py`·`bump_version.py --check` 통과.
+
+
+---
+
+## 118. 109차 심층 감사 기록 (2026-12-21, v1.3.4) — 풀코스 5회차 최소 침습 점검
+
+범위: 전체 저장소(`Core/`·`Hooks/`·`SignatureDumper/`·`tools/`·`tests/`·`README*.md`·`docs/`) 대상 0~5회차 풀코스 감사. 검증 완료 로직(BMS 틱 공식·1노트 1레인 매핑·`TimelineSampleRate`·`GameData`/`GameDataCloudSync.StartUpload` 세이브 차단·의도적 이름 바인딩 5훅·`InvariantGlobalization`·`SmokeTest` v1.3.3 경로)은 변경하지 않음.
+
+**회차별 발견 & 적용한 변경**
+- **1회차(정확성·예외 격리·리소스 안전성):**
+  - `Hooks/InGameRhythmHooks.cs` / `Hooks/InGameRhythmHooks.MediaAndPlayback.cs`: `EnsureInGameCustomBgm` 비동기 콜백에 `_inGamePlayGeneration` 세대 가드 추가(이전 곡 지연 콜백이 다음 곡의 `_inGameBgmLoadPending`을 조기 해제하거나 `audioCom.mute`를 풀던 경합 차단). `ClearHostTrack`에 `saved.Track != null` 가드 추가.
+  - `Core/HwaAssetManager.cs`: `LoadCustomBgmForEntryCoroutine`의 `requestedEntry == null` 경로 `onFailed?.Invoke()`를 `try/catch`로 격리(하단 경로와 일관화).
+- **2회차(업데이트 내성 강화):**
+  - `Core/ChartDiagnostics.cs`: `DumpLane`의 `() => lane.laneType` 직접 접근 람다 제거(`null` 전달, `InGameRhythmHooks.ReadLaneTypeValue`와 동일하게 열거형 타입 의존 완전 제거).
+  - `tools/bump_version.py`: `CHANGELOG_TEMPLATE`의 구 Build `26402105` 하드코딩을 `Core/GameCompat.cs` `Reference*` 상수 동적 로드로 교체.
+  - 고위험 보류(미수정): `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 실기 검증 전이라 현상 유지.
+- **3회차(병목·성능·할당 최적화):** `UpdateNotePosition`·`BuildBmsLaneEvents`·`ScanOriginalTracks`·`CustomSongLibrary.FindByTrackID`·`TextDecoder.TryDecodeStrictUtf8` 등 핫패스는 이미 O(1)/프레임 캐시/`ArrayPool` 최적화가 완료되어 불필요한 변경 생략.
+- **4회차(테스트·진단·검증):** `tools/test_bump_version.py`에 `test_changelog_template_uses_game_compat_reference` 추가.
+- **5회차(문서화·청소·릴리스):** 4개 언어 `README*.md`의 테스트 수(`295/52` → `300/53`)와 `BlockSave` 차단 목록(`StartUpload` 추가), `docs/handover/rationale-and-design.md`의 훅 대조 기준(`Build 27472588`, `64 OK / 2 SKIP`), `AGENTS.md` 실기 확인 상태 문구 정비 후 `v1.3.4` 버전 업·릴리스.
+
+**확인 상태**
+- `dotnet build -c Release -warnaserror` 경고 0 / 오류 0, `SignatureDumper` Release `-warnaserror` 경고 0 / 오류 0.
+- C# 300/300, Python 53/53, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0건), `check_docs.py` 링크 유효, `bump_version.py --check` 일치.
+- 인게임 실기는 미실행(직전 v1.3.3에서 Build `27472588` 무인 스모크 PASS).

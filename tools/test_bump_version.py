@@ -132,6 +132,19 @@ class BumpVersionTests(unittest.TestCase):
         self.assertEqual(state["DeflateMod.Version"], "1.2.0")
         self.assertEqual(state["round:docs/README.md"], 26)
 
+    def test_changelog_template_uses_game_compat_reference(self):
+        _write(self.root, bv.GAME_COMPAT,
+               'public const string ReferenceGameVersion = "1.2";\n'
+               'public const string ReferenceUnityVersion = "2022.3.62f2";\n'
+               'public const string ReferenceSteamBuildId = "27472588";\n'
+               'public const string ReferenceMelonLoaderVersion = "0.7.3";\n')
+        bv.bump("1.1.27", date="2026-12-21", root=self.root)
+        changelog = bv.TextFile(self.root, bv.CHANGELOG).text
+        self.assertIn("Steam Build `27472588`", changelog)
+        self.assertIn("DEFLATE **1.2**", changelog)
+        self.assertIn("Unity `2022.3.62f2`", changelog)
+        self.assertIn("MelonLoader **0.7.3**", changelog)
+
     def test_repository_versions_are_consistent(self):
         """실제 저장소: 코드 3곳·CHANGELOG·문서 마커·감사 기록이 모두 같은 버전이어야 한다."""
         self.assertEqual(bv.check(), [])

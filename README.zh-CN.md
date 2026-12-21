@@ -104,14 +104,14 @@ chart_hard = hard.bms       (하드 차트 / hd)
 
 > 如果键名写错（例如 `NoteSwy=1`），该行会被忽略，日志中会留下 `[ModConfig] … 알 수 없는 설정 키`（未知设置键）警告以及相似键的建议。值后面的注释（`AutoPlay=1 # 켜짐`）、`:` 分隔符、引号、全角字符（`＝`·`１`）都会照常读取。无法按 `키=값`（键=值）读取的行，以及同一个键以不同的值出现多次的情况（使用最后一个值）也会记录到日志中。
 
-> **`BlockSave` 行为说明：** 当 `BlockSave=1`（默认值）时，无论原曲还是自制曲目，都会阻止 `GameData` 的保存调用（`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`/`SaveLocalOnlyData`/`SaveCharBlockStates`/`QueueDeferredSave`/`FlushDeferredSaveIfNeeded`）和云端上传（`GameDataCloudSync.ScheduleAutoUpload`/`HandleGameDataSaved`/`UploadLatestSave`/`KeepLocalSave`）（按键设置、音量、偏移等也不会被保存）。如需保存游戏设置或保留原曲记录，请设为 `BlockSave=0`——即使 `BlockSave=0`，**在游玩自制曲目期间**，为防止污染存档、排行榜和云同步，也会自动阻止保存。
+> **`BlockSave` 行为说明：** 当 `BlockSave=1`（默认值）时，无论原曲还是自制曲目，都会阻止 `GameData` 的保存调用（`SaveGameData`/`SaveGamePlayDataToFile`/`UpdateGamePlayData`/`SaveLocalOnlyData`/`SaveCharBlockStates`/`QueueDeferredSave`/`FlushDeferredSaveIfNeeded`）和云端上传（`GameDataCloudSync.ScheduleAutoUpload`/`HandleGameDataSaved`/`UploadLatestSave`/`KeepLocalSave`/`StartUpload`）（按键设置、音量、偏移等也不会被保存）。如需保存游戏设置或保留原曲记录，请设为 `BlockSave=0`——即使 `BlockSave=0`，**在游玩自制曲目期间**，为防止污染存档、排行榜和云同步，也会自动阻止保存。
 
 ## 构建
 
 - 游戏安装路径只通过 `.csproj` 中的一个 `GameDir` 属性指定（默认值 `H:\steam\steamapps\common\DEFLATE\`）。如果路径不同，请用 `dotnet build -p:GameDir=<游戏文件夹>\` 覆盖。
 - 引用的 DLL 取自 `MelonLoader/Il2CppAssemblies/`。该文件夹只有在安装（或升级）MelonLoader 后**运行一次游戏**才会生成。
 - 构建完成后，`DeployToMods` 目标会将 DLL 复制到 `<GameDir>Mods\`。
-- 单元测试（无需游戏）：`dotnet test tests/DEFLATE.CustomChart.Tests`（**295 个**）以及 Python 工具的单元测试（`python -m unittest discover -s tools -p "test_*.py"`，**52 个**）。GitHub Actions 会在每个 PR 上运行这两套测试、`SignatureDumper` 构建、`tools/*.py` 语法检查、文档链接检查（`check_docs.py`）和版本标记检查；`tools/release.ps1` 会在构建前一并执行版本·文档标记一致性检查（`python tools/bump_version.py --check`）、C#/Python 单元测试、`check_hook_targets.py` 比对（存在 `Decompiled/` 时）以及 `SignatureDumper` 构建。
+- 单元测试（无需游戏）：`dotnet test tests/DEFLATE.CustomChart.Tests`（**300 个**）以及 Python 工具的单元测试（`python -m unittest discover -s tools -p "test_*.py"`，**53 个**）。GitHub Actions 会在每个 PR 上运行这两套测试、`SignatureDumper` 构建、`tools/*.py` 语法检查、文档链接检查（`check_docs.py`）和版本标记检查；`tools/release.ps1` 会在构建前一并执行版本·文档标记一致性检查（`python tools/bump_version.py --check`）、C#/Python 单元测试、`check_hook_targets.py` 比对（存在 `Decompiled/` 时）以及 `SignatureDumper` 构建。
 - 预先检查游戏更新后 Hook 是否会失效：用 SignatureDumper 重新生成 `Decompiled/`，然后运行 `python tools/check_hook_targets.py`（如果忘记重新转储，导致转储与当前游戏程序集不一致，会以 `STALE_DUMP` 停止）。
 
 ## 发布
