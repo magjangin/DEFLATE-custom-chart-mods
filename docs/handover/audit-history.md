@@ -2106,3 +2106,18 @@
 - 정적 분석(CA2022·CA1305·CA2000·CA2213 등 20여 개 규칙)에서 고칠 것은 없었다(진단 로그의 로캘 경고 5건은 정수·문자열뿐이라 영향 없음).
 
 **확인 상태:** C# 304/304, Python 53/53, 훅 대조 66(`64 OK / 2 SKIP`), 실제 차트 결과는 v1.3.4와 같음. 인게임 실기는 미실행.
+
+---
+
+## 120. 111차 심층 감사 기록 (2026-12-23, v1.3.6) — 풀코스 5회차 (배치 B)
+
+**회차별 발견 & 적용한 변경**
+- **0단계 보호 스캔:** `AGENTS.md`·`dead-ends.md`·`rationale-and-design.md`·`hook-targets.md` 확인. 핵심 훅 66개·`HarmonyDontPatchAll`·`SafePatcher`·`MemberFallbacks`·열거형 비의존·`BlockSave` 격리 구역 변경 없음.
+- **1회차(경계값·예외 격리):**
+  - `Core/Bms/BmsParser.Timeline.cs`: `BuildBpmTimeline`·`IsConstantBpmTimeline`·`CalculateTimeAtTickCore`·`AddBarLine`에 `IsFinite` 가드 추가(비유한 틱·BPM·STOP 시간의 `NaN`/`Infinity` 전파 차단).
+  - `Core/CustomSongEntry.Assets.cs`: `LoadBgmCoroutine`의 `onFailed` 호출 4곳을 `InvokeFailedSafely`로 감싸 `onLoaded`와 동일한 예외 격리 보장.
+- **2회차(업데이트 내성):** `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0건), `GameCompat` 기준 `27472588` 일치, 추가 변경 불필요.
+- **3회차(병목·누수):** 핫패스(`UpdateNotePosition`·`BuildBmsLaneEvents`·`ScanOriginalTracks`·`TextDecoder.TryDecodeStrictUtf8`) 및 `LoadBgmCoroutine` 스트리밍 요청/클립 수명 해제 로직 정상 확인.
+- **4회차(테스트·문서):** `BmsParserEdgeCaseTests`에 `비유한_틱이나_BPM에서도_시간은_유한한_0이상_값을_반환한다` 추가, `bump_version.py --next`로 버전 마커 6곳 일괄 동기화(1.3.5 → 1.3.6).
+- **5회차(빌드·릴리스):** `tools/release.ps1` 통과(C# 305/305, Python 53/53, 훅 대조 `64 OK / 2 SKIP`, `SignatureDumper`·모드 Release `-warnaserror` 경고 0/오류 0).
+- **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 기존과 같이 실기 검증 전 현상 유지. 인게임 실기는 미실행.

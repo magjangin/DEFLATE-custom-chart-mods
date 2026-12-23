@@ -84,12 +84,25 @@ namespace DEFLATE_custom_chart.Core
             }
         }
 
+        private void InvokeFailedSafely(Action onFailed)
+        {
+            if (onFailed == null) return;
+            try
+            {
+                onFailed();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Debug($"[커스텀 곡] BGM 실패 콜백 예외 ('{Meta.Title}'): {ex.Message}");
+            }
+        }
+
         /// <param name="onFailed">BGM 파일이 없거나 로드에 실패해 <paramref name="onLoaded"/>가 불리지 않을 때 대신 호출됩니다.</param>
         public IEnumerator LoadBgmCoroutine(AudioSource targetAudioSource, bool forcePlay = true, Action<AudioClip> onLoaded = null, Action onFailed = null)
         {
             if (string.IsNullOrEmpty(BgmFilePath) || !File.Exists(BgmFilePath))
             {
-                onFailed?.Invoke();
+                InvokeFailedSafely(onFailed);
                 yield break;
             }
 
@@ -110,7 +123,7 @@ namespace DEFLATE_custom_chart.Core
                     yield return null;
                 }
                 if (BgmClip != null) ApplyLoadedBgm(targetAudioSource, forcePlay, onLoaded, fromCache: true);
-                else onFailed?.Invoke();
+                else InvokeFailedSafely(onFailed);
                 yield break;
             }
 
@@ -140,7 +153,7 @@ namespace DEFLATE_custom_chart.Core
                 MelonLogger.Error($"[커스텀 곡] BGM UnityWebRequest 생성 실패 ('{Meta.Title}'): {ex.Message}");
                 www?.Dispose();
                 _isBgmLoading = false;
-                onFailed?.Invoke();
+                InvokeFailedSafely(onFailed);
                 yield break;
             }
 
@@ -150,7 +163,7 @@ namespace DEFLATE_custom_chart.Core
             if (currentGen != _loadGeneration)
             {
                 www?.Dispose();
-                onFailed?.Invoke();
+                InvokeFailedSafely(onFailed);
                 yield break;
             }
 
@@ -229,7 +242,7 @@ namespace DEFLATE_custom_chart.Core
                 }
             }
 
-            if (!loaded && !onLoadedInvoked) onFailed?.Invoke();
+            if (!loaded && !onLoadedInvoked) InvokeFailedSafely(onFailed);
         }
 
         private void ApplyLoadedBgm(AudioSource targetAudioSource, bool forcePlay, Action<AudioClip> onLoaded, bool fromCache)

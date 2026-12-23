@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.6] - 2026-12-23
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 파서 경계값 & 비동기 실패 콜백 예외 격리 (풀코스 5회차)
+- **`Core/Bms/BmsParser.Timeline.cs`:** `BuildBpmTimeline`·`IsConstantBpmTimeline`·`CalculateTimeAtTickCore`·`AddBarLine`에 `float.IsFinite`/`double.IsFinite` 가드를 추가해 비유한 틱·BPM·정지 시간 입력에서도 `NaN`/`Infinity`가 전파되지 않고 안전한 0 이상 유한 값으로 계산되도록 방어했습니다.
+- **`Core/CustomSongEntry.Assets.cs`:** `LoadBgmCoroutine`의 `onFailed` 호출 4곳을 `InvokeFailedSafely`로 감싸 `ApplyLoadedBgm`의 `onLoaded` 보호와 일관화했습니다(파괴된 UI 콜백 예외가 코루틴 정리 흐름을 벗어나지 않도록 격리).
+
+### 테스트 & 품질
+- `dotnet build -c Release -warnaserror`: 경고 0 / 오류 0.
+- `SignatureDumper` Release 빌드(`-warnaserror`): 경고 0 / 오류 0.
+- `dotnet test tests/DEFLATE.CustomChart.Tests`: **305/305** 통과(회귀 테스트 1건 추가), Python **53/53** 통과.
+- `python tools/check_hook_targets.py`: 66훅 `64 OK / 2 SKIP`, 문제 0건. `check_docs.py`·`bump_version.py --check` 통과. **인게임 실기는 미실행.**
+
 ## [1.3.5] - 2026-12-23
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

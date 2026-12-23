@@ -137,17 +137,18 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             foreach (var anchor in anchors)
             {
-                double deltaTick = Math.Max(0.0, anchor.Tick - prevTick);
-                double safeBpm = currentBpm > 0f ? currentBpm : 130.0;
+                double deltaTick = double.IsFinite(anchor.Tick) ? Math.Max(0.0, anchor.Tick - prevTick) : 0.0;
+                double safeBpm = currentBpm > 0f && float.IsFinite(currentBpm) ? currentBpm : 130.0;
                 double deltaTime = deltaTick * 240.0 / (safeBpm * TicksPerMeasure);
-                prevTime += deltaTime;
-                prevTick = anchor.Tick;
+                if (double.IsFinite(deltaTime)) prevTime += deltaTime;
+                if (double.IsFinite(anchor.Tick)) prevTick = anchor.Tick;
 
                 if (anchor.StopValue.HasValue)
                 {
                     double preStopTime = prevTime;
                     // STOP 계산: 192 = 1마디 정지 = 4박 정지 = 240 / bpm 초
                     double stopSec = (anchor.StopValue.Value / 192.0) * (240.0 / safeBpm);
+                    if (!double.IsFinite(stopSec) || stopSec < 0.0) stopSec = 0.0;
                     int stopOrder = eventOrder++;
                     chart.StopEvents.Add(new BmsStopEvent
                     {
@@ -212,7 +213,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             if (bpmEvents[0].PreStopTimeSeconds.HasValue) return false;
 
             float baseBpm = bpmEvents[0].Bpm;
-            constantBpm = baseBpm > 0f ? baseBpm : 130.0;
+            constantBpm = baseBpm > 0f && float.IsFinite(baseBpm) ? baseBpm : 130.0;
             for (int i = 1; i < bpmEvents.Count; i++)
             {
                 if (bpmEvents[i].PreStopTimeSeconds.HasValue || bpmEvents[i].Bpm != baseBpm)
@@ -235,11 +236,13 @@ namespace DEFLATE_custom_chart.Core.Bms
         private double CalculateTimeAtTickCore(double tick, List<BmsBpmEvent> bpmEvents, double? constantBpm)
         {
             if (bpmEvents == null || bpmEvents.Count == 0) return 0.0;
-            if (tick <= 0.0) return 0.0;
+            if (!double.IsFinite(tick) || tick <= 0.0) return 0.0;
 
             if (constantBpm.HasValue)
             {
-                return Math.Max(0.0, tick * 240.0 / (constantBpm.Value * TicksPerMeasure));
+                double safeConst = constantBpm.Value > 0.0 && double.IsFinite(constantBpm.Value) ? constantBpm.Value : 130.0;
+                double result = tick * 240.0 / (safeConst * TicksPerMeasure);
+                return double.IsFinite(result) && result > 0.0 ? result : 0.0;
             }
 
             int lo = 0;
@@ -285,10 +288,11 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
-            double safeBpm = currentEvent.Bpm > 0f ? currentEvent.Bpm : 130.0;
+            double safeBpm = currentEvent.Bpm > 0f && float.IsFinite(currentEvent.Bpm) ? currentEvent.Bpm : 130.0;
             double deltaTick = tick - currentEvent.Tick;
             double deltaTime = deltaTick * 240.0 / (safeBpm * TicksPerMeasure);
-            return Math.Max(0.0, currentEvent.TimeSeconds + deltaTime);
+            double totalTime = currentEvent.TimeSeconds + deltaTime;
+            return double.IsFinite(totalTime) && totalTime > 0.0 ? totalTime : 0.0;
         }
 
         /// <summary>
@@ -323,6 +327,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
         private void AddBarLine(BmsChart chart, double tick, bool isMeasureStart, int sampleRate, double? constantBpm)
         {
+            if (!double.IsFinite(tick)) return;
             // 길이 0 마디(#XXX02:0 등)로 같은 자리에 선이 겹치면 하나만 남긴다.
             if (chart.BarLines.Count > 0 && chart.BarLines[chart.BarLines.Count - 1].Tick >= tick) return;
 

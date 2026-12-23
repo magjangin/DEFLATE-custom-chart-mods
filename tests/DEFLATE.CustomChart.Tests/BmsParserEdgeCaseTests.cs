@@ -168,6 +168,27 @@ namespace DEFLATE_custom_chart.Tests
             Assert.True(chart.Notes.All(n => n.TimeSeconds >= 0.0));
         }
 
+        [Fact]
+        public void 비유한_틱이나_BPM에서도_시간은_유한한_0이상_값을_반환한다()
+        {
+            var parser = new BmsParser();
+            var calcMethod = typeof(BmsParser).GetMethod("CalculateTimeAtTick", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(calcMethod);
+
+            var nanEvents = new List<BmsBpmEvent> { new BmsBpmEvent { Tick = 0.0, Bpm = float.NaN, TimeSeconds = 0.0 } };
+            var infEvents = new List<BmsBpmEvent> { new BmsBpmEvent { Tick = 0.0, Bpm = float.PositiveInfinity, TimeSeconds = 0.0 } };
+
+            double nanTick = (double)calcMethod.Invoke(parser, new object[] { double.NaN, nanEvents });
+            double infTick = (double)calcMethod.Invoke(parser, new object[] { double.PositiveInfinity, nanEvents });
+            double nanBpm = (double)calcMethod.Invoke(parser, new object[] { 3840.0, nanEvents });
+            double infBpm = (double)calcMethod.Invoke(parser, new object[] { 3840.0, infEvents });
+
+            Assert.Equal(0.0, nanTick);
+            Assert.Equal(0.0, infTick);
+            Assert.True(double.IsFinite(nanBpm) && nanBpm > 0.0);
+            Assert.True(double.IsFinite(infBpm) && infBpm > 0.0);
+        }
+
         [Theory]
         [InlineData("Unmei_Hard.bms", 2)]
         [InlineData("Freeze_Hard.bms", 2)]
