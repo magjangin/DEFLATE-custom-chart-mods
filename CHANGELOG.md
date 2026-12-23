@@ -2,6 +2,21 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.5] - 2026-12-23
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### BMS 파서 — 3자리 키음 차트의 변속·정지 (풀코스 5회차, 다른 모드 파서와 대조)
+- **변속·정지 위치 (`Core/Bms/BmsParser.Timeline.cs` `ResolveTimelineChannelWidth`):** `#WAV001`처럼 키음 이름이 3자리인 차트에서 2자리 `#BPMxx`/`#STOPxx`를 쓰는 08·09 줄의 길이가 6의 배수면 값을 세 글자씩 끊어 읽었습니다. 변속·정지가 다른 자리로 옮겨지거나 사라져 그 뒤 노트의 시각이 통째로 밀렸습니다(무작위 차트에서 변속만 0.7초, 변속·정지·변박을 섞으면 12초까지). 이제 파일에 적힌 정의 이름이 전부 2자리면 데이터도 2자리로 읽습니다. iBMSC 계열 편집기는 3자리 차트에서도 이 줄들을 2자리로 저장합니다.
+- **표시용 지시어 (`IsNonSlotWavDirective`, `IsBpmRangeDirective`):** `#WAVPAN`·`#BPMMAX`·`#BPMMIN` 줄이 있는 2자리 차트를 3자리로 잘못 판정해 노트가 사라지던 문제를 고쳤습니다.
+- 변속·정지가 없는 차트와 이름을 3자리(`#BPM001`)로 적은 차트의 결과는 그대로입니다. 실제 차트의 결과도 v1.3.4와 같습니다.
+
+### 테스트 & 품질
+- `dotnet build -c Release -warnaserror`: 경고 0 / 오류 0.
+- `dotnet test tests/DEFLATE.CustomChart.Tests`: **304/304** 통과(회귀 테스트 4건 추가), Python **53/53** 통과.
+- `python tools/check_hook_targets.py`: 66훅 `64 OK / 2 SKIP`, 문제 0건. `check_docs.py`·`bump_version.py --check` 통과.
+- 무작위 차트(변속·정지·변박·3자리·겹친 줄 조합별 40~120개)의 노트 시각이 독립 기준 계산과 0.01ms 안에서 일치. **인게임 실기는 미실행.**
+
 ## [1.3.4] - 2026-12-21
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

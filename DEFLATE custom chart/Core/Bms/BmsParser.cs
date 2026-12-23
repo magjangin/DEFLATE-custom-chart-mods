@@ -177,7 +177,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         prefixLen = 4;
                     }
                     else if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 &&
-                        line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]))
+                        line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]) && !IsBpmRangeDirective(line, start))
                     {
                         prefixLen = 4;
                     }

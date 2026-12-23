@@ -2093,3 +2093,16 @@
 - `dotnet build -c Release -warnaserror` 경고 0 / 오류 0, `SignatureDumper` Release `-warnaserror` 경고 0 / 오류 0.
 - C# 300/300, Python 53/53, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0건), `check_docs.py` 링크 유효, `bump_version.py --check` 일치.
 - 인게임 실기는 미실행(직전 v1.3.3에서 Build `27472588` 무인 스모크 PASS).
+
+---
+
+## 119. 110차 심층 감사 기록 (2026-12-23, v1.3.5) — 풀코스 5회차: 8개 모드 파서 대조
+
+방법: 같은 무작위 BMS를 리듬게임 모드 8곳의 실제 파서와 독립 기준 계산에 함께 넣어 노트 시각을 비교했다(변속·정지·변박·3자리 이름·겹친 줄·소문자·빈칸·BOM 등 조합별 40~120개). 자기 테스트만으로는 드러나지 않던 결함을 찾는 것이 목적이다.
+
+**발견 & 적용한 변경**
+- `ResolveTimelineChannelWidth`: 3자리 `#WAV001` 차트의 08/09 줄이 6의 배수 길이면 3자리로 읽던 문제. 길이만으로는 2자리·3자리를 가를 수 없으므로, 파일에 적힌 `#BPMxx`/`#STOPxx` 이름의 글자 수(`BmsDiagnostics.BpmKeyWidths`/`StopKeyWidths`)를 먼저 본다.
+- `#WAVPAN`·`#BPMMAX`·`#BPMMIN`을 3자리 정의로 세지 않는다.
+- 정적 분석(CA2022·CA1305·CA2000·CA2213 등 20여 개 규칙)에서 고칠 것은 없었다(진단 로그의 로캘 경고 5건은 정수·문자열뿐이라 영향 없음).
+
+**확인 상태:** C# 304/304, Python 53/53, 훅 대조 66(`64 OK / 2 SKIP`), 실제 차트 결과는 v1.3.4와 같음. 인게임 실기는 미실행.

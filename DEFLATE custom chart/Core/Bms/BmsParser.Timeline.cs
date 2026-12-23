@@ -52,7 +52,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                 // 03 채널 값은 오브젝트 ID가 아니라 BPM 자체(16진 00~FF)라서 3자리 확장 ID 파일에서도 항상 2자리다.
                 // 08/09 채널은 3자리 #WAV 차트라도 표준 2자리 #BPMxx/#STOPxx를 쓰는 경우가 많아 유연하게 폭을 결정한다.
-                int width = ResolveTimelineChannelWidth(raw.Channel, raw.Data, noteWidth);
+                int width = ResolveTimelineChannelWidth(raw.Channel, raw.Data, noteWidth, diagnostics);
                 if (raw.Data.Length % width != 0)
                 {
                     WarnMisalignedData(chart, raw, width);
@@ -191,9 +191,16 @@ namespace DEFLATE_custom_chart.Core.Bms
             return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
         }
 
-        private static int ResolveTimelineChannelWidth(string channel, string data, int noteWidth)
+        /// <summary>
+        /// 3자리 #WAV 차트에서 08/09 줄의 오브젝트 폭. 파일에 적힌 #BPMxx/#STOPxx 이름이 전부 2자리면 데이터도 2자리다
+        /// (iBMSC 계열 편집기는 #WAV001 차트에서도 03/08/09를 늘 2자리로 저장한다). 길이가 6의 배수인 줄은 3자리로도 나눠떨어져
+        /// 길이만 보면 변속·정지가 엉뚱한 자리로 읽히고 그 뒤 싱크가 통째로 밀렸다(v1.3.5).
+        /// </summary>
+        private static int ResolveTimelineChannelWidth(string channel, string data, int noteWidth, BmsDiagnostics diagnostics)
         {
             if (channel == "03" || noteWidth <= 2) return 2;
+            var keyWidths = channel == "08" ? diagnostics.BpmKeyWidths : diagnostics.StopKeyWidths;
+            if (data.Length % 2 == 0 && keyWidths.Contains(2) && !keyWidths.Contains(noteWidth)) return 2;
             if (data.Length % noteWidth != 0 && data.Length % 2 == 0) return 2;
             return noteWidth;
         }

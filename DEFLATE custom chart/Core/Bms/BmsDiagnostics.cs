@@ -21,6 +21,10 @@ namespace DEFLATE_custom_chart.Core.Bms
         private readonly SortedDictionary<string, int> _undefinedStop = new SortedDictionary<string, int>(StringComparer.Ordinal);
         private readonly List<string> _badMeasureLengths = new List<string>();
 
+        /// <summary>파일에 적힌 <c>#BPMxx</c>/<c>#STOPxx</c> 이름의 글자 수(2·3). 08/09 줄을 몇 글자씩 끊을지 정할 때 쓴다.</summary>
+        public HashSet<int> BpmKeyWidths { get; } = new HashSet<int>();
+        public HashSet<int> StopKeyWidths { get; } = new HashSet<int>();
+
         /// <summary><c>#BPM</c> 헤더를 읽었는지. <see cref="BadInitialBpm"/>은 읽지 못한 값(없으면 null).</summary>
         public bool SawInitialBpm { get; set; }
         public string BadInitialBpm { get; set; }

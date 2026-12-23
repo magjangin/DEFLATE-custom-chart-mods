@@ -182,6 +182,37 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void 삼자리_WAV_차트의_2자리_변속과_정지_줄은_길이가_6의_배수여도_두_글자씩_읽는다()
+        {
+            // iBMSC 계열 편집기는 #WAV001 차트에서도 08/09를 늘 2자리로 저장한다. "000001"을 3자리로 읽으면 2/3 지점의 변속이 1/2로 옮겨졌다.
+            var chart = Parse(
+                "#BPM 120", "#WAV001 hihat_1.wav", "#BPM01 240", "#STOP01 96",
+                "#00008:000001", // 0~2/3마디 120 BPM(4/3초) + 나머지 240 BPM(1/3초) = 1마디 시작 5/3초
+                "#00109:000100", // 1/3마디에서 240 BPM으로 반 마디(0.5초) 정지 → 2마디 시작 5/3 + 1 + 0.5초
+                "#00216:001");
+            Assert.Equal(3, chart.Header.NoteValueWidth);
+            Assert.Equal(5.0 / 3.0 + 1.5, Assert.Single(chart.Notes).TimeSeconds, 4);
+            Assert.Empty(chart.Warnings);
+
+            // 이름을 3자리로 적은 차트는 그대로 3자리로 읽는다: 변속이 1/2마디 → 1마디 시작 1.5초
+            var wide = Parse("#BPM 120", "#WAV001 hihat_1.wav", "#BPM001 240", "#00008:000001", "#00116:001");
+            Assert.Equal(1.5, Assert.Single(wide.Notes).TimeSeconds, 4);
+        }
+
+        [Theory]
+        [InlineData("#WAVPAN 01 20")]
+        [InlineData("#BPMMAX 240")]
+        [InlineData("#bpmmin 60")]
+        public void 표시용_지시어는_3자리_노트폭으로_오인하지_않는다(string directive)
+        {
+            var chart = Parse("#BPM 120", directive, "#WAV01 hihat_1.wav", "#00016:0100");
+            Assert.Equal(2, chart.Header.NoteValueWidth);
+            Assert.Single(chart.Notes);
+            Assert.Empty(chart.Header.BpmTable);
+            Assert.Single(chart.Header.WavTable);
+        }
+
+        [Fact]
         public void WAVCMD와_WAVVOL_지시어는_3자리_노트폭으로_오인하지_않는다()
         {
             var chart = Parse(

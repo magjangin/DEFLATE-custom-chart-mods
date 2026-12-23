@@ -12,11 +12,20 @@ namespace DEFLATE_custom_chart.Core.Bms
             {
                 return true;
             }
-            if (string.Compare(line, hashIndex, "#WAVCMD", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
+            if (string.Compare(line, hashIndex, "#WAVCMD", 0, 7, StringComparison.OrdinalIgnoreCase) == 0
+                || string.Compare(line, hashIndex, "#WAVPAN", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
             {
                 return line.Length == hashIndex + 7 || char.IsWhiteSpace(line[hashIndex + 7]);
             }
             return false;
+        }
+
+        /// <summary><c>#BPMMAX</c>/<c>#BPMMIN</c>: 화면 표시용 BPM 범위라 3자리 <c>#BPMxxx</c> 정의가 아니다(뒤가 빈칸일 때만).</summary>
+        private static bool IsBpmRangeDirective(string line, int hashIndex)
+        {
+            return (string.Compare(line, hashIndex, "#BPMMAX", 0, 7, StringComparison.OrdinalIgnoreCase) == 0
+                    || string.Compare(line, hashIndex, "#BPMMIN", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
+                && (line.Length == hashIndex + 7 || char.IsWhiteSpace(line[hashIndex + 7]));
         }
 
         private static bool TryExtractIndexedHeaderKeyValue(string line, int prefixLength, int noteWidth, out string key, out string value)
@@ -38,6 +47,13 @@ namespace DEFLATE_custom_chart.Core.Bms
             key = keyLen < noteWidth ? rawKey.PadLeft(noteWidth, '0') : rawKey;
             value = TrimQuotesSpan(line.AsSpan(spaceIdx)).ToString();
             return true;
+        }
+
+        /// <summary>0으로 채우기 전, 파일에 적힌 정의 이름(<c>#BPM01</c>의 "01")의 글자 수.</summary>
+        private static int RawKeyLength(string line, int prefixLength)
+        {
+            int end = line.IndexOfAny(WhitespaceChars, prefixLength);
+            return (end < 0 ? line.Length : end) - prefixLength;
         }
 
         private static bool MatchesHeaderDirective(string line, string directive)
@@ -171,6 +187,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
                     if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr))
                     {
+                        diagnostics.StopKeyWidths.Add(RawKeyLength(line, 5));
                         if (TryParseBmsDouble(stopStr, out double exStop) && double.IsFinite(exStop) && exStop > 0)
                         {
                             chart.Header.StopTable[stopKey] = exStop;
@@ -202,11 +219,13 @@ namespace DEFLATE_custom_chart.Core.Bms
                     chart.Header.WavTable[wavKey] = wavFile;
                 }
             }
-            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && !char.IsWhiteSpace(line[4]))
+            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && !char.IsWhiteSpace(line[4])
+                && !IsBpmRangeDirective(line, 0))
             {
                 // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
                 if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr))
                 {
+                    diagnostics.BpmKeyWidths.Add(RawKeyLength(line, 4));
                     if (TryParseBmsFloat(bpmStr, out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
                     {
                         chart.Header.BpmTable[bpmKey] = exBpm;
