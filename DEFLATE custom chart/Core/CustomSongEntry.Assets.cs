@@ -152,12 +152,30 @@ namespace DEFLATE_custom_chart.Core
             {
                 MelonLogger.Error($"[커스텀 곡] BGM UnityWebRequest 생성 실패 ('{Meta.Title}'): {ex.Message}");
                 www?.Dispose();
-                _isBgmLoading = false;
+                if (currentGen == _loadGeneration) _isBgmLoading = false;
                 InvokeFailedSafely(onFailed);
                 yield break;
             }
 
-            yield return www.SendWebRequest();
+            UnityWebRequestAsyncOperation requestOp;
+            try
+            {
+                requestOp = www.SendWebRequest();
+                if (requestOp == null)
+                {
+                    throw new InvalidOperationException("UnityWebRequest.SendWebRequest returned null");
+                }
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"[커스텀 곡] BGM 비동기 요청 시작 실패 ('{Meta.Title}'): {ex.Message}");
+                www?.Dispose();
+                if (currentGen == _loadGeneration) _isBgmLoading = false;
+                InvokeFailedSafely(onFailed);
+                yield break;
+            }
+
+            yield return requestOp;
 
             // 대기 중 ResetLoadedAssets()가 불렸으면 이전 세대 응답은 파기 (대기 중이던 콜백이 영구 대기하지 않도록 실패 통지)
             if (currentGen != _loadGeneration)

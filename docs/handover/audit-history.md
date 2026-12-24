@@ -2132,3 +2132,18 @@
 - 마디 배율 상한(64), `#BPMMAX`/`#BPMMIN` 구분, 로캘 의존 파싱은 이미 처리돼 있어 바꾸지 않았다.
 
 **확인 상태:** C# 308/308, Python 53/53, 훅 대조 66(`64 OK / 2 SKIP`). 인게임 실기는 미실행.
+
+---
+
+## 122. 113차 심층 감사 기록 (2026-12-24, v1.3.8) — 10회차 풀코스 감사·경계값·수명·예외 격리
+
+- **1회차(0단계 보호 스캔):** `AGENTS.md`·`dead-ends.md`·`git log -n 10`·`git remote -v` 확인. Do-Not-Touch 구역(타이밍 공식·`BmsLaneMapper` 단일 배치·의도적 이름 바인딩 훅 `EnsureAudioSourceBound`/`SetSelected`·`SafeGenerateStarImages`·`TextNormalizer`·`BlockSave`/`StartUpload`·`SmokeTest` `FavControl` 경로·`GameCompat` `27472588`) 무변경.
+- **2회차(BMS 파서):**
+  - `Core/Bms/BmsParser.cs`: `DetectNoteValueWidth`에서 공백/값이 없는 확장 헤더(`#WAVXYZ`/`#BPMFOO`/`#STOPPER`/`#BPM001   `/`#WAV001\t`)가 3자리 노트폭으로 오인되던 결함 수정.
+  - `Core/Bms/BmsParser.Timeline.cs`: `BuildBpmTimeline`에 `MaxStopDurationSeconds = 3600.0` 상한 및 경고, `prevTime + stopSec` 유한성 가드 추가. `HandleBgmObjects` 지연 경고 조건을 `double.IsFinite`로 강화.
+- **3회차(경로·URI·리소스 수명):** `SongAssetRules.BuildFileUri`(구간별 `Uri.EscapeDataString`, UNC/드라이브 보존) 정상 확인. `Core/CustomSongEntry.Assets.cs` `LoadBgmCoroutine`의 `www.SendWebRequest()` 호출을 `try/catch`로 감싸 요청 시작 실패 시 `www.Dispose()`·`_isBgmLoading = false`·`onFailed` 누수 차단 및 세대 가드 일관화.
+- **4회차(업데이트 내성):** `MemberLookup`/`Il2CppReflectionHelper`(`!IsInitOnly && !IsLiteral`·네거티브 캐시·`HasPatchTarget`) 및 `GameCompat`(`27472588`) 정상 확인. 훅 대조 66훅 `64 OK / 2 SKIP`.
+- **5회차(병목·GC):** `UpdateNotePosition` 프레임 캐시·서킷 브레이커, `BuildBmsLaneEvents` O(1) 레인 인덱스, `ScanOriginalTracks` 단일 패스, `TextDecoder.TryDecodeStrictUtf8` `ArrayPool` 정상 확인(추가 변경 불필요).
+- **6회차(훅 예외 격리·오프라인 보존):** `RhythmGameController.Start` `Prefix`와 `MainTrackList.GotoSceneData` `Postfix`에 `try/catch` 격리 추가. `BlockSave`·`GameDataCloudSync.StartUpload`·`IsTrackUnlockedOrFree` 정상 확인.
+- **7~9회차(테스트·문서·청소·빌드):** `BmsParserEdgeCaseTests` 회귀 테스트 6건 추가(Theory 5 + Fact 1). 임시/백업 파일 0개. `dotnet build -c Release -warnaserror -p:SkipDeploy=true` 경고 0/오류 0, C# **314/314**, Python **53/53**, 훅 대조 `64 OK / 2 SKIP`.
+- **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 실기 검증 전 Do-Not-Touch로 분리 유지. 인게임 실기는 미실행.

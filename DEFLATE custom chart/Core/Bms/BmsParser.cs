@@ -193,10 +193,16 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                     int keyStart = start + prefixLen;
                     int spaceIdx = line.IndexOfAny(WhitespaceChars, keyStart);
-                    int keyEnd = spaceIdx > 0 ? spaceIdx : line.Length;
+                    if (spaceIdx < 0) continue; // 값 없는 줄(#WAVXYZ/#BPMFOO/#STOPPER 등)은 3자리 정의로 보지 않는다
+                    int keyEnd = spaceIdx;
                     if (keyEnd - keyStart == 3 && IsAllAsciiAlphaNum(line, keyStart, 3))
                     {
-                        return 3; // 확장 3글자 ID 감지
+                        int valStart = spaceIdx;
+                        while (valStart < line.Length && char.IsWhiteSpace(line[valStart])) valStart++;
+                        if (valStart < line.Length)
+                        {
+                            return 3; // 확장 3글자 ID 감지
+                        }
                     }
                 }
             }

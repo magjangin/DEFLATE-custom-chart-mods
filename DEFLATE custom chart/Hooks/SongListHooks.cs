@@ -179,7 +179,14 @@ namespace DEFLATE_custom_chart.Hooks
             // 원본이 정상 종료(=플레이 확정 및 씬 전환 시작)했을 때만 실행된다. 예외로 중단되면 곡 선택 컨텍스트를 유지한다.
             public static void Postfix()
             {
-                HwaAssetManager.EnterGameplay("MainTrackList.GotoSceneData");
+                try
+                {
+                    HwaAssetManager.EnterGameplay("MainTrackList.GotoSceneData");
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[MainTrackList.GotoSceneData] Postfix 예외: {ex.Message}");
+                }
             }
 
             public static void Prefix(MainTrackList __instance)

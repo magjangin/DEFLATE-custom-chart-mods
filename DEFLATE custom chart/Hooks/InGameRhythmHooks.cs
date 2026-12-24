@@ -286,8 +286,15 @@ namespace DEFLATE_custom_chart.Hooks
             // 최후 안전망: 어떤 경로로 인게임에 들어오든 곡 선택 전용 훅이 인게임 요청에 끼어들지 않게 한다.
             public static void Prefix()
             {
-                HwaAssetManager.EnterGameplay("RhythmGameController.Start");
-                SmokeTest.OnGameplayStarting();
+                try
+                {
+                    HwaAssetManager.EnterGameplay("RhythmGameController.Start");
+                    SmokeTest.OnGameplayStarting();
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[RhythmGameController.Start] Prefix 예외: {ex.Message}");
+                }
             }
 
             public static void Postfix(RhythmGameController __instance)

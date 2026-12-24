@@ -6,6 +6,22 @@
 
 - **빌드:** `-p:SkipDeploy=true`로 빌드하면 게임 폴더의 `Mods`에 복사하지 않습니다(검증 빌드가 설치본을 덮어쓰지 않게). 모드 동작은 그대로라 새 릴리스는 없습니다.
 
+## [1.3.8] - 2026-12-24
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 10회차 풀코스 감사 — 파서 경계값·BGM 요청 수명·훅 예외 격리
+- **`Core/Bms/BmsParser.cs` (`DetectNoteValueWidth`):** 공백/값이 없는 줄(`#WAVXYZ`, `#BPMFOO`, `#STOPPER`, `#BPM001   `, `#WAV001\t`)이 3자리 확장 노트폭(`noteWidth = 3`)으로 오인되지 않도록 `ParseLine`과 동일하게 비공백 값 존재 여부를 확인했습니다.
+- **`Core/Bms/BmsParser.Timeline.cs` (`BuildBpmTimeline` / `HandleBgmObjects`):** 비정상 `#STOPxx`(예: `1e300`)로 이후 모든 노트·라인바가 `int.MaxValue` 샘플에 포화되지 않도록 정지 시간 상한(`MaxStopDurationSeconds = 3600.0`)과 경고 기록, `prevTime + stopSec` 유한성 가드를 추가했습니다. `HandleBgmObjects`의 BGM 지연 경고 조건도 `double.IsFinite`로 강화했습니다.
+- **`Core/CustomSongEntry.Assets.cs` (`LoadBgmCoroutine`):** `www.SendWebRequest()` 호출 자체를 `try/catch`로 감싸(및 null 반환 검사) 요청 시작 시점 예외 시 `www.Dispose()`·`_isBgmLoading = false`·`onFailed` 통지가 누락되지 않도록 보호하고, 세대 일치 가드(`currentGen == _loadGeneration`)를 일관화했습니다.
+- **`Hooks/InGameRhythmHooks.cs` / `Hooks/SongListHooks.cs`:** `RhythmGameController.Start` `Prefix`와 `MainTrackList.GotoSceneData` `Postfix`에 `try/catch` 예외 격리를 추가해 모든 Harmony 훅의 예외가 원본 게임을 중단시키지 않도록 마감했습니다.
+
+### 테스트 & 품질
+- `dotnet build -c Release -warnaserror -p:SkipDeploy=true`: 경고 0 / 오류 0 (게임 설치 폴더 미수정).
+- `dotnet test tests/DEFLATE.CustomChart.Tests -c Release`: **314/314** 통과(회귀 테스트 6건 추가).
+- `python tools/check_hook_targets.py`: 66훅 `64 OK / 2 SKIP`, 문제 0건.
+- `python -m unittest discover -s tools -p "test_*.py"`: **53/53** 통과. `check_docs.py`·`bump_version.py --check` 통과. **인게임 실기는 미실행.**
+
 ## [1.3.7] - 2026-12-24
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

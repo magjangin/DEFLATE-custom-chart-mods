@@ -7,6 +7,9 @@ namespace DEFLATE_custom_chart.Core.Bms
 {
     public partial class BmsParser
     {
+        // 비정상 #STOPxx 값으로 타임라인이 수억 초~Infinity로 밀려 모든 후속 노트가 int.MaxValue에 포화되는 것을 막는 상한(초)
+        private const double MaxStopDurationSeconds = 3600.0;
+
         private struct TimelineAnchor
         {
             public double Tick;
@@ -148,7 +151,15 @@ namespace DEFLATE_custom_chart.Core.Bms
                     double preStopTime = prevTime;
                     // STOP 계산: 192 = 1마디 정지 = 4박 정지 = 240 / bpm 초
                     double stopSec = (anchor.StopValue.Value / 192.0) * (240.0 / safeBpm);
-                    if (!double.IsFinite(stopSec) || stopSec < 0.0) stopSec = 0.0;
+                    if (!double.IsFinite(stopSec) || stopSec < 0.0)
+                    {
+                        stopSec = 0.0;
+                    }
+                    else if (stopSec > MaxStopDurationSeconds)
+                    {
+                        chart.Warnings.Add($"#{anchor.Measure:D3}09: 정지 시간 {stopSec.ToString("G6", CultureInfo.InvariantCulture)}초가 상한({MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초)을 넘어 {MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초로 제한됨");
+                        stopSec = MaxStopDurationSeconds;
+                    }
                     int stopOrder = eventOrder++;
                     chart.StopEvents.Add(new BmsStopEvent
                     {
@@ -157,7 +168,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         StopValue = anchor.StopValue.Value,
                         DurationSeconds = stopSec
                     });
-                    prevTime += stopSec;
+                    if (double.IsFinite(prevTime + stopSec)) prevTime += stopSec;
 
                     chart.BpmEvents.Add(new BmsBpmEvent
                     {
@@ -488,7 +499,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
             }
 
-            if (bgmStart > BgmStartToleranceSeconds && !double.IsPositiveInfinity(bgmStart))
+            if (bgmStart > BgmStartToleranceSeconds && double.IsFinite(bgmStart))
             {
                 chart.Warnings.Add($"BGM({Path.GetFileName(BgmFileName.Trim().Replace('\\', '/'))})이 {bgmStart.ToString("F3", CultureInfo.InvariantCulture)}초에 놓여 있지만 게임은 곡을 0초부터 재생함 — 노트가 그만큼 늦게 나옴(BGM을 #000 마디 맨 앞에 두거나 노트를 앞당길 것)");
             }

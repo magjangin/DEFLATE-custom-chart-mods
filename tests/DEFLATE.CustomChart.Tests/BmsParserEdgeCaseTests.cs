@@ -465,5 +465,36 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(3.0, note.TimeSeconds, 6);
             Assert.DoesNotContain(chart.Warnings, w => w.Contains("정의가 없는"));
         }
+
+        [Theory]
+        [InlineData("#WAVXYZ")]
+        [InlineData("#BPMFOO")]
+        [InlineData("#STOPPER")]
+        [InlineData("#BPM001   ")]
+        [InlineData("#WAV001\t")]
+        public void 값_없는_3자리_헤더는_확장_노트폭으로_오인하지_않는다(string line)
+        {
+            var chart = Parse("#BPM 120", line, "#WAV01 hihat.wav", "#00016:01");
+            Assert.Equal(2, chart.Header.NoteValueWidth);
+            Assert.Single(chart.Notes);
+        }
+
+        [Fact]
+        public void 극단적인_STOP_정지_시간은_상한으로_제한되고_경고를_남긴다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#STOP01 1e300",
+                "#WAV01 hihat.wav",
+                "#00009:01",
+                "#00116:01");
+
+            var stop = Assert.Single(chart.StopEvents);
+            Assert.Equal(3600.0, stop.DurationSeconds, 6);
+            var note = Assert.Single(chart.Notes);
+            Assert.True(double.IsFinite(note.TimeSeconds));
+            Assert.Equal(3602.0, note.TimeSeconds, 4);
+            Assert.Contains(chart.Warnings, w => w.Contains("#00009") && w.Contains("상한"));
+        }
     }
 }
