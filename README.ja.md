@@ -111,7 +111,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - ゲームのインストールパスは `.csproj` の `GameDir` プロパティ 1 つで指定します (既定値 `H:\steam\steamapps\common\DEFLATE\`)。パスが異なる場合は `dotnet build -p:GameDir=<ゲームフォルダ>\` で上書きしてください。
 - 参照 DLL は `MelonLoader/Il2CppAssemblies/` から取得します。このフォルダは、MelonLoader のインストール (またはバージョンアップ) 後にゲームを**一度起動しないと**作成されません。
 - ビルドが終わると、`DeployToMods` ターゲットが `<GameDir>Mods\` に DLL をコピーします。
-- 単体テスト (ゲーム不要): `dotnet test tests/DEFLATE.CustomChart.Tests` (**305 件**) および Python ツールの単体テスト (`python -m unittest discover -s tools -p "test_*.py"`, **53 件**)。GitHub Actions は PR ごとに 2 つのテストスイート・`SignatureDumper` のビルド・`tools/*.py` の構文チェック・ドキュメントのリンク (`check_docs.py`)・バージョンマーカーの検査を実行し、`tools/release.ps1` はビルドの前にバージョン・ドキュメントマーカーの一致 (`python tools/bump_version.py --check`)・C#/Python の単体テスト・`check_hook_targets.py` による照合 (`Decompiled/` がある場合)・`SignatureDumper` のビルドをあわせて実行します。
+- 単体テスト (ゲーム不要): `dotnet test tests/DEFLATE.CustomChart.Tests` (**308 件**) および Python ツールの単体テスト (`python -m unittest discover -s tools -p "test_*.py"`, **53 件**)。GitHub Actions は PR ごとに 2 つのテストスイート・`SignatureDumper` のビルド・`tools/*.py` の構文チェック・ドキュメントのリンク (`check_docs.py`)・バージョンマーカーの検査を実行し、`tools/release.ps1` はビルドの前にバージョン・ドキュメントマーカーの一致 (`python tools/bump_version.py --check`)・C#/Python の単体テスト・`check_hook_targets.py` による照合 (`Decompiled/` がある場合)・`SignatureDumper` のビルドをあわせて実行します。
 - ゲームアップデート後にフックが壊れるかを事前に確認するには: SignatureDumper で `Decompiled/` を作り直してから `python tools/check_hook_targets.py` を実行します (再ダンプを忘れてダンプが現在のゲームアセンブリと異なる場合は、`STALE_DUMP` で停止します)。
 
 ## リリース

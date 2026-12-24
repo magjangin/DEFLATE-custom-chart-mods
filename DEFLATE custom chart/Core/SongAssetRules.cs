@@ -66,17 +66,27 @@ namespace DEFLATE_custom_chart.Core
         }
 
         /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
+        /// <remarks>
+        /// <c>new Uri(path).AbsoluteUri</c>는 쓰지 않습니다. 경로 안의 <c>%41</c> 같은 조각을 이스케이프로 보고 풀어 버려
+        /// 없는 파일을 요청합니다(.NET 6 실측: <c>a%41b</c> → <c>aAb</c>). 구간마다 인코딩하고 드라이브와 UNC 호스트는 그대로 둡니다.
+        /// </remarks>
         public static string BuildFileUri(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
-            try
+            string full;
+            try { full = Path.GetFullPath(filePath); }
+            catch { full = filePath; }
+
+            string normalized = full.Replace('\\', '/');
+            bool isUnc = normalized.StartsWith("//", StringComparison.Ordinal);
+            string[] segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var builder = new System.Text.StringBuilder(isUnc ? "file:/" : "file://", normalized.Length + 16);
+            for (int i = 0; i < segments.Length; i++)
             {
-                return new Uri(Path.GetFullPath(filePath)).AbsoluteUri;
+                bool keepRaw = i == 0 && (isUnc || (segments[0].Length == 2 && segments[0][1] == ':'));
+                builder.Append('/').Append(keepRaw ? segments[i] : Uri.EscapeDataString(segments[i]));
             }
-            catch
-            {
-                return "file:///" + filePath.Replace('\\', '/');
-            }
+            return builder.ToString();
         }
 
         /// <summary>

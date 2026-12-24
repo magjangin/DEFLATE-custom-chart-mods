@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.3.7] - 2026-12-24
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 이름에 `%41` 같은 조각이 든 폴더의 BGM·BGA가 열리지 않던 문제 수정
+- **`Core/SongAssetRules.cs` `BuildFileUri`:** `new Uri(path).AbsoluteUri`는 경로 안의 `%41` 같은 조각을 이스케이프로 풀어 버려(.NET 6 실측: `a%41b` → `aAb`) 없는 파일을 요청했습니다. 이제 경로를 구간마다 직접 인코딩하고, 드라이브 문자와 네트워크 폴더(`\\서버`)의 호스트 이름은 그대로 둡니다. 공백·한글·`#`·`?`와 `100%`처럼 뒤에 16진수가 오지 않는 이름의 주소는 이전과 같습니다.
+- GRC2 v0.11.5·sxtg2 v1.6.10·STARGAZER에서 먼저 고친 것과 같은 결함입니다.
+
+### 테스트 & 품질
+- `dotnet test tests/DEFLATE.CustomChart.Tests`: **308/308** 통과(회귀 테스트 3건 추가), Python **53/53** 통과.
+- `dotnet build -c Release -warnaserror`: 경고 0 / 오류 0. `python tools/check_hook_targets.py`: 66훅 `64 OK / 2 SKIP`, 문제 0건. **인게임 실기는 미실행.**
+
 ## [1.3.6] - 2026-12-23
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

@@ -2121,3 +2121,14 @@
 - **4회차(테스트·문서):** `BmsParserEdgeCaseTests`에 `비유한_틱이나_BPM에서도_시간은_유한한_0이상_값을_반환한다` 추가, `bump_version.py --next`로 버전 마커 6곳 일괄 동기화(1.3.5 → 1.3.6).
 - **5회차(빌드·릴리스):** `tools/release.ps1` 통과(C# 305/305, Python 53/53, 훅 대조 `64 OK / 2 SKIP`, `SignatureDumper`·모드 Release `-warnaserror` 경고 0/오류 0).
 - **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 기존과 같이 실기 검증 전 현상 유지. 인게임 실기는 미실행.
+
+---
+
+## 121. 112차 심층 감사 기록 (2026-12-24, v1.3.7) — 풀코스 5회차 (다른 모드와 교차 대조)
+
+**발견 & 적용한 변경**
+- 12-23에 GRC2·sxtg2에서 고친 결함이 다른 모드에도 있는지 8개 레포의 같은 코드를 나란히 놓고 봤다. DEFLATE에는 `BuildFileUri`의 `%XX` 오독이 남아 있었다(BGM의 `UnityWebRequest`, BGA의 `VideoPlayer.url` 둘 다 이 함수를 쓴다).
+- 재현은 PowerShell 5.1로 하지 말 것. 구형 호환 모드라 `%41`을 풀지 않아 정상으로 보인다. .NET 6·8·4.7.2로 만든 실행 파일에서는 모두 풀렸다.
+- 마디 배율 상한(64), `#BPMMAX`/`#BPMMIN` 구분, 로캘 의존 파싱은 이미 처리돼 있어 바꾸지 않았다.
+
+**확인 상태:** C# 308/308, Python 53/53, 훅 대조 66(`64 OK / 2 SKIP`). 인게임 실기는 미실행.

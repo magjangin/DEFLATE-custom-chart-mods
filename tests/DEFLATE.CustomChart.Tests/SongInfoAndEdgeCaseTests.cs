@@ -402,6 +402,16 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(string.Empty, SongAssetRules.BuildFileUri("   "));
         }
 
+        [Theory]
+        [InlineData(@"H:\hwa\a%41b\music.ogg", "file:///H:/hwa/a%2541b/music.ogg")]
+        [InlineData(@"H:\hwa\곡 #1\100%?.ogg", "file:///H:/hwa/%EA%B3%A1%20%231/100%25%3F.ogg")]
+        [InlineData(@"\\server\share\a%41b\bga.mp4", "file://server/share/a%2541b/bga.mp4")]
+        public void BuildFileUri는_경로의_퍼센트_조각을_풀지_않는다(string path, string expected)
+        {
+            if (!OperatingSystem.IsWindows()) return; // 드라이브·UNC 경로 해석은 윈도우에서만 같다
+            Assert.Equal(expected, SongAssetRules.BuildFileUri(path));
+        }
+
         [Fact]
         public void SongInfoParser_TryParseLevel은_null과_빈문자열을_안전하게_거부한다()
         {
