@@ -81,7 +81,8 @@
     <ModsDir>$(GameDir)Mods\</ModsDir>
   </PropertyGroup>
 
-  <Target Name="DeployToMods" AfterTargets="Build">
+  <!-- 복사 생략: -p:SkipDeploy=true (검증 빌드가 설치본을 바꾸지 않게) -->
+  <Target Name="DeployToMods" AfterTargets="Build" Condition="'$(SkipDeploy)' != 'true'">
     <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll" DestinationFolder="$(ModsDir)" SkipUnchangedFiles="false" />
   </Target>
 </Project>

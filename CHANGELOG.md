@@ -2,6 +2,10 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [Unreleased]
+
+- **빌드:** `-p:SkipDeploy=true`로 빌드하면 게임 폴더의 `Mods`에 복사하지 않습니다(검증 빌드가 설치본을 덮어쓰지 않게). 모드 동작은 그대로라 새 릴리스는 없습니다.
+
 ## [1.3.7] - 2026-12-24
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
