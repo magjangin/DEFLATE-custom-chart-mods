@@ -172,6 +172,8 @@ namespace DEFLATE_custom_chart.Core.Bms
                     if (line.Length - start < 5 || line[start] != '#') continue;
 
                     int prefixLen = 0;
+                    bool isBpmDirective = false;
+                    bool isStopDirective = false;
                     if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 && !IsNonSlotWavDirective(line, start))
                     {
                         prefixLen = 4;
@@ -180,11 +182,13 @@ namespace DEFLATE_custom_chart.Core.Bms
                         line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]) && !IsBpmRangeDirective(line, start))
                     {
                         prefixLen = 4;
+                        isBpmDirective = true;
                     }
                     else if (string.Compare(line, start, "#STOP", 0, 5, StringComparison.OrdinalIgnoreCase) == 0 &&
                         line.Length > start + 5 && !char.IsWhiteSpace(line[start + 5]))
                     {
                         prefixLen = 5;
+                        isStopDirective = true;
                     }
                     else
                     {
@@ -201,6 +205,22 @@ namespace DEFLATE_custom_chart.Core.Bms
                         while (valStart < line.Length && char.IsWhiteSpace(line[valStart])) valStart++;
                         if (valStart < line.Length)
                         {
+                            if (isBpmDirective)
+                            {
+                                if (TryParseBmsFloat(line.Substring(valStart), out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
+                                {
+                                    return 3;
+                                }
+                                continue;
+                            }
+                            if (isStopDirective)
+                            {
+                                if (TryParseBmsDouble(line.Substring(valStart), out double exStop) && double.IsFinite(exStop) && exStop > 0.0)
+                                {
+                                    return 3;
+                                }
+                                continue;
+                            }
                             return 3; // 확장 3글자 ID 감지
                         }
                     }

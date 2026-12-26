@@ -533,5 +533,39 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(6000.0, note.TimeSeconds, 4);
             Assert.Contains(chart.Warnings, w => w.Contains("#00009") && w.Contains("Infinity") && w.Contains("상한"));
         }
+
+        [Theory]
+        [InlineData("#BPM001 NaN")]
+        [InlineData("#BPMTAG foo")]
+        [InlineData("#STOP001 0")]
+        [InlineData("#STOP001 -5")]
+        public void 잘못된_값의_3자리_BPM_STOP_헤더는_노트폭을_3으로_바꾸지_않는다(string line)
+        {
+            var chart = Parse("#BPM 120", line, "#WAV01 hihat.wav", "#00016:01");
+            Assert.Equal(2, chart.Header.NoteValueWidth);
+            Assert.Single(chart.Notes);
+        }
+
+        [Fact]
+        public void 비유한_PreStopTimeSeconds에서도_시간은_유한한_0을_반환한다()
+        {
+            var parser = new BmsParser();
+            var calcMethod = typeof(BmsParser).GetMethod("CalculateTimeAtTick", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(calcMethod);
+
+            var nanPreStop = new List<BmsBpmEvent>
+            {
+                new BmsBpmEvent { Tick = 0.0, Bpm = 120f, TimeSeconds = 0.0 },
+                new BmsBpmEvent { Tick = 3840.0, Bpm = 120f, TimeSeconds = 2.0, PreStopTimeSeconds = double.NaN }
+            };
+            var infPreStop = new List<BmsBpmEvent>
+            {
+                new BmsBpmEvent { Tick = 0.0, Bpm = 120f, TimeSeconds = 0.0 },
+                new BmsBpmEvent { Tick = 3840.0, Bpm = 120f, TimeSeconds = 2.0, PreStopTimeSeconds = double.PositiveInfinity }
+            };
+
+            Assert.Equal(0.0, (double)calcMethod.Invoke(parser, new object[] { 3840.0, nanPreStop }));
+            Assert.Equal(0.0, (double)calcMethod.Invoke(parser, new object[] { 3840.0, infPreStop }));
+        }
     }
 }

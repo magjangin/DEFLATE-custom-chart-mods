@@ -143,7 +143,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 double deltaTick = double.IsFinite(anchor.Tick) ? Math.Max(0.0, anchor.Tick - prevTick) : 0.0;
                 double safeBpm = currentBpm > 0f && float.IsFinite(currentBpm) ? currentBpm : 130.0;
                 double deltaTime = deltaTick * 240.0 / (safeBpm * TicksPerMeasure);
-                if (double.IsFinite(deltaTime)) prevTime += deltaTime;
+                if (double.IsFinite(prevTime + deltaTime)) prevTime += deltaTime;
                 if (double.IsFinite(anchor.Tick)) prevTick = anchor.Tick;
 
                 if (anchor.StopValue.HasValue)
@@ -296,7 +296,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
                 if (earliestPreStop.HasValue)
                 {
-                    return Math.Max(0.0, earliestPreStop.Value);
+                    return double.IsFinite(earliestPreStop.Value) && earliestPreStop.Value > 0.0 ? earliestPreStop.Value : 0.0;
                 }
             }
 

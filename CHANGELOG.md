@@ -6,6 +6,22 @@
 
 - **빌드:** `-p:SkipDeploy=true`로 빌드하면 게임 폴더의 `Mods`에 복사하지 않습니다(검증 빌드가 설치본을 덮어쓰지 않게). 모드 동작은 그대로라 새 릴리스는 없습니다.
 
+## [1.4.1] - 2026-12-26
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 10회차 심층 풀코스 — BMS 3자리 노트폭 오인 방지·비유한 타임라인 경계 가드·문서 동기화
+- **`Core/Bms/BmsParser.cs` (`DetectNoteValueWidth`):** `#BPM001 NaN`·`#BPMTAG foo`·`#STOP001 0`·`#STOP001 -5`처럼 값이 유효한 양수 숫자가 아닌 3자리 `#BPMxxx`/`#STOPxxx` 줄이 `noteWidth = 3`으로 감지되어 2자리 차트의 모든 노트가 잘려 사라지던 결함을 수정했습니다(`BmsParser.Header.cs`의 v1.4.0 유효성 기준과 통일).
+- **`Core/Bms/BmsParser.Timeline.cs` (`BuildBpmTimeline` / `CalculateTimeAtTickCore`):** 누적 시간 덧셈 오버플로 가드를 `double.IsFinite(prevTime + deltaTime)`로 강화(`stopSec` 가드와 일관화)하고, 동일 틱 정지 직전 시각(`earliestPreStop`) 반환 경로에도 `double.IsFinite` 가드를 추가해 `NaN`/`Infinity` 전파를 차단했습니다.
+- **문서 동기화 (`README*.md`):** 4개 언어 README의 C# 단위 테스트 수(`308` → `321`)를 현행화했습니다.
+
+### 테스트 & 품질
+- `dotnet build -c Release -warnaserror -p:SkipDeploy=true`: 경고 0 / 오류 0.
+- `SignatureDumper` Release 빌드(`-warnaserror`): 경고 0 / 오류 0.
+- `dotnet test tests/DEFLATE.CustomChart.Tests -c Release`: **321/321** 통과(회귀 테스트 5건 추가), 확장 퍼즈 30,000회(4/4) 통과.
+- `python -m unittest discover -s tools -p "test_*.py"`: **53/53** 통과.
+- `python tools/check_hook_targets.py` (`64 OK / 2 SKIP`, 문제 0건) · `python tools/check_docs.py` (242개 링크 유효) · `python tools/bump_version.py --check` 통과. **인게임 실기는 미실행.**
+
 ## [1.4.0] - 2026-12-26
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

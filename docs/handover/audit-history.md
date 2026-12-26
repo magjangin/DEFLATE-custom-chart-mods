@@ -2159,3 +2159,17 @@
   - `Core/CustomSongEntry.Assets.cs`: `LoadBgmCoroutine`의 중복 대기 루프에 `waitGen = _loadGeneration` 세대 가드 추가.
 - **5회차(마이크로 피드백):** `Hooks/HUDHooks.cs`에 `ResetLogCache()`를 추가하고 `Hooks/SongListHooks.cs`의 곡 목록 진입(`MainTrackList.Start`)에서 호출해 상세 로그 중복 억제 상태가 잔류하지 않도록 보강.
 - **6~10회차(테스트·빌드·문서·릴리즈):** `BmsParserEdgeCaseTests` 회귀 테스트 2건 추가. `bump_version.py`로 `1.4.0` / 114차 일괄 갱신 후 검증·배포 진행. 인게임 실기는 미실행.
+
+---
+
+## 124. 115차 심층 감사 기록 (2026-12-26, v1.4.1) — 10회차 심층 풀코스
+
+- **0단계 보호 스캔:** `AGENTS.md`, `CLAUDE.md`, `docs/handover/*`, `git log -n 10`, `git remote -v` 확인. Do-Not-Touch 구역(타이밍 공식·`BmsLaneMapper`·의도적 이름 바인딩 훅·`FavControl.PlayAudioWhenReady`·`SafeGenerateStarImages`·`TextNormalizer`·`BlockSave`/`StartUpload`·`IsTrackUnlockedOrFree`·`SmokeTest` v1.3.3 경로·`GameCompat` `27472588`·`BuildFileUri`) 무변경.
+- **1회차(BMS 파서 경계값):**
+  - `Core/Bms/BmsParser.cs` (`DetectNoteValueWidth`): 값이 유효한 양수 숫자가 아닌 3자리 `#BPMxxx`/`#STOPxxx` 헤더(`#BPM001 NaN`, `#BPMTAG foo`, `#STOP001 0`, `#STOP001 -5`)를 3자리 확장 폭으로 오인하지 않도록 수정.
+  - `Core/Bms/BmsParser.Timeline.cs` (`BuildBpmTimeline` / `CalculateTimeAtTickCore`): `double.IsFinite(prevTime + deltaTime)` 오버플로 가드 일관화 및 `earliestPreStop` `double.IsFinite` 가드 추가.
+- **2~7회차(경로/URI·에셋 수명·예외 격리·업데이트 내성·핫패스·설정/세이브 격리):** `Core/*`, `Hooks/*`, `SignatureDumper/*` 전수 확인 결과 추가 결함 없음. 확장 퍼즈 테스트 30,000회 4/4 통과, 훅 대조 `64 OK / 2 SKIP`(문제 0건).
+- **8회차(테스트·도구):** `BmsParserEdgeCaseTests` 회귀 테스트 5건(`Theory` 4 + `Fact` 1) 추가. `tools/*.py`·`release.ps1`·CI 워크플로 점검 이상 없음.
+- **9회차(문서화 정합성):** 4개 언어 `README*.md`의 C# 테스트 수(`308` → `321`) 갱신, `AGENTS.md` 실기 상태 문구 정비, `bump_version.py`로 `1.4.1` / 115차 동기화.
+- **10회차(청소·검증·배포):** 빌드(`-warnaserror -p:SkipDeploy=true`), `SignatureDumper` 빌드, C# 321/321, Python 53/53, `check_docs.py`, `bump_version.py --check`, `check_hook_targets.py` 통과 후 단일 커밋·태그·푸시·릴리스 배포. 인게임 실기는 미실행.
+- **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 실기 검증 전 현상 유지.
