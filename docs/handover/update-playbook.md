@@ -32,7 +32,8 @@
 5. **빌드 & 런타임 검증:**
    - `dotnet build -c Release` (경고 0 / 오류 0) → `Get-FileHash "<GameDir>Mods\DEFLATE custom chart.dll"`과 `Latest.log`의 `SHA256 Hash:` 일치 확인.
    - 로그에서 `[GameCompat] … → 일치`, `[SafePatcher] … 실패 0`, `[커스텀 곡 라이브러리] hwa/ 스캔 완료` 확인.
-   - **무인 스모크 테스트(권장):** `<GameDir>savecustomkey\config.txt`를 백업 → 맨 끝에 `SmokeTest=1` 추가 → Steam 경유 실행 → 타이틀에 로그인 메뉴가 뜨면 `Offline mode` 선택 → `Latest.log`에서 `[SmokeTest] PASS` 확인(줄 끝이 `훅 실패 0`인지도 확인 — 아니면 PASS여도 해당 훅 기능이 빠진 상태) → **config.txt 원복**. v1.1.85부터 켜져 있는 동안 게임 전체가 소리 없이 돕니다. 메뉴 선택 후 약 25초면 판정이 나옵니다([rationale-and-design.md](rationale-and-design.md) §3-⑥, [dead-ends.md](dead-ends.md) §5-18). 테스트 중에는 게임을 조작하지 마세요(사용자 입력이 끼면 로딩 씬 경로로 진입해 점검이 건너뛰어집니다).
+   - **무인 스모크 테스트(권장):** `python tools/smoke/run.py --dll "<시험할 DLL>"` (약 2분, 무음, 종료 코드 `0` = 통과). 타이틀의 `Offline mode`를 점검용 도우미 모드가 대신 고르고, 끝나면 게임을 끄고 `config.txt`·`Mods\`를 되돌린다(2026-12-26 v1.4.2로 확인).
+   - **손으로 돌릴 때:** `<GameDir>savecustomkey\config.txt`를 백업 → 맨 끝에 `SmokeTest=1` 추가 → Steam 경유 실행 → 타이틀에 로그인 메뉴가 뜨면 `Offline mode` 선택 → `Latest.log`에서 `[SmokeTest] PASS` 확인(줄 끝이 `훅 실패 0`인지도 확인 — 아니면 PASS여도 해당 훅 기능이 빠진 상태) → **config.txt 원복**. v1.1.85부터 켜져 있는 동안 게임 전체가 소리 없이 돕니다. 메뉴 선택 후 약 25초면 판정이 나옵니다([rationale-and-design.md](rationale-and-design.md) §3-⑥, [dead-ends.md](dead-ends.md) §5-18). 테스트 중에는 게임을 조작하지 마세요(사용자 입력이 끼면 로딩 씬 경로로 진입해 점검이 건너뛰어집니다).
    - **수동 게임플레이 체크리스트:** 곡 선택 화면에 커스텀 곡 표시(`[곡 목록 주입 완료]`) → 커서 이동 시 커버/BGM·BGA 프리뷰 → 플레이 진입 시 로딩 UI 메타데이터(`[로딩 씬 커스텀 UI 주입]`) → `[HwaAssetManager] 컨텍스트 전환` → 인게임 `[★ HWA BMS 노트 주입 ★]` 레인별 로그와 실제 노트/라인바 → 결과 화면.
 
 ---
