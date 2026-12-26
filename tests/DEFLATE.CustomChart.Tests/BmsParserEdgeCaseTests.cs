@@ -567,5 +567,17 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0.0, (double)calcMethod.Invoke(parser, new object[] { 3840.0, nanPreStop }));
             Assert.Equal(0.0, (double)calcMethod.Invoke(parser, new object[] { 3840.0, infPreStop }));
         }
+
+        [Fact]
+        public void 직접_Parse_호출에서도_NFD_WAV_파일명의_BGM_오브젝트를_인식해_제외한다()
+        {
+            // "음악"의 NFD(조합용 자모) 표기 — TextDecoder를 거치지 않고 Parse()를 직접 부를 때도 NFC BgmFileName과 매칭되어야 함
+            string nfdMusic = "\u110B\u1173\u11B7\u110B\u1161\u11A8.wav";
+            var parser = new BmsParser { BgmFileName = @"C:\hwa\곡\음악.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV01 hihat_1.wav", $"#WAV02 {nfdMusic}", "#00021:02", "#00116:01"));
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal("16", note.Channel);
+            Assert.Equal(1, chart.BgmObjectCount);
+        }
     }
 }

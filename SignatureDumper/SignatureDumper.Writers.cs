@@ -158,8 +158,16 @@ namespace SignatureDumper
             writer.WriteLine(trailingBlankLine ? "    }\n" : "    }");
         }
 
+        private static readonly HashSet<string> WindowsReservedDeviceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+            "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+            "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        };
+
         private string SanitizeFileName(string fileName)
         {
+            if (string.IsNullOrEmpty(fileName)) return "_";
             var sb = new StringBuilder(fileName.Length);
             foreach (char c in fileName)
             {
@@ -172,7 +180,11 @@ namespace SignatureDumper
                     sb.Append(c);
                 }
             }
-            return sb.ToString();
+            string cleaned = sb.ToString().TrimEnd('.', ' ');
+            if (cleaned.Length == 0) return "_";
+            int dot = cleaned.IndexOf('.');
+            string stem = dot >= 0 ? cleaned.Substring(0, dot) : cleaned;
+            return WindowsReservedDeviceNames.Contains(stem) ? "_" + cleaned : cleaned;
         }
 
         private void WriteCSharpSignatures(string filePath, string asmName, List<TypeSignatureInfo> infos)
@@ -233,7 +245,7 @@ namespace SignatureDumper
                 writer.WriteLine("--------------------------------------------------------------------------");
                 foreach (var info in infos)
                 {
-                    writer.WriteLine($"[{info.Kind.ToUpper(),-9}] {info.FullName}");
+                    writer.WriteLine($"[{info.Kind.ToUpperInvariant(),-9}] {info.FullName}");
                 }
             }
         }

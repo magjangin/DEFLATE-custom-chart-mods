@@ -118,6 +118,18 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(3, Parse("이지: 3", "노말: 5").EasyLevel);
         }
 
+        [Theory]
+        [InlineData("-5")]
+        [InlineData(" -12")]
+        [InlineData("★-3")]
+        public void 음수_난이도는_양수로_오인하지_않고_거부한다(string value)
+        {
+            Assert.False(SongInfoParser.TryParseLevel(value, out _));
+            var info = Parse("hard = " + value);
+            Assert.Null(info.HardLevel);
+            Assert.Single(info.UnreadableLevels);
+        }
+
         [Fact]
         public void 난이도별_차트_파일명_지정을_파싱한다()
         {
@@ -406,10 +418,20 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData(@"H:\hwa\a%41b\music.ogg", "file:///H:/hwa/a%2541b/music.ogg")]
         [InlineData(@"H:\hwa\곡 #1\100%?.ogg", "file:///H:/hwa/%EA%B3%A1%20%231/100%25%3F.ogg")]
         [InlineData(@"\\server\share\a%41b\bga.mp4", "file://server/share/a%2541b/bga.mp4")]
+        [InlineData(@"\\?\H:\hwa\song\music.ogg", "file:///H:/hwa/song/music.ogg")]
+        [InlineData(@"\\?\UNC\server\share\song\bga.mp4", "file://server/share/song/bga.mp4")]
         public void BuildFileUri는_경로의_퍼센트_조각을_풀지_않는다(string path, string expected)
         {
             if (!OperatingSystem.IsWindows()) return; // 드라이브·UNC 경로 해석은 윈도우에서만 같다
             Assert.Equal(expected, SongAssetRules.BuildFileUri(path));
+        }
+
+        [Fact]
+        public void BuildFileUri는_구분자만_있는_빈_경로를_거부한다()
+        {
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri("//"));
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri("///"));
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri(@"\\"));
         }
 
         [Fact]

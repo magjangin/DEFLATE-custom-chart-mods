@@ -224,6 +224,10 @@ namespace DEFLATE_custom_chart.Core
             int i = 0;
             while (i < val.Length && !char.IsDigit(val[i])) i++;
             int start = i;
+            if (start > 0 && val[start - 1] == '-' && (start == 1 || char.IsWhiteSpace(val[start - 2]) || val[start - 2] == '★'))
+            {
+                return false;
+            }
             while (i < val.Length && char.IsDigit(val[i])) i++;
             return i > start && int.TryParse(val.AsSpan(start, i - start), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out level);
         }

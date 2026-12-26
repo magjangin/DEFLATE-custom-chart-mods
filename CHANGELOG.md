@@ -6,6 +6,25 @@
 
 - **빌드:** `-p:SkipDeploy=true`로 빌드하면 게임 폴더의 `Mods`에 복사하지 않습니다(검증 빌드가 설치본을 덮어쓰지 않게). 모드 동작은 그대로라 새 릴리스는 없습니다.
 
+## [1.4.2] - 2026-12-26
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 10회차 심층 풀코스 — 확장 경로 URI·음수 난이도·NFD BGM 인식·덤퍼 안전성 보강
+- **`Core/SongAssetRules.cs` (`BuildFileUri`):** Windows 확장 길이 경로(`\\?\C:\…`, `\\?\UNC\…`, `\\.\…`)가 `file://?/…` 형태의 잘못된 URI로 변환되던 결함을 수정하고, 구분자만 있는 빈 경로(`//`, `\\`)는 빈 문자열을 반환하도록 가드했습니다.
+- **`Core/Bms/BmsParser.Timeline.cs` (`HandleBgmObjects`):** `TextDecoder`를 거치지 않고 `BmsParser.Parse()`를 직접 호출할 때도 `#WAV` 파일명의 자모 분리(NFD) 표기가 NFC `BgmFileName`과 동일하게 매칭되도록 `TextNormalizer.Compose`를 적용했습니다.
+- **`Core/SongInfoParser.cs` (`TryParseLevel`):** `hard = -5`, `hard = ★-3` 같은 단독 음수 난이도 표기가 `-`를 건너뛰어 양수(`5`, `3`)로 오인되던 결함을 수정해 읽을 수 없는 난이도로 거부하도록 했습니다.
+- **`SignatureDumper/Program.cs` (`AnalyzeMultiplayer`):** 정규식에 `RegexOptions.CultureInvariant` 및 5초 타임아웃(`RegexMatchTimeoutException` 예외 처리)을 추가했습니다.
+- **`SignatureDumper/SignatureDumper.Writers.cs` (`SanitizeFileName`, `WriteSummaryText`):** Windows 예약 장치명(`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1..9`, `LPT1..9`), 끝 점/공백, 빈 파일명 안전 처리를 추가하고 `ToUpper()`를 `ToUpperInvariant()`로 교체했습니다.
+- **문서 동기화 (`README*.md`):** 4개 언어 README의 C# 단위 테스트 수(`321` → `328`)를 현행화했습니다.
+
+### 테스트 & 품질
+- `dotnet build -c Release -warnaserror -p:SkipDeploy=true`: 경고 0 / 오류 0.
+- `SignatureDumper` Release 빌드(`-warnaserror`): 경고 0 / 오류 0.
+- `dotnet test tests/DEFLATE.CustomChart.Tests -c Release`: **328/328** 통과(회귀 테스트 7건 추가), 확장 퍼즈 30,000회(4/4) 통과.
+- `python -m unittest discover -s tools -p "test_*.py"`: **53/53** 통과.
+- `python tools/check_hook_targets.py` (`64 OK / 2 SKIP`, 문제 0건) · `python tools/check_docs.py` (242개 링크 유효) · `python tools/bump_version.py --check` 통과. **인게임 실기는 미실행.**
+
 ## [1.4.1] - 2026-12-26
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

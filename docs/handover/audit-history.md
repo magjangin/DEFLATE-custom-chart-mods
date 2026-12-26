@@ -2173,3 +2173,17 @@
 - **9회차(문서화 정합성):** 4개 언어 `README*.md`의 C# 테스트 수(`308` → `321`) 갱신, `AGENTS.md` 실기 상태 문구 정비, `bump_version.py`로 `1.4.1` / 115차 동기화.
 - **10회차(청소·검증·배포):** 빌드(`-warnaserror -p:SkipDeploy=true`), `SignatureDumper` 빌드, C# 321/321, Python 53/53, `check_docs.py`, `bump_version.py --check`, `check_hook_targets.py` 통과 후 단일 커밋·태그·푸시·릴리스 배포. 인게임 실기는 미실행.
 - **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 실기 검증 전 현상 유지.
+
+---
+
+## 125. 116차 심층 감사 기록 (2026-12-26, v1.4.2) — 10회차 심층 풀코스
+
+- **0단계 보호 스캔:** `AGENTS.md`, `CLAUDE.md`, `docs/handover/*`, `git log -n 8`, `git remote -v` 확인. 커밋 대기 중이던 `AGENTS.md` 7행 `현행(v1.4.1)` 괄호 복구분을 유지하고, Do-Not-Touch 구역(BMS 타이밍 공식·`BmsLaneMapper`·의도적 이름 바인딩 훅·`FavControl.PlayAudioWhenReady`·`SafeGenerateStarImages`·`TextNormalizer`·`BlockSave`/`StartUpload`·`IsTrackUnlockedOrFree`·`SmokeTest` v1.3.3 경로·`GameCompat` `27472588`) 무변경.
+- **1회차(파서 경계값):** `Core/SongInfoParser.cs` (`TryParseLevel`)에서 `-5`, `★-3` 같은 단독 음수 난이도가 `-`를 건너뛰어 양수로 오인되던 결함 수정.
+- **2회차(로케일·인코딩 내성):** `Core/Bms/BmsParser.Timeline.cs` (`HandleBgmObjects`)에서 `#WAV` 파일명에도 `TextNormalizer.Compose`를 적용해 `Parse()` 직접 호출 시 NFD/NFC BGM 매칭 일관화. `SignatureDumper/Program.cs` 정규식에 `RegexOptions.CultureInvariant` 및 5초 타임아웃 추가, `SignatureDumper/SignatureDumper.Writers.cs` `ToUpper()` → `ToUpperInvariant()`.
+- **3회차(경로·파일명 안전성):** `Core/SongAssetRules.cs` (`BuildFileUri`)에서 Windows 확장 길이 경로(`\\?\`, `\\?\UNC\`, `\\.\`) 정규화 및 구분자만 있는 빈 경로 차단. `SignatureDumper/SignatureDumper.Writers.cs` (`SanitizeFileName`)에서 Windows 예약 장치명(`CON`, `PRN`, `AUX`, `NUL`, `CONIN$`, `CONOUT$`, `COM1..9`, `LPT1..9`)·끝 점/공백·빈 이름 방어.
+- **4~7회차(수명·업데이트 내성·오프라인 보존·핫패스):** `CustomSongEntry.Assets.cs`, `InGameRhythmHooks*.cs`, `AssetManagerHooks.cs`, `NoteHooks.cs`, `SafePatcher.cs`, `Decompiled/`(`GameData`/`GameDataCloudSync`) 전수 대조 및 `check_hook_targets.py --verbose`(`64 OK / 2 SKIP`, 문제 0건) 확인. 추가 변경 불필요.
+- **8회차(테스트 보강·검증):** `BmsParserEdgeCaseTests`(+1), `SongInfoAndEdgeCaseTests`(+6) 회귀 테스트 7건 추가. C# **328/328**, 확장 퍼즈 30,000회(4/4), Python **53/53**, 모드·`SignatureDumper` Release 빌드(`-warnaserror`) 경고 0/오류 0.
+- **9회차(문서·위생 동기화):** 4개 언어 `README*.md`의 C# 테스트 수(`321` → `328`) 동기화, `AGENTS.md` 실기 상태 문구 정비, `bump_version.py`로 `1.4.2` / 116차 동기화.
+- **10회차(최종 빌드·버전 업·커밋·푸시·릴리즈):** `bump_version.py --check`, `check_docs.py`, `test_repo_hygiene.py` 통과 확인 후 단일 커밋·태그·푸시·GitHub Release 진행. 인게임 실기는 미실행.
+- **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 실기 검증 전 현상 유지.

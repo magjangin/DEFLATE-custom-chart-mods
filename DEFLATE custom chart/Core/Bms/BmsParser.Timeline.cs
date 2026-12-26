@@ -468,7 +468,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             HashSet<string> bgmKeys = null;
             foreach (var kv in chart.Header.WavTable)
             {
-                if (string.Equals(FileStem(kv.Value), bgmStem, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(FileStem(TextNormalizer.Compose(kv.Value)), bgmStem, StringComparison.OrdinalIgnoreCase))
                 {
                     (bgmKeys ??= new HashSet<string>(StringComparer.Ordinal)).Add(kv.Key);
                 }

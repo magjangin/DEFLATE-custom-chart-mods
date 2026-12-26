@@ -111,7 +111,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 游戏安装路径只通过 `.csproj` 中的一个 `GameDir` 属性指定（默认值 `H:\steam\steamapps\common\DEFLATE\`）。如果路径不同，请用 `dotnet build -p:GameDir=<游戏文件夹>\` 覆盖。
 - 引用的 DLL 取自 `MelonLoader/Il2CppAssemblies/`。该文件夹只有在安装（或升级）MelonLoader 后**运行一次游戏**才会生成。
 - 构建完成后，`DeployToMods` 目标会将 DLL 复制到 `<GameDir>Mods\`。
-- 单元测试（无需游戏）：`dotnet test tests/DEFLATE.CustomChart.Tests`（**321 个**）以及 Python 工具的单元测试（`python -m unittest discover -s tools -p "test_*.py"`，**53 个**）。GitHub Actions 会在每个 PR 上运行这两套测试、`SignatureDumper` 构建、`tools/*.py` 语法检查、文档链接检查（`check_docs.py`）和版本标记检查；`tools/release.ps1` 会在构建前一并执行版本·文档标记一致性检查（`python tools/bump_version.py --check`）、C#/Python 单元测试、`check_hook_targets.py` 比对（存在 `Decompiled/` 时）以及 `SignatureDumper` 构建。
+- 单元测试（无需游戏）：`dotnet test tests/DEFLATE.CustomChart.Tests`（**328 个**）以及 Python 工具的单元测试（`python -m unittest discover -s tools -p "test_*.py"`，**53 个**）。GitHub Actions 会在每个 PR 上运行这两套测试、`SignatureDumper` 构建、`tools/*.py` 语法检查、文档链接检查（`check_docs.py`）和版本标记检查；`tools/release.ps1` 会在构建前一并执行版本·文档标记一致性检查（`python tools/bump_version.py --check`）、C#/Python 单元测试、`check_hook_targets.py` 比对（存在 `Decompiled/` 时）以及 `SignatureDumper` 构建。
 - 预先检查游戏更新后 Hook 是否会失效：用 SignatureDumper 重新生成 `Decompiled/`，然后运行 `python tools/check_hook_targets.py`（如果忘记重新转储，导致转储与当前游戏程序集不一致，会以 `STALE_DUMP` 停止）。
 
 ## 发布

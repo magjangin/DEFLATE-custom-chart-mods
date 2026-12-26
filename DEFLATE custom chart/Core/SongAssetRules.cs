@@ -78,8 +78,17 @@ namespace DEFLATE_custom_chart.Core
             catch { full = filePath; }
 
             string normalized = full.Replace('\\', '/');
+            if (normalized.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase))
+            {
+                normalized = "//" + normalized.Substring(8);
+            }
+            else if (normalized.StartsWith("//?/", StringComparison.Ordinal) || normalized.StartsWith("//./", StringComparison.Ordinal))
+            {
+                normalized = normalized.Substring(4);
+            }
             bool isUnc = normalized.StartsWith("//", StringComparison.Ordinal);
             string[] segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length == 0) return string.Empty;
             var builder = new System.Text.StringBuilder(isUnc ? "file:/" : "file://", normalized.Length + 16);
             for (int i = 0; i < segments.Length; i++)
             {

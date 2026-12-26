@@ -82,7 +82,8 @@ namespace SignatureDumper
 
             var combinedPattern = new Regex(
                 $@"\b({string.Join("|", MultiplayerKeywords)})\b",
-                RegexOptions.IgnoreCase | RegexOptions.Compiled);
+                RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant,
+                TimeSpan.FromSeconds(5));
 
             int matchCount = 0;
             var matchedInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -97,13 +98,20 @@ namespace SignatureDumper
                     continue;
                 }
                 matchedInFile.Clear();
-                foreach (Match m in combinedPattern.Matches(content))
+                try
                 {
-                    if (matchedInFile.Add(m.Value))
+                    foreach (Match m in combinedPattern.Matches(content))
                     {
-                        Console.WriteLine($"  [Match] {Path.GetFileName(file)} -> '{m.Value}'");
-                        matchCount++;
+                        if (matchedInFile.Add(m.Value))
+                        {
+                            Console.WriteLine($"  [Match] {Path.GetFileName(file)} -> '{m.Value}'");
+                            matchCount++;
+                        }
                     }
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    Console.WriteLine($"  [Skip] {Path.GetFileName(file)}: regex match timed out");
                 }
             }
 
