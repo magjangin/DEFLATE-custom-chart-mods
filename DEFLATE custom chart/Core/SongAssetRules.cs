@@ -73,6 +73,7 @@ namespace DEFLATE_custom_chart.Core
         public static string BuildFileUri(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
+            if (string.IsNullOrWhiteSpace(filePath.Trim('\\', '/'))) return string.Empty;
             string full;
             try { full = Path.GetFullPath(filePath); }
             catch { full = filePath; }
