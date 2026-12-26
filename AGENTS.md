@@ -4,7 +4,7 @@
 - **기준 환경:** 게임 **`1.2`** / Build ID **`27472588`** (`GameAssembly.dll` 2026-12-18) · Unity `2022.3.62f2 (7670c08855a9)` (Il2Cpp x64) · MelonLoader **v0.7.3 Open-Beta** (`net6`, `hostfxr`)
   - **업데이트 대응 완료 (2026-12-19):** 이전 기준은 Build `26402105`(2026-11-06). Build **`27472588`**(`GameAssembly.dll` 2026-12-18, `31,737,856` bytes)로 업데이트된 뒤 게임을 1회 실행해 `MelonLoader/Il2CppAssemblies/`를 재생성(2026-12-19, 819타입)하고 `SignatureDumper` 재덤프 → `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0) → `GameCompat.cs` 기준을 `27472588`로 갱신했다. ISIL 사전 분석으로 `GameDataCloudSync.StartUpload` 우회 경로를 차단(v1.3.2)했고, `FavControl.PlayAudioWhenReady`가 3인자(`+requestVersion`)로 확장된 것을 확인했다.
 
-- **실기 확인 상태 (2026-12-21):** 직전 **v1.3.3**을 Build `27472588` 게임에서 돌려 **무인 스모크 테스트 PASS**(곡 목록 UI `FavControl.SelectItem` → 플레이 버튼 `GotoGameplayScene` → 로딩 씬 → 인게임, BMS 552노트 = 게임 552, 라인바 296, 커스텀 BGM 재생·BGA OK, 훅 실패 0). `[GameCompat] 일치`, `[SafePatcher] 성공 54 / 건너뜀 12(설정 가드) / 실패 0`. v1.3.2는 사용자가 커스텀 곡을 직접 골라 끝까지 플레이해 확인했다. 현행(v1.4.0)은 오프라인 빌드·단위 테스트·훅 대조 검증 완료(인게임 실기 미실행). 스모크를 돌릴 때는 타이틀 로그인 메뉴에서 사람이 `Offline mode`를 골라야 한다([update-playbook.md](docs/handover/update-playbook.md) 5단계).
+- **실기 확인 상태 (2026-12-21):** 직전 **v1.3.3**을 Build `27472588` 게임에서 돌려 **무인 스모크 테스트 PASS**(곡 목록 UI `FavControl.SelectItem` → 플레이 버튼 `GotoGameplayScene` → 로딩 씬 → 인게임, BMS 552노트 = 게임 552, 라인바 296, 커스텀 BGM 재생·BGA OK, 훅 실패 0). `[GameCompat] 일치`, `[SafePatcher] 성공 54 / 건너뜀 12(설정 가드) / 실패 0`. v1.3.2는 사용자가 커스텀 곡을 직접 골라 끝까지 플레이해 확인했다. 현행(v1.4.0)은 오프라인 빌드·단위 테스트·훅 대조를 마쳤고, 2026-12-26에 게임을 켜서 `[GameCompat] 일치`, 훅 성공 54 / 건너뜀 12 / 실패 0, 커스텀 곡 스캔까지 확인했다(곡 플레이는 미확인). 스모크를 돌릴 때는 타이틀 로그인 메뉴에서 사람이 `Offline mode`를 골라야 한다([update-playbook.md](docs/handover/update-playbook.md) 5단계).
 
 ---
 
