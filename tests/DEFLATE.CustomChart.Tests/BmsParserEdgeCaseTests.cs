@@ -496,5 +496,42 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(3602.0, note.TimeSeconds, 4);
             Assert.Contains(chart.Warnings, w => w.Contains("#00009") && w.Contains("상한"));
         }
+
+        [Fact]
+        public void 잘못된_3자리_BPM_STOP_정의는_유효한_2자리_채널폭_해석을_오염시키지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV001 hihat_1.wav",
+                "#BPM01 240",
+                "#BPM001 NaN",
+                "#STOP01 96",
+                "#STOP001 0",
+                "#00008:000001", // 2/3마디에서 240 BPM → 1마디 시작 5/3초
+                "#00109:000100", // 1/3마디에서 240 BPM으로 반 마디(0.5초) 정지
+                "#00216:001");
+
+            Assert.Equal(3, chart.Header.NoteValueWidth);
+            Assert.Equal(5.0 / 3.0 + 1.5, Assert.Single(chart.Notes).TimeSeconds, 4);
+            Assert.Contains(chart.Warnings, w => w.Contains("#BPM001"));
+            Assert.Contains(chart.Warnings, w => w.Contains("#STOP001"));
+        }
+
+        [Fact]
+        public void 무한대로_넘치는_STOP_정지_시간은_0초가_아니라_상한으로_제한된다()
+        {
+            var chart = Parse(
+                "#BPM 0.1",
+                "#STOP01 1e308",
+                "#WAV01 hihat.wav",
+                "#00009:01",
+                "#00116:01");
+
+            var stop = Assert.Single(chart.StopEvents);
+            Assert.Equal(3600.0, stop.DurationSeconds, 6);
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal(6000.0, note.TimeSeconds, 4);
+            Assert.Contains(chart.Warnings, w => w.Contains("#00009") && w.Contains("Infinity") && w.Contains("상한"));
+        }
     }
 }

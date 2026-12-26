@@ -151,13 +151,14 @@ namespace DEFLATE_custom_chart.Core.Bms
                     double preStopTime = prevTime;
                     // STOP 계산: 192 = 1마디 정지 = 4박 정지 = 240 / bpm 초
                     double stopSec = (anchor.StopValue.Value / 192.0) * (240.0 / safeBpm);
-                    if (!double.IsFinite(stopSec) || stopSec < 0.0)
+                    if (double.IsNaN(stopSec) || stopSec < 0.0)
                     {
                         stopSec = 0.0;
                     }
-                    else if (stopSec > MaxStopDurationSeconds)
+                    else if (double.IsPositiveInfinity(stopSec) || stopSec > MaxStopDurationSeconds)
                     {
-                        chart.Warnings.Add($"#{anchor.Measure:D3}09: 정지 시간 {stopSec.ToString("G6", CultureInfo.InvariantCulture)}초가 상한({MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초)을 넘어 {MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초로 제한됨");
+                        string rawDesc = double.IsFinite(stopSec) ? stopSec.ToString("G6", CultureInfo.InvariantCulture) : "Infinity";
+                        chart.Warnings.Add($"#{anchor.Measure:D3}09: 정지 시간 {rawDesc}초가 상한({MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초)을 넘어 {MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초로 제한됨");
                         stopSec = MaxStopDurationSeconds;
                     }
                     int stopOrder = eventOrder++;

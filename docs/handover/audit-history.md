@@ -2147,3 +2147,15 @@
 - **6회차(훅 예외 격리·오프라인 보존):** `RhythmGameController.Start` `Prefix`와 `MainTrackList.GotoSceneData` `Postfix`에 `try/catch` 격리 추가. `BlockSave`·`GameDataCloudSync.StartUpload`·`IsTrackUnlockedOrFree` 정상 확인.
 - **7~9회차(테스트·문서·청소·빌드):** `BmsParserEdgeCaseTests` 회귀 테스트 6건 추가(Theory 5 + Fact 1). 임시/백업 파일 0개. `dotnet build -c Release -warnaserror -p:SkipDeploy=true` 경고 0/오류 0, C# **314/314**, Python **53/53**, 훅 대조 `64 OK / 2 SKIP`.
 - **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목은 실기 검증 전 Do-Not-Touch로 분리 유지. 인게임 실기는 미실행.
+
+---
+
+## 123. 114차 심층 감사 기록 (2026-12-26, v1.4.0) — 10회차 풀코스: 마이크로 피드백·세대 가드·파서 경계값
+
+- **1회차(0단계 보호 스캔):** `AGENTS.md`·`dead-ends.md`·`git log` 확인. Do-Not-Touch 구역(타이밍 공식·`BmsLaneMapper`·의도적 이름 바인딩 훅 `EnsureAudioSourceBound`/`SetSelected`·`SafeGenerateStarImages`·`TextNormalizer`·`BlockSave`/`StartUpload`·`GameCompat` `27472588`) 무변경.
+- **2~4회차(BMS 파서·수명주기·내성):**
+  - `Core/Bms/BmsParser.Header.cs`: `#BPMxx`/`#STOPxx` 키 폭(`BpmKeyWidths`/`StopKeyWidths`) 기록을 숫자 유효성 검사 통과 후로 이동해 무효 3자리 정의가 2자리 `08`/`09` 채널폭 해석을 오염시키지 않도록 수정.
+  - `Core/Bms/BmsParser.Timeline.cs`: `stopSec`가 `+Infinity`로 넘치는 극대 정지(`#STOP01 1e308`)를 `0초` 대신 경고와 함께 상한(`3600.0초`)으로 제한(`NaN`/음수는 `0초`).
+  - `Core/CustomSongEntry.Assets.cs`: `LoadBgmCoroutine`의 중복 대기 루프에 `waitGen = _loadGeneration` 세대 가드 추가.
+- **5회차(마이크로 피드백):** `Hooks/HUDHooks.cs`에 `ResetLogCache()`를 추가하고 `Hooks/SongListHooks.cs`의 곡 목록 진입(`MainTrackList.Start`)에서 호출해 상세 로그 중복 억제 상태가 잔류하지 않도록 보강.
+- **6~10회차(테스트·빌드·문서·릴리즈):** `BmsParserEdgeCaseTests` 회귀 테스트 2건 추가. `bump_version.py`로 `1.4.0` / 114차 일괄 갱신 후 검증·배포 진행. 인게임 실기는 미실행.

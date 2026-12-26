@@ -115,12 +115,18 @@ namespace DEFLATE_custom_chart.Core
             // 이미 다른 곳에서 로딩 중이면 그 결과를 기다렸다가 동일하게 적용/콜백한다. (고주사율 환경 대응 10초 + 3000프레임 가드)
             if (_isBgmLoading)
             {
+                int waitGen = _loadGeneration;
                 float startTime = Time.realtimeSinceStartup;
                 int waitFrames = 0;
-                while (_isBgmLoading && (Time.realtimeSinceStartup - startTime) < 10.0f && waitFrames < 3000)
+                while (_isBgmLoading && waitGen == _loadGeneration && (Time.realtimeSinceStartup - startTime) < 10.0f && waitFrames < 3000)
                 {
                     waitFrames++;
                     yield return null;
+                }
+                if (waitGen != _loadGeneration)
+                {
+                    InvokeFailedSafely(onFailed);
+                    yield break;
                 }
                 if (BgmClip != null) ApplyLoadedBgm(targetAudioSource, forcePlay, onLoaded, fromCache: true);
                 else InvokeFailedSafely(onFailed);

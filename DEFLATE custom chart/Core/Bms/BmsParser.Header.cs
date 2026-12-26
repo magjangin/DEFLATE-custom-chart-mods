@@ -187,9 +187,9 @@ namespace DEFLATE_custom_chart.Core.Bms
                     // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
                     if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr))
                     {
-                        diagnostics.StopKeyWidths.Add(RawKeyLength(line, 5));
                         if (TryParseBmsDouble(stopStr, out double exStop) && double.IsFinite(exStop) && exStop > 0)
                         {
+                            diagnostics.StopKeyWidths.Add(RawKeyLength(line, 5));
                             chart.Header.StopTable[stopKey] = exStop;
                         }
                         else
@@ -225,9 +225,9 @@ namespace DEFLATE_custom_chart.Core.Bms
                 // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
                 if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr))
                 {
-                    diagnostics.BpmKeyWidths.Add(RawKeyLength(line, 4));
                     if (TryParseBmsFloat(bpmStr, out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
                     {
+                        diagnostics.BpmKeyWidths.Add(RawKeyLength(line, 4));
                         chart.Header.BpmTable[bpmKey] = exBpm;
                     }
                     else

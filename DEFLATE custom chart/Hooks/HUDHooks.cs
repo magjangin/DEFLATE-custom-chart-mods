@@ -16,6 +16,8 @@ namespace DEFLATE_custom_chart.Hooks
     // =============================================================================
     public static class HUDHooks
     {
+        public static void ResetLogCache() => HUDControl_RefreshSongMetaUI_Patch.ResetLogCache();
+
         [HarmonyPatch(typeof(HUDControl), nameof(HUDControl.RefreshSongMetaUI))]
         public static class HUDControl_RefreshSongMetaUI_Patch
         {
@@ -24,6 +26,12 @@ namespace DEFLATE_custom_chart.Hooks
 
             private static string _lastCoverName;
             private static string _lastTitle;
+
+            public static void ResetLogCache()
+            {
+                _lastCoverName = null;
+                _lastTitle = null;
+            }
 
             // 원본 인자(bool forceUpdate)는 쓰지 않으므로 선언하지 않는다.
             public static void Postfix(HUDControl __instance)

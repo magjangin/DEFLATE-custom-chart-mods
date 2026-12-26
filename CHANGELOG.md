@@ -6,6 +6,21 @@
 
 - **빌드:** `-p:SkipDeploy=true`로 빌드하면 게임 폴더의 `Mods`에 복사하지 않습니다(검증 빌드가 설치본을 덮어쓰지 않게). 모드 동작은 그대로라 새 릴리스는 없습니다.
 
+## [1.4.0] - 2026-12-26
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.
+
+### 10회차 풀코스 — BGM 대기 세대 가드·HUD 로그 캐시 리셋·파서 경계값 보강
+- **`Core/CustomSongEntry.Assets.cs` (`LoadBgmCoroutine`):** 이미 로딩 중인 BGM을 기다리는 대기 코루틴에도 `_loadGeneration` 세대 가드를 추가해, 대기 중 `ResetLoadedAssets()`가 호출된 뒤 새 클립이나 실패 콜백이 어긋나게 적용되는 경합 조건을 차단했습니다.
+- **`Hooks/HUDHooks.cs` / `Hooks/SongListHooks.cs`:** 곡 목록 진입 시 `HUDHooks.ResetLogCache()`를 호출해 상세 로그 모드(`LogLevel >= 1`)에서 곡 재진입 시 이전 곡의 HUD 중복 억제 상태가 잔류하지 않도록 보강했습니다.
+- **`Core/Bms/BmsParser.Header.cs`:** `#BPM001 NaN`·`#STOP001 0` 같은 무효 정의 줄이 `diagnostics.BpmKeyWidths`/`StopKeyWidths`에 기록되지 않도록 유효성 검사 통과 후에만 추가하도록 수정했습니다(3자리 `#WAV001` 차트에서 유효한 2자리 `08`/`09` 채널폭 해석 보호).
+- **`Core/Bms/BmsParser.Timeline.cs` (`BuildBpmTimeline`):** `#STOP01 1e308`처럼 `stopSec`가 `+Infinity`로 넘치는 극대 정지 값이 `0초`로 무음 축소되지 않고 경고와 함께 상한(`3600.0초`)으로 제한되도록 수정했습니다.
+
+### 테스트 & 품질
+- `dotnet test tests/DEFLATE.CustomChart.Tests -c Release`: **316/316** 통과(회귀 테스트 2건 추가).
+- `dotnet build -c Release -warnaserror -p:SkipDeploy=true`: 경고 0 / 오류 0.
+- `python tools/check_hook_targets.py` (`64 OK / 2 SKIP`, 문제 0건) · `python -m unittest discover -s tools -p "test_*.py"` (**53/53**) · `python tools/check_docs.py` (242개 링크 유효) · `python tools/bump_version.py --check` 통과. **인게임 실기는 미실행.**
+
 ## [1.3.8] - 2026-12-24
 
 > **게임에서 확인 (2026-12-25):** 부팅, 훅 성공 54·실패 0, 곡 목록 주입까지. 타이틀의 `Offline mode`는 사람이 눌러야 해서 곡 플레이는 확인하지 않음.
