@@ -68,6 +68,22 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("본제", info.Title);
         }
 
+        [Theory]
+        [InlineData("원곡 아티스트")]
+        [InlineData("Original Artist")]
+        [InlineData("자켓 아티스트")]
+        [InlineData("Jacket Artist")]
+        [InlineData("원곡 제목")]
+        [InlineData("Original Title")]
+        [InlineData("Album Title")]
+        [InlineData("앨범 제목")]
+        public void 다른_작품의_크레딧은_곡_제목과_아티스트를_덮어쓰지_않는다(string otherKey)
+        {
+            var info = Parse("title : A", "artist : B", otherKey + " : C");
+            Assert.Equal("A", info.Title);
+            Assert.Equal("B", info.Artist);
+        }
+
         [Fact]
         public void 앨범_아티스트는_곡_아티스트와_앨범을_덮어쓰지_않는다()
         {

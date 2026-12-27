@@ -51,6 +51,32 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Empty(result.UnreadableLines);
         }
 
+        [Theory]
+        [InlineData("켬", true)]
+        [InlineData("사용", true)]
+        [InlineData("활성", true)]
+        [InlineData("예", true)]
+        [InlineData("开", true)]
+        [InlineData("启用", true)]
+        [InlineData("有効", true)]
+        [InlineData("t", true)]
+        [InlineData("끔", false)]
+        [InlineData("사용안함", false)]
+        [InlineData("사용 안 함", false)]
+        [InlineData("미사용", false)]
+        [InlineData("아니오", false)]
+        [InlineData("关", false)]
+        [InlineData("禁用", false)]
+        [InlineData("無効", false)]
+        [InlineData("f", false)]
+        public void 다른_모드가_받는_켜짐_꺼짐_낱말을_받아들인다(string raw, bool expected)
+        {
+            var result = ModConfigParser.ParseLines(new[] { "AutoPlay=" + raw, "BlockSave=" + raw });
+            Assert.Empty(result.InvalidValues);
+            Assert.Equal(expected, result.Values.AutoPlay);
+            Assert.Equal(expected, result.Values.BlockSave);
+        }
+
         [Fact]
         public void 수치_뒤의_주석은_값과_범위_조정_기록에_섞이지_않는다()
         {

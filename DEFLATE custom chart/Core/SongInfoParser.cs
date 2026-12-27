@@ -29,6 +29,7 @@ namespace DEFLATE_custom_chart.Core
     /// 키는 대소문자 무시·부분 일치로 판정하되, <b>더 구체적인 키를 먼저</b> 봅니다:
     /// <list type="number">
     /// <item><c>subtitle</c>/<c>부제</c> — 예전에는 "title"을 포함해 <b>제목을 부제로 덮어썼음</b>(v1.1.6 수정).</item>
+    /// <item>원곡·자켓·일러스트 크레딧 — 곡의 제목·아티스트가 아니므로 무시. <c>album title</c>/<c>앨범 제목</c>은 앨범.</item>
     /// <item><c>album artist</c>/<c>앨범 아티스트</c> — 예전에는 "artist"를 포함해 <b>곡 아티스트를 덮어썼음</b>(무시).</item>
     /// <item>BGA·PV·영상 제작자 — "BGA 아티스트"가 아티스트로, "영상 제작자"가 매퍼로 들어가지 않게 아티스트·매퍼보다 먼저.</item>
     /// <item>제목 / 아티스트·작곡 / 앨범 / 매퍼·채보·제작자 / 난이도(easy·ez·이지, normal·nm·노멀·노말, hard·hd·하드).</item>
@@ -100,6 +101,20 @@ namespace DEFLATE_custom_chart.Core
             if ((Has(key, "album") || Has(key, "앨범")) && (Has(key, "artist") || Has(key, "아티스트")))
             {
                 return; // 앨범 아티스트(Various Artists 등)는 곡 아티스트가 아니다.
+            }
+
+            // 원곡·자켓 크레딧도 곡의 제목·아티스트가 아니다. 같은 항목은 마지막 값을 쓰므로 뒤에 적으면 덮어썼다.
+            if (Has(key, "원곡") || Has(key, "original") || Has(key, "자켓") || Has(key, "재킷") || Has(key, "jacket") ||
+                Has(key, "일러스트") || Has(key, "illust"))
+            {
+                return;
+            }
+
+            // "앨범 제목"·"album title"은 곡 제목이 아니라 앨범이다.
+            if ((Has(key, "album") || Has(key, "앨범")) && (Has(key, "title") || Has(key, "제목")))
+            {
+                SetText(ref info.Album, val);
+                return;
             }
 
             bool isBgaKey = Has(key, "bga") || Has(key, "pv") ||
