@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using DEFLATE_custom_chart.Core.Wrapper;
 using Il2Cppdizzylab.castor;
 using MelonLoader;
@@ -33,9 +34,13 @@ namespace DEFLATE_custom_chart.Core
         private const float SelectionHoldSeconds = 3f;
         private const float PlayStartTimeoutSeconds = 30f;
         // 1.2는 실행할 때 타이틀 화면에 로그인 메뉴(Login with dizzylab / Offline mode …)를 띄우고 선택을 기다릴 수 있다.
-        // 그동안 곡 목록 #1(타이틀 배경용)에는 켜진 곡 목록 UI가 없거나 곡 데이터가 로드되지 않는다. 사람이 메뉴를 고를 시간을 준다.
-        // (Intro_ctrl.GoToOfflineMode를 자동 호출하지 않는 이유: 로그인/프로필 내부 동작을 모르는 채로 계정 상태를 바꿀 수 있음)
+        // 그동안 곡 목록 #1(타이틀 배경용)에는 켜진 곡 목록 UI가 없거나 곡 데이터가 로드되지 않는다.
+        // SmokeTest=1일 때만 ChooseOfflineMode가 'Offline mode'를 대신 고르고, 새 목록(#2)을 이 시간까지 기다린다.
         private const float StuckListWaitSeconds = 180f;
+        // 타이틀 연출이 끝나고 로그인 메뉴가 뜰 때까지 두는 여유(그래도 타이틀이면 이 간격으로 다시), 다시 고르는 최대 횟수, 살피는 간격.
+        private const float LoginMenuWaitSeconds = 15f;
+        private const int MaxOfflineAttempts = 3;
+        private const float LoginMenuPollSeconds = 0.5f;
         private const float InGameProbeSeconds = 12f;
         private const float BgmProgressSeconds = 1f;
 
@@ -54,21 +59,27 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>스모크 테스트가 이번 실행에서 커스텀 곡 플레이를 시작시켰는지 (오토플레이 강제 판단용).</summary>
         public static bool IsRunning => Enabled && _playConfirmed;
 
-        private static bool _silenceStarted;
+        private static bool _unattendedStarted;
 
         /// <summary>
-        /// 스모크 테스트는 사람이 듣지 않는 점검이므로 게임 전체를 소리 없이 돌린다(v1.1.85~). 첫 씬이 열릴 때 한 번 시작합니다.
-        /// 게임이 옵션을 적용하며 음량을 되돌릴 수 있어 계속 0으로 맞춥니다. 재생 자체는 그대로라 BGM 진행 판정에는 영향이 없습니다.
-        /// 영상 자체 소리는 <see cref="AudioListener"/>를 거치지 않아 <c>VideoPlayer.Play</c>/<c>Prepare</c> 훅에서 따로 끕니다.
+        /// 첫 씬이 열릴 때 한 번, 사람 손 없이 도는 데 필요한 두 가지를 시작합니다: 게임 전체 음소거와 로그인 메뉴 고르기.
+        /// <c>SmokeTest=0</c>(기본)이면 아무것도 하지 않습니다.
         /// </summary>
-        public static void StartSilence()
+        public static void StartUnattended()
         {
-            if (!Enabled || _silenceStarted) return;
-            _silenceStarted = true;
+            if (!Enabled || _unattendedStarted) return;
+            _unattendedStarted = true;
             MelonLogger.Msg("[SmokeTest] 소리 없이 진행합니다(SmokeTest=1인 동안 게임 전체 음소거).");
             MelonCoroutines.Start(KeepSilent());
+            MelonCoroutines.Start(ChooseOfflineMode());
         }
 
+        /// <summary>
+        /// 스모크 테스트는 사람이 듣지 않는 점검이므로 게임 전체를 소리 없이 돌린다(v1.1.85~).
+        /// 게임이 옵션을 적용하며 음량을 되돌릴 수 있어 계속 0으로 맞춥니다. 재생 자체는 그대로라 BGM 진행 판정에는 영향이 없습니다.
+        /// 영상 자체 소리는 <see cref="AudioListener"/>를 거치지 않아 <c>VideoPlayer.Play</c>/<c>Prepare</c> 훅에서 따로 끕니다.
+        /// 다른 창을 쓰는 동안에도 멈추지 않도록 백그라운드 실행도 함께 켜 둡니다.
+        /// </summary>
         private static IEnumerator KeepSilent()
         {
             while (true)
@@ -76,6 +87,7 @@ namespace DEFLATE_custom_chart.Core
                 try
                 {
                     if (AudioListener.volume != 0f) AudioListener.volume = 0f;
+                    if (!Application.runInBackground) Application.runInBackground = true;
                 }
                 catch (Exception ex)
                 {
@@ -84,6 +96,54 @@ namespace DEFLATE_custom_chart.Core
                 }
                 yield return null;
             }
+        }
+
+        /// <summary>
+        /// 타이틀에 로그인 메뉴가 남아 있으면 "Offline mode" 버튼과 같은 <c>Intro_ctrl.GoToOfflineMode()</c>를 부릅니다.
+        /// 온라인으로 하려던 사용자를 방해하지 않도록 <c>SmokeTest=1</c>일 때만 돌고, 곡 플레이를 시작하면 끝납니다.
+        /// </summary>
+        private static IEnumerator ChooseOfflineMode()
+        {
+            float readySince = -1f;
+            int attempts = 0;
+            while (attempts < MaxOfflineAttempts && !_playConfirmed)
+            {
+                try
+                {
+                    float now = Time.realtimeSinceStartup;
+                    if (!IsTitleReady()) readySince = -1f;
+                    else if (readySince < 0f) readySince = now;
+                    else if (now - readySince >= LoginMenuWaitSeconds)
+                    {
+                        attempts++;
+                        readySince = now;
+                        MelonLogger.Msg($"[SmokeTest] 타이틀에서 Offline mode를 고릅니다({attempts}/{MaxOfflineAttempts}).");
+                        PressOfflineMode();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[SmokeTest] Offline mode를 고르지 못했습니다(메뉴가 떠 있으면 직접 골라 주세요): {ex.GetType().Name}: {ex.Message}");
+                    yield break;
+                }
+                var wait = WaitRealtime(LoginMenuPollSeconds);
+                while (wait.MoveNext()) yield return wait.Current;
+            }
+        }
+
+        // Intro_ctrl을 직접 쓰는 코드는 두 메서드에만 둔다. 게임 업데이트로 타입이 바뀌면 부를 때 예외가 나 위의 catch가 받는다.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsTitleReady()
+        {
+            var intro = UnityEngine.Object.FindObjectOfType<Intro_ctrl>();
+            return intro != null && !intro.isIntroFadePlaying;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void PressOfflineMode()
+        {
+            var intro = UnityEngine.Object.FindObjectOfType<Intro_ctrl>();
+            if (intro != null) intro.GoToOfflineMode();
         }
 
         /// <summary>곡 목록 준비 완료 시 호출. 첫 커스텀 곡을 선택하고 플레이를 시작합니다.</summary>
@@ -139,7 +199,7 @@ namespace DEFLATE_custom_chart.Core
             while (Time.realtimeSinceStartup < until) yield return null;
         }
 
-        /// <summary>사람이 타이틀 메뉴를 고를 때까지 새 곡 목록(세대 교체)을 최대 <see cref="StuckListWaitSeconds"/>초 기다립니다.</summary>
+        /// <summary>타이틀 메뉴에서 넘어갈 때까지 새 곡 목록(세대 교체)을 최대 <see cref="StuckListWaitSeconds"/>초 기다립니다.</summary>
         private static IEnumerator WaitForNewList(int generation)
         {
             float until = Time.realtimeSinceStartup + StuckListWaitSeconds;
@@ -293,7 +353,7 @@ namespace DEFLATE_custom_chart.Core
                 string reason = songListUi == null
                     ? "켜진 곡 목록 UI(FavControl)가 없습니다"
                     : $"곡 목록 UI 항목 {itemCount}개 중 커스텀 곡 블록을 찾지 못했습니다";
-                MelonLogger.Msg($"[SmokeTest] {reason}. 타이틀 화면의 곡 목록일 수 있습니다 → 로그인 메뉴가 떠 있으면 'Offline mode'를 골라 주세요({StuckListWaitSeconds:F0}초 대기).");
+                MelonLogger.Msg($"[SmokeTest] {reason}. 타이틀 화면의 곡 목록일 수 있습니다 → Offline mode를 고른 뒤의 새 목록을 기다립니다({StuckListWaitSeconds:F0}초).");
                 var uiWait = WaitForNewList(generation);
                 while (uiWait.MoveNext()) yield return uiWait.Current;
                 if (generation != _generation) yield break; // 새 목록에서 다시 시작됨

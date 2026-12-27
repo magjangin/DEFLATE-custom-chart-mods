@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 변경
+- **점검용 도우미 모드를 본 모드에 합침 (`Core/SmokeTest.cs`, `tools/smoke`):** `SmokeTest=1`이면 타이틀의 `Offline mode`도 모드가 고릅니다. 전에는 자동 점검 때만 넣는 `zz_smoke_offline.dll`이 이 일을 해서 로그에 모드가 두 개로 보였습니다. `SmokeTest=0`(기본)에서는 아무것도 달라지지 않습니다.
+- **인게임 실기 (2026-12-27 17:57):** `python tools/smoke/run.py --dll …` PASS(1분 20초), `1 Mod loaded`. BMS 552노트 = 게임 552, 라인바 296, 커스텀 BGM·BGA 재생, 훅 성공 54 / 건너뜀 12 / 실패 0.
+
 ## [1.4.5] - 2026-12-27
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.3**.

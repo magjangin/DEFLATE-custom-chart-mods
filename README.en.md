@@ -87,7 +87,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - Reference build: DEFLATE **1.2** (Steam Build `27472588`) · Unity `2022.3.62f2` · MelonLoader **0.7.3**
 - If you see a `[커스텀 차트] … 호출되지 않았습니다` or `주입된 노트 N개 ≠ BMS` warning during play, chart injection has been dropped because of a game update (the original chart is played instead).
 - When the game is updated, a `[GameCompat] … 불일치!` warning appears at the top of `MelonLoader/Latest.log` (a separate warning is also shown if the MelonLoader version differs from the reference). If a Steam update is pending, the `[GameCompat] Steam 업데이트가 대기 중입니다` warning appears first. Then check the `실패` (failed) count in `[SafePatcher] 훅 적용 요약` — only the broken hooks are dropped, and the remaining features keep working.
-- To check everything up to actual gameplay in one go, add `SmokeTest=1` to `config.txt`, launch the game, and check the log for `[SmokeTest] PASS`. If a login menu appears on the title screen, choose `Offline mode` (the test waits until you choose it). After that, do not touch anything for about 30 seconds. When it is done, set it back to `SmokeTest=0`.
+- To check everything up to actual gameplay in one go, add `SmokeTest=1` to `config.txt`, launch the game, and check the log for `[SmokeTest] PASS`. It also chooses `Offline mode` in the title login menu for you (up to v1.4.5 you have to choose it yourself). Do not touch anything for one to two minutes. When it is done, set it back to `SmokeTest=0`.
 - Follow the [update response playbook](docs/handover/update-playbook.md) for the recovery procedure.
 - Launch the game through Steam (launching `DEFLATE.exe` directly may cause an "Another instance is already running" error).
 
@@ -100,7 +100,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 | `NoteSway` | `0` | Note left/right sway effect (`NoteSwayAmplitude` / `NoteSwaySpeed` / `NoteSwayDamping` / `NoteSwayDampingTime`) |
 | `NoteSpeedChaos` | `0` | Vary the fall speed per note/per lane (`NoteSpeedChaosMin` / `NoteSpeedChaosMax` / `NoteSpeedChaosPerLane`) |
 | `LogLevel` | `0` | Log verbosity. `0` summary (one line per song + warnings/errors), `1` detailed (per-lane injection, asset replacement), `2` debug (cursor movement, 10-second progress, lane layout/original chart diagnostics) |
-| `SmokeTest` | `0` | [For development] Right after launch, automatically selects the first custom song, plays it with autoplay, and writes `[SmokeTest] PASS/FAIL` to the log. While it is on, the whole game runs without sound. Turn it on only when checking after a game update, and set it back to 0 when done |
+| `SmokeTest` | `0` | [For development] Automatically chooses `Offline mode` on the title screen, selects the first custom song, plays it with autoplay, and writes `[SmokeTest] PASS/FAIL` to the log. While it is on, the whole game runs without sound. Turn it on only when checking after a game update, and set it back to 0 when done |
 
 > If you misspell a key name (e.g. `NoteSwy=1`), that line is ignored and a `[ModConfig] … 알 수 없는 설정 키` (unknown setting key) warning with a suggestion for a similar key is written to the log. Trailing comments after a value (`AutoPlay=1 # 켜짐`), the `:` separator, quotes, and full-width characters (`＝`/`１`) are read as-is. Lines that cannot be read as `키=값` (key=value), and keys that appear several times with different values (the last value is used), are also logged.
 

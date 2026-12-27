@@ -22,7 +22,7 @@ namespace DEFLATE_custom_chart.Core
         {
             try
             {
-                SmokeTest.StartSilence();
+                SmokeTest.StartUnattended();
             }
             catch (Exception ex)
             {
