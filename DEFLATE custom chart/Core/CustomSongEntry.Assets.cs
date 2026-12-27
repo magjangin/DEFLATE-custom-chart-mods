@@ -22,7 +22,7 @@ namespace DEFLATE_custom_chart.Core
             Texture2D tex = null;
             try
             {
-                byte[] fileData = File.ReadAllBytes(CoverFilePath);
+                byte[] fileData = TextDecoder.ReadAllBytesShared(CoverFilePath);
                 // UI 전용 스프라이트라 밉맵이 필요 없다(밉맵을 만들면 메모리 +33%, 디코딩 시간도 늘어남).
                 tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 if (ImageConversion.LoadImage(tex, fileData))

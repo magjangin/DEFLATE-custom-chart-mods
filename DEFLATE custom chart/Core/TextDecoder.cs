@@ -45,7 +45,7 @@ namespace DEFLATE_custom_chart.Core
         public static string ReadAllText(string path, Preference preference)
         {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
-            byte[] bytes = File.ReadAllBytes(path);
+            byte[] bytes = ReadAllBytesShared(path);
             return Decode(bytes, preference);
         }
 
@@ -53,8 +53,22 @@ namespace DEFLATE_custom_chart.Core
         public static string ReadAllText(string path, Preference preference, out string encodingName)
         {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("파일 경로가 비어 있습니다.", nameof(path));
-            byte[] bytes = File.ReadAllBytes(path);
+            byte[] bytes = ReadAllBytesShared(path);
             return Decode(bytes, preference, out encodingName);
+        }
+
+        /// <summary>
+        /// 곡 파일(채보·이미지·info.txt)을 읽습니다. File.ReadAllBytes는 쓰기 공유를 허용하지 않아, 편집기나 변환기가 파일을 열어 둔 동안
+        /// 곡을 고르면 "다른 프로세스에서 사용 중"으로 실패했습니다. 설정 파일에는 쓰지 마세요: 저장하는 중에 반쯤 읽으면 값이 기본값으로 돌아갑니다.
+        /// </summary>
+        public static byte[] ReadAllBytesShared(string path)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var buffer = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue)))
+            {
+                stream.CopyTo(buffer);
+                return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+            }
         }
 
         public static string[] ReadAllLines(string path, Preference preference)
@@ -65,7 +79,19 @@ namespace DEFLATE_custom_chart.Core
         /// <summary>공유 정적 상태를 바꾸지 않고 줄 단위로 읽는 오버로드 (config.txt·info.txt 로더용).</summary>
         public static string[] ReadAllLines(string path, Preference preference, out string encodingName)
         {
-            string text = ReadAllText(path, preference, out encodingName);
+            return SplitLines(ReadAllText(path, preference, out encodingName));
+        }
+
+        /// <summary>
+        /// config.txt용. 편집기가 저장하는 중이면 일부러 <see cref="IOException"/>을 냅니다 — 반쯤 저장된 파일을 읽으면 아직 안 쓰인 설정이 기본값으로 바뀝니다.
+        /// </summary>
+        public static string[] ReadSettingsLines(string path)
+        {
+            return SplitLines(Decode(File.ReadAllBytes(path), Preference.Korean, out _));
+        }
+
+        private static string[] SplitLines(string text)
+        {
             var lines = new System.Collections.Generic.List<string>();
             using (var reader = new StringReader(text))
             {

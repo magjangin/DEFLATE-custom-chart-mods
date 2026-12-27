@@ -273,6 +273,29 @@ namespace DEFLATE_custom_chart.Tests
             }
         }
 
+        /// <summary>편집기가 쓰기로 열어 둔 곡 파일은 읽고, 설정 파일은 일부러 실패해 이전 값을 지킨다.</summary>
+        [Fact]
+        public void 다른_프로그램이_열어_둔_곡_파일은_읽고_설정_파일은_미룬다()
+        {
+            string path = Path.GetTempFileName();
+            try
+            {
+                File.WriteAllText(path, "a=1\nb=2\n", new UTF8Encoding(false));
+                using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                {
+                    Assert.Equal("a=1\nb=2\n", TextDecoder.ReadAllText(path, TextDecoder.Preference.Chart, out _));
+                    Assert.Equal(new[] { "a=1", "b=2" }, TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
+                    Assert.Equal(8, TextDecoder.ReadAllBytesShared(path).Length);
+                    Assert.Throws<IOException>(() => TextDecoder.ReadSettingsLines(path));
+                }
+                Assert.Equal(new[] { "a=1", "b=2" }, TextDecoder.ReadSettingsLines(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         [Fact]
         public void ReadAllLines는_CR_단독_줄바꿈도_분리한다()
         {
