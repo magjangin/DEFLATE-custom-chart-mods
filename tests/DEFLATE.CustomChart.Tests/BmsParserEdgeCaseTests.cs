@@ -429,6 +429,30 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Single(chart.Notes);
         }
 
+        /// <summary>#STOPxx 줄은 있는데 값이 0이거나 못 읽으면, 번호를 16진 정지값으로 읽어 뒤 노트를 밀지 않는다.</summary>
+        [Theory]
+        [InlineData("#STOPFF 0", "FF")]
+        [InlineData("#STOPff 0.0", "ff")]
+        [InlineData("#STOP01 0", "01")]
+        [InlineData("#STOP30 -96", "30")]
+        [InlineData("#STOP30 abc", "30")]
+        [InlineData("#STOP 0", "01")]
+        public void 값이_0이거나_잘못된_STOP은_번호를_정지값으로_읽지_않는다(string header, string key)
+        {
+            var chart = Parse("#BPM 120", header, "#WAV01 a.wav", "#00209:" + key, "#00516:01");
+
+            Assert.Empty(chart.StopEvents);
+            Assert.Equal(10.0, Assert.Single(chart.Notes).TimeSeconds, 6);
+        }
+
+        [Fact]
+        public void 정의가_없는_STOP_번호는_그대로_16진_정지값으로_읽는다()
+        {
+            var chart = Parse("#BPM 120", "#WAV01 a.wav", "#00209:30", "#00516:01");
+
+            Assert.Equal(10.5, Assert.Single(chart.Notes).TimeSeconds, 6);
+        }
+
         [Fact]
         public void 비정상_확장_BPM과_STOP_헤더는_경고를_남기고_무시된다()
         {

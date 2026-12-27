@@ -194,6 +194,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         }
                         else
                         {
+                            diagnostics.IgnoredStopKeys.Add(stopKey);
                             chart.Warnings.Add($"#STOP{stopKey}: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
                         }
                     }
@@ -208,6 +209,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                     }
                     else if (!string.IsNullOrEmpty(stopStr))
                     {
+                        diagnostics.IgnoredStopKeys.Add("01".PadLeft(noteWidth, '0'));
                         chart.Warnings.Add($"#STOP: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
                     }
                 }
