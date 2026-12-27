@@ -286,7 +286,8 @@ namespace DEFLATE_custom_chart.Tests
                     Assert.Equal("a=1\nb=2\n", TextDecoder.ReadAllText(path, TextDecoder.Preference.Chart, out _));
                     Assert.Equal(new[] { "a=1", "b=2" }, TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
                     Assert.Equal(8, TextDecoder.ReadAllBytesShared(path).Length);
-                    Assert.Throws<IOException>(() => TextDecoder.ReadSettingsLines(path));
+                    if (OperatingSystem.IsWindows()) // 리눅스(CI)에는 여는 쪽을 막는 잠금이 없다
+                        Assert.Throws<IOException>(() => TextDecoder.ReadSettingsLines(path));
                 }
                 Assert.Equal(new[] { "a=1", "b=2" }, TextDecoder.ReadSettingsLines(path));
             }
