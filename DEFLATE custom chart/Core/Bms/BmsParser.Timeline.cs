@@ -106,7 +106,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                         {
                             stopVal = tblVal;
                         }
-                        else
+                        else if (!diagnostics.IgnoredStopKeys.Contains(key))
                         {
                             diagnostics.AddUndefinedStop(key);
                             if (byte.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexStop)) stopVal = hexStop;

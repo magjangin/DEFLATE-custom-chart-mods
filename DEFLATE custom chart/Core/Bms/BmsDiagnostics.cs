@@ -25,6 +25,12 @@ namespace DEFLATE_custom_chart.Core.Bms
         public HashSet<int> BpmKeyWidths { get; } = new HashSet<int>();
         public HashSet<int> StopKeyWidths { get; } = new HashSet<int>();
 
+        /// <summary>
+        /// <c>#STOPxx</c> 줄은 있지만 값이 0이거나 읽을 수 없어 쓰지 않는 번호. 정의가 아예 없는 번호와 달리
+        /// 번호 자체를 16진 정지값으로 읽으면 안 된다(<c>#STOPFF 0</c>이 255/192마디 정지가 되던 문제).
+        /// </summary>
+        public HashSet<string> IgnoredStopKeys { get; } = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary><c>#BPM</c> 헤더를 읽었는지. <see cref="BadInitialBpm"/>은 읽지 못한 값(없으면 null).</summary>
         public bool SawInitialBpm { get; set; }
         public string BadInitialBpm { get; set; }
