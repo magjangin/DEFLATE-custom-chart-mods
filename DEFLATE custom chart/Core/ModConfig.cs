@@ -151,7 +151,7 @@ namespace DEFLATE_custom_chart.Core
 
         private static HashSet<string> LoadFromTxt()
         {
-            string[] lines = TextDecoder.ReadAllLines(ConfigFilePath, TextDecoder.Preference.Korean);
+            string[] lines = TextDecoder.ReadSettingsLines(ConfigFilePath);
             var parsed = ModConfigParser.ParseLines(lines);
 
             Instance = new ModConfig(parsed.Values);
