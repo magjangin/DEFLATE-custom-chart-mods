@@ -87,7 +87,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 基准构建：DEFLATE **1.2**（Steam Build `27472588`）· Unity `2022.3.62f2` · MelonLoader **0.7.3**
 - 如果游玩时看到 `[커스텀 차트] … 호출되지 않았습니다` 或 `주입된 노트 N개 ≠ BMS` 警告，说明谱面注入因游戏更新而失效（将以原曲谱面游玩）。
 - 游戏更新后，`MelonLoader/Latest.log` 开头会出现 `[GameCompat] … 불일치!`（不一致）警告（MelonLoader 版本与基准不同时也会另行警告）。如果有待安装的 Steam 更新，会先出现 `[GameCompat] Steam 업데이트가 대기 중입니다` 警告。接着请确认 `[SafePatcher] 훅 적용 요약` 中 `실패`（失败）的数量——只有失效的 Hook 会被跳过，其余功能继续工作。
-- 如需一次性确认到实际游玩为止，请在 `config.txt` 中加入 `SmokeTest=1` 后运行，并在日志中确认 `[SmokeTest] PASS`。如果标题画面出现登录菜单，请选择 `Offline mode`（测试会一直等待到你选择为止）。之后约 30 秒内请不要操作。结束后请改回 `SmokeTest=0`。
+- 如需一次性确认到实际游玩为止，请在 `config.txt` 中加入 `SmokeTest=1` 后运行，并在日志中确认 `[SmokeTest] PASS`。标题画面登录菜单中的 `Offline mode` 也会自动选择（v1.4.5 及之前需要自己选择）。请在一到两分钟内不要操作。结束后请改回 `SmokeTest=0`。
 - 恢复步骤请按照[更新应对手册](docs/handover/update-playbook.md)进行。
 - 请通过 Steam 启动游戏（直接运行 `DEFLATE.exe` 可能会出现 “Another instance is already running” 错误）。
 
@@ -100,7 +100,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 | `NoteSway` | `0` | 音符左右摇摆效果（`NoteSwayAmplitude` / `NoteSwaySpeed` / `NoteSwayDamping` / `NoteSwayDampingTime`） |
 | `NoteSpeedChaos` | `0` | 让每个音符/每条轨道的下落速度各不相同（`NoteSpeedChaosMin` / `NoteSpeedChaosMax` / `NoteSpeedChaosPerLane`） |
 | `LogLevel` | `0` | 日志详细程度。`0` 摘要（每首曲目一行 + 警告/错误），`1` 详细（按轨道的注入、资源替换），`2` 调试（光标移动、每 10 秒的进度、轨道布局/原曲谱面诊断） |
-| `SmokeTest` | `0` | [开发用] 启动后立即自动选择第一首自制曲目并自动演奏，在日志中记录 `[SmokeTest] PASS/FAIL`。开启期间整个游戏静音运行。仅在游戏更新后检查时开启，结束后改回 0 |
+| `SmokeTest` | `0` | [开发用] 自动选择标题画面的 `Offline mode` 和第一首自制曲目并自动演奏，在日志中记录 `[SmokeTest] PASS/FAIL`。开启期间整个游戏静音运行。仅在游戏更新后检查时开启，结束后改回 0 |
 
 > 如果键名写错（例如 `NoteSwy=1`），该行会被忽略，日志中会留下 `[ModConfig] … 알 수 없는 설정 키`（未知设置键）警告以及相似键的建议。值后面的注释（`AutoPlay=1 # 켜짐`）、`:` 分隔符、引号、全角字符（`＝`·`１`）都会照常读取。无法按 `키=값`（键=值）读取的行，以及同一个键以不同的值出现多次的情况（使用最后一个值）也会记录到日志中。
 

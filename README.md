@@ -85,7 +85,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 - 기준 빌드: DEFLATE **1.2** (Steam Build `27472588`) · Unity `2022.3.62f2` · MelonLoader **0.7.3**
 - 플레이 중 `[커스텀 차트] … 호출되지 않았습니다` 또는 `주입된 노트 N개 ≠ BMS` 경고가 보이면 게임 업데이트로 차트 주입이 빠진 것입니다(원곡 차트로 플레이됨).
 - 게임이 업데이트되면 `MelonLoader/Latest.log` 첫머리에 `[GameCompat] … 불일치!` 경고가 뜹니다(MelonLoader 버전이 기준과 달라도 별도로 경고합니다). Steam 업데이트가 대기 중이면 `[GameCompat] Steam 업데이트가 대기 중입니다` 경고가 먼저 뜹니다. 이어서 `[SafePatcher] 훅 적용 요약`의 `실패` 개수를 확인하세요 — 깨진 훅만 빠지고 나머지 기능은 계속 동작합니다.
-- 실제 플레이까지 한 번에 확인하려면 `config.txt`에 `SmokeTest=1`을 넣고 실행한 뒤 로그에서 `[SmokeTest] PASS`를 확인하세요. 타이틀에 로그인 메뉴가 뜨면 `Offline mode`를 고르세요(고를 때까지 테스트가 기다립니다). 그 뒤 약 30초 동안 조작하지 마세요. 끝나면 `SmokeTest=0`으로 되돌리세요.
+- 실제 플레이까지 한 번에 확인하려면 `config.txt`에 `SmokeTest=1`을 넣고 실행한 뒤 로그에서 `[SmokeTest] PASS`를 확인하세요. 타이틀의 로그인 메뉴에서 `Offline mode`도 자동으로 고릅니다(v1.4.5까지는 직접 골라야 합니다). 1~2분 동안 조작하지 마세요. 끝나면 `SmokeTest=0`으로 되돌리세요.
 - 복구 절차는 [업데이트 대응 플레이북](docs/handover/update-playbook.md)을 따르세요.
 - 게임은 Steam으로 실행하세요(`DEFLATE.exe`를 직접 실행하면 "Another instance is already running" 오류가 날 수 있습니다).
 
@@ -98,7 +98,7 @@ chart_hard = hard.bms       (하드 차트 / hd)
 | `NoteSway` | `0` | 노트 좌우 흔들림 연출 (`NoteSwayAmplitude` / `NoteSwaySpeed` / `NoteSwayDamping` / `NoteSwayDampingTime`) |
 | `NoteSpeedChaos` | `0` | 노트마다/레인마다 낙하 속도를 다르게 (`NoteSpeedChaosMin` / `NoteSpeedChaosMax` / `NoteSpeedChaosPerLane`) |
 | `LogLevel` | `0` | 로그 상세도. `0` 요약(곡당 한 줄 + 경고/오류), `1` 상세(레인별 주입·에셋 교체), `2` 디버그(커서 이동·10초 진행률·레인 배치/원곡 차트 진단) |
-| `SmokeTest` | `0` | [개발용] 실행 직후 첫 커스텀 곡을 자동 선택·오토플레이하고 로그에 `[SmokeTest] PASS/FAIL`을 남김. 켜져 있는 동안 게임 전체가 소리 없이 돎. 게임 업데이트 후 점검할 때만 켜고 끝나면 0으로 |
+| `SmokeTest` | `0` | [개발용] 타이틀의 `Offline mode`와 첫 커스텀 곡을 자동 선택·오토플레이하고 로그에 `[SmokeTest] PASS/FAIL`을 남김. 켜져 있는 동안 게임 전체가 소리 없이 돎. 게임 업데이트 후 점검할 때만 켜고 끝나면 0으로 |
 
 > 키 이름을 잘못 쓰면(예: `NoteSwy=1`) 그 줄은 무시되고 로그에 `[ModConfig] … 알 수 없는 설정 키` 경고와 비슷한 키 제안이 남습니다. 값 뒤 주석(`AutoPlay=1 # 켜짐`), `:` 구분자, 따옴표, 전각 글자(`＝`·`１`)는 그대로 읽습니다. `키=값`으로 읽히지 않는 줄과, 같은 키가 다른 값으로 여러 번 나온 경우(마지막 값 사용)도 로그에 남습니다.
 
