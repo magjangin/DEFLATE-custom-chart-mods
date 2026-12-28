@@ -107,7 +107,7 @@
    * `drop` 轨道音符会同步注册到 `RhythmGameController.dropEventSamples`。
 2. **长条（Hold）配对映射：** — ✅ 已实现（`BmsParser.PairHoldNotesByKeysound`）
    * 如 `#WAV00B` 与 `#WAV00A` 那样按 `홀드 시작` ➔ `홀드 끝` 顺序配对，转换注入为游戏内 `KoreographyEvent` 的 `StartSample` 和 `EndSample`。
-   * **Head/Tail 判定标准为音符引用的 `#WAV` 文件名。** 文件名包含 `홀드 시작`（或 `hold start`、`ln start`）视为 Head，包含 `홀드 끝`（`hold end`、`ln end`）视为 Tail。长条直接放在与单键**相同的轨道通道（`16`/`11`/`12`/`13`/`14`）**即可。
+   * **Head/Tail 判定标准为音符引用的 `#WAV` 文件名。** 文件名包含 `홀드 시작`（或 `hold 시작`、`hold start`、`ln start`）视为 Head，包含 `홀드 끝`（`hold 끝`、`hold end`、`ln end`）视为 Tail。长条直接放在与单键**相同的轨道通道（`16`/`11`/`12`/`13`/`14`）**即可。
    * 匹配规则（与 GRC2 `HoldNoteProcessor.MatchHoldNotes` / sxtg2 `CalculateHoldNoteLengths` 语义一致）：
      1. 在同一游戏轨道（`ResolvedLane`）中与 Head **之后最近的 Tail** 配对（跨小节也可匹配，不会与同列其他轨道键音混淆）
      2. 已被消耗的 Tail 不能再被其他 Head 复用

@@ -180,6 +180,18 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(1, chart.HoldOrphanTailCount);
         }
 
+        [Theory]
+        [InlineData("hold 시작.wav", "hold 끝.wav")] // STARGAZER 차트의 표기
+        [InlineData("Hold시작.wav", "HOLD_끝.wav")]
+        public void 영문과_한글을_섞은_홀드_이름도_읽는다(string start, string end)
+        {
+            var chart = Parse("#BPM 120", "#WAV01 " + start, "#WAV02 " + end, "#00016:0102");
+
+            var head = Assert.Single(chart.Notes);
+            Assert.True(head.IsLongNote);
+            Assert.Equal(1.0, head.LongNoteEndTimeSeconds, 6);
+        }
+
         [Fact]
         public void LNOBJ로_홀드를_만든다()
         {
