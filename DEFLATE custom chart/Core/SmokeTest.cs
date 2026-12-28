@@ -22,7 +22,6 @@ namespace DEFLATE_custom_chart.Core
     public static class SmokeTest
     {
         private const float SelectDelaySeconds = 3f;
-        private const float KoreographyWaitSeconds = 10f;
         // 곡 목록 UI(FavControl)가 켜지고 항목이 채워질 때까지 기다리는 시간과 다시 찾는 간격.
         private const float ListUiWaitSeconds = 10f;
         private const float ListUiPollSeconds = 0.5f;

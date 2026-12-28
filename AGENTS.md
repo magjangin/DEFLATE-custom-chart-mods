@@ -4,7 +4,7 @@
 - **기준 환경:** 게임 **`1.2`** / Build ID **`27472588`** (`GameAssembly.dll` 2026-12-18) · Unity `2022.3.62f2 (7670c08855a9)` (Il2Cpp x64) · MelonLoader **v0.7.3 Open-Beta** (`net6`, `hostfxr`)
   - **업데이트 대응 완료 (2026-12-19):** 이전 기준은 Build `26402105`(2026-11-06). Build **`27472588`**(`GameAssembly.dll` 2026-12-18, `31,737,856` bytes)로 업데이트된 뒤 게임을 1회 실행해 `MelonLoader/Il2CppAssemblies/`를 재생성(2026-12-19, 819타입)하고 `SignatureDumper` 재덤프 → `check_hook_targets.py` 66훅 `64 OK / 2 SKIP`(문제 0) → `GameCompat.cs` 기준을 `27472588`로 갱신했다. ISIL 사전 분석으로 `GameDataCloudSync.StartUpload` 우회 경로를 차단(v1.3.2)했고, `FavControl.PlayAudioWhenReady`가 3인자(`+requestVersion`)로 확장된 것을 확인했다.
 
-- **게시본:** 현행(v1.4.6) — 이 줄은 `tools/bump_version.py`가 읽고 고치는 전용 표식이다. 실기 기록은 아래 줄에 쓰고 이 줄의 표기 모양은 바꾸지 말 것(2026-12-26에 두 번 지워져 CI가 실패함).
+- **게시본:** 현행(v1.4.7) — 이 줄은 `tools/bump_version.py`가 읽고 고치는 전용 표식이다. 실기 기록은 아래 줄에 쓰고 이 줄의 표기 모양은 바꾸지 말 것(2026-12-26에 두 번 지워져 CI가 실패함).
 - **실기 확인 상태 (2026-12-27):** **v1.4.5는 게시 전에 스모크 PASS**(BMS 552노트 = 게임 552, 라인바 296, BGM·BGA 정상, 훅 적용 54·실패 0). 직전 **v1.3.3**을 Build `27472588` 게임에서 돌려 **무인 스모크 테스트 PASS**(곡 목록 UI `FavControl.SelectItem` → 플레이 버튼 `GotoGameplayScene` → 로딩 씬 → 인게임, BMS 552노트 = 게임 552, 라인바 296, 커스텀 BGM 재생·BGA OK, 훅 실패 0). `[GameCompat] 일치`, `[SafePatcher] 성공 54 / 건너뜀 12(설정 가드) / 실패 0`. v1.3.2는 사용자가 커스텀 곡을 직접 골라 끝까지 플레이해 확인했고, v1.4.0·v1.4.1은 2026-12-26에 게임을 켜서 `[GameCompat] 일치`, 훅 성공 54 / 건너뜀 12 / 실패 0, 커스텀 곡 스캔까지 확인했고(곡 플레이는 미확인), v1.4.2는 **2026-12-26에 게시본으로 곡 플레이까지 PASS**(BMS 552노트 = 게임 552, 라인바 296, 커스텀 BGM 재생·BGA OK, 훅 54 / 12 / 0). v1.4.4도 **2026-12-27에 게시본으로 곡 플레이까지 PASS**(결과 수치 같음). 다만 점검에 쓰는 곡에는 `#STOP`이 없어, v1.4.4에서 고친 정지 해석은 단위 테스트로만 확인했다. 해석기 대조(v1.4.1, 2026-12-26): 무작위 채보 7,700개를 따로 만든 기준 계산과 비교해 차이 0.00ms, 공식 채보 355개(노트 236,369개) 왕복에서 다른 노트 2개(알려진 형식 한계). 스모크는 `python tools/smoke/run.py`로 돌린다(약 2분, 무음). 타이틀 로그인 메뉴의 `Offline mode`를 점검용 도우미 모드가 대신 고르고, 끝나면 `config.txt`와 `Mods\`를 되돌린다([update-playbook.md](docs/handover/update-playbook.md) 5단계).
 - **설치본 (2026-12-28):** 게시본 v1.4.6과 같은 파일이다(SHA256 `BF3A7D2B…`). 게시 전 `tools/smoke/run.py` PASS(BMS 552노트 = 게임 552, 라인바 296, 드롭 0, BGM·BGA 재생). 롱노트를 `hold 시작`·`hold 끝`으로만 적은 시험 곡(롱노트 20 + 단타 40)도 게임 안에서 노트 60개, 화면에서 긴 노트로 확인.
 
@@ -60,6 +60,6 @@ python tools/bump_version.py --check
 | 설계 의도 & 내성 | [rationale-and-design.md](docs/handover/rationale-and-design.md) | 런타임 복제, 씬 컨텍스트, 11계층 내성, 스모크/단위 테스트, `LogLevel` |
 | 실패 사례 | [dead-ends.md](docs/handover/dead-ends.md) | IL2CPP/Harmony/BMS/BGM/BGA/스모크 테스트 함정과 해결책 |
 | 업데이트 복구 | [update-playbook.md](docs/handover/update-playbook.md) | 로그 진단 → 재덤프 → `check_hook_targets.py` → 단일 지점 수정 → 검증 |
-| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.4.6 심층 감사 및 테스트 변경 이력 |
+| 감사 이력 | [audit-history.md](docs/handover/audit-history.md) | v1.1.0~v1.4.7 심층 감사 및 테스트 변경 이력 |
 | BMS 매핑 규격 | [bms_mapping_spec.md](docs/bms_mapping_spec.md) | BMS 채널(`16`/`11`~`14`)·키음 기반 레인, 홀드·라인바 규격 |
 | 기술 문서 색인 | [docs/README.md](docs/README.md) | `CUSTOM_CHART_FOUNDATION.md`, `custom_asset_modding_guide.md`, `drop_note_analysis.md` |

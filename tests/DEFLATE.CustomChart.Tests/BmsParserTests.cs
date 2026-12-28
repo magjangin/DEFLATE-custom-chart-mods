@@ -109,6 +109,35 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void SWITCH는_맞는_CASE만_읽는다()
+        {
+            // 예전에는 #SWITCH를 몰라 모든 CASE의 노트가 겹쳐 들어갔다(v1.4.7).
+            var chart = Parse(
+                "#BPM 120",
+                "#RANDOM 2",
+                "#IF 1",
+                "#00116:01",
+                "#ENDIF",
+                "#IF 2",
+                "#00111:01",
+                "#ENDIF",
+                "#ENDRANDOM",
+                "#SWITCH 2",
+                "#CASE 2",
+                "#00111:01",
+                "#SKIP",
+                "#CASE 1",
+                "#00112:01",
+                "#SKIP",
+                "#DEF",
+                "#00111:01",
+                "#ENDSW");
+
+            Assert.Equal(new[] { "12", "16" }, chart.Notes.Select(n => n.Channel).OrderBy(c => c).ToArray());
+            Assert.Contains(chart.Warnings, w => w.Contains("#SWITCH"));
+        }
+
+        [Fact]
         public void SETRANDOM은_지정한_분기를_읽고_경고하지_않는다()
         {
             var chart = Parse(
