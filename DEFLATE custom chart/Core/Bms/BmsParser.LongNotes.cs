@@ -233,8 +233,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         // 키음 이름 기반 홀드 시작/끝 매칭
         // =====================================================================
 
-        private static readonly string[] HoldStartKeywords = { "홀드 시작", "홀드시작", "hold start", "holdstart", "hold_start", "ln start", "lnstart" };
-        private static readonly string[] HoldEndKeywords = { "홀드 끝", "홀드끝", "hold end", "holdend", "hold_end", "ln end", "lnend" };
+        // "hold 시작"처럼 영문·한글을 섞은 이름은 STARGAZER 차트의 표기다. 차트를 옮겨 와도 롱노트로 읽는다(커스텀 모드 네 곳이 같은 이름을 받는다).
+        private static readonly string[] HoldStartKeywords = { "홀드 시작", "홀드시작", "hold 시작", "hold시작", "hold_시작", "hold start", "holdstart", "hold_start", "ln start", "lnstart" };
+        private static readonly string[] HoldEndKeywords = { "홀드 끝", "홀드끝", "hold 끝", "hold끝", "hold_끝", "hold end", "holdend", "hold_end", "ln end", "lnend" };
 
         private static bool ContainsAny(string text, string[] keywords)
         {

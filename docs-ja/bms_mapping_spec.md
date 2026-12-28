@@ -107,7 +107,7 @@
    * `drop` レーンノーツは `RhythmGameController.dropEventSamples` にも併せて登録されます。
 2. **ロングノーツ（Hold）ペアマッピング:** — ✅ 実装済み（`BmsParser.PairHoldNotesByKeysound`）
    * `#WAV00B` と `#WAV00A` のように `홀드 시작` ➔ `홀드 끝` の順でペアを構成し、インゲーム `KoreographyEvent` の `StartSample` および `EndSample` へ変換注入します。
-   * **Head/Tail 判定基準はノーツが参照する `#WAV` ファイル名**です。ファイル名に `홀드 시작`（または `hold start`, `ln start`）が入れば Head、`홀드 끝`（`hold end`, `ln end`）が入れば Tail とみなします。ホールドも単ノーツと**同じレーンチャンネル（`16`/`11`/`12`/`13`/`14`）にそのまま**配置すれば構いません。
+   * **Head/Tail 判定基準はノーツが参照する `#WAV` ファイル名**です。ファイル名に `홀드 시작`（または `hold 시작`, `hold start`, `ln start`）が入れば Head、`홀드 끝`（`hold 끝`, `hold end`, `ln end`）が入れば Tail とみなします。ホールドも単ノーツと**同じレーンチャンネル（`16`/`11`/`12`/`13`/`14`）にそのまま**配置すれば構いません。
    * マッチング規則（GRC2 `HoldNoteProcessor.MatchHoldNotes` / sxtg2 `CalculateHoldNoteLengths` と同一セマンティクス）:
      1. 同一ゲームレーン（`ResolvedLane`）内で Head より**後ろにある最も近い Tail** 1つとペア（小節を跨いでもマッチングされ、同じ列の他レーンキー音とは混ざらない）
      2. 一度消費された Tail は他の Head が再取得できない

@@ -105,7 +105,7 @@
    * `drop` 레인 노트는 `RhythmGameController.dropEventSamples`에도 함께 등록됩니다.
 2. **롱노트 (Hold) 쌍 매핑:** — ✅ 구현됨 (`BmsParser.PairHoldNotesByKeysound`)
    * `#WAV00B`와 `#WAV00A`처럼 `홀드 시작` ➔ `홀드 끝` 순서로 쌍을 구성하여 인게임 `KoreographyEvent`의 `StartSample` 및 `EndSample`로 변환 주입합니다.
-   * **Head/Tail 판정 기준은 노트가 참조하는 `#WAV` 파일명**입니다. 파일명에 `홀드 시작`(또는 `hold start`, `ln start`)이 들어가면 Head, `홀드 끝`(`hold end`, `ln end`)이 들어가면 Tail로 봅니다. 홀드도 단노트와 **같은 레인 채널(`16`/`11`/`12`/`13`/`14`)에 그대로** 찍으면 됩니다.
+   * **Head/Tail 판정 기준은 노트가 참조하는 `#WAV` 파일명**입니다. 파일명에 `홀드 시작`(또는 `hold 시작`, `hold start`, `ln start`)이 들어가면 Head, `홀드 끝`(`hold 끝`, `hold end`, `ln end`)이 들어가면 Tail로 봅니다. 홀드도 단노트와 **같은 레인 채널(`16`/`11`/`12`/`13`/`14`)에 그대로** 찍으면 됩니다.
    * 매칭 규칙 (GRC2 `HoldNoteProcessor.MatchHoldNotes` / sxtg2 `CalculateHoldNoteLengths`와 동일한 시맨틱):
      1. 같은 게임 레인(`ResolvedLane`)에서 Head보다 **뒤에 있는 가장 가까운 Tail** 하나와 짝 (마디를 넘어가도 매칭되며, 같은 열의 타 레인 키음과는 섞이지 않음)
      2. 한 번 소비된 Tail은 다른 Head가 다시 가져가지 못함

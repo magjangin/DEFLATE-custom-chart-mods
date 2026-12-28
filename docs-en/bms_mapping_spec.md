@@ -107,7 +107,7 @@ Note timestamps are computed with the standard BMS formula `time = prevTime + Δ
    * `drop` lane notes are also registered into `RhythmGameController.dropEventSamples`.
 2. **Hold / Long Note Pairing:** — ✅ Implemented (`BmsParser.PairHoldNotesByKeysound`)
    * Pairs `홀드 시작` -> `홀드 끝` (like `#WAV00B` and `#WAV00A`) and converts them into `StartSample` and `EndSample` on in-game `KoreographyEvent`s.
-   * **Head/Tail is judged by the referenced `#WAV` filename.** Filenames containing `홀드 시작` (or `hold start`, `ln start`) are Heads; `홀드 끝` (`hold end`, `ln end`) are Tails. Place holds on the **exact same lane channel (`16`/`11`/`12`/`13`/`14`)** as short notes.
+   * **Head/Tail is judged by the referenced `#WAV` filename.** Filenames containing `홀드 시작` (or `hold 시작`, `hold start`, `ln start`) are Heads; `홀드 끝` (`hold 끝`, `hold end`, `ln end`) are Tails. Place holds on the **exact same lane channel (`16`/`11`/`12`/`13`/`14`)** as short notes.
    * Matching rules (same semantics as GRC2 `HoldNoteProcessor.MatchHoldNotes` / sxtg2 `CalculateHoldNoteLengths`):
      1. In the same game lane (`ResolvedLane`), pair with the **nearest Tail after** the Head (matches across measures; never mixes with the other lane keysound in the same column).
      2. Once consumed, a Tail cannot be reused by another Head.
