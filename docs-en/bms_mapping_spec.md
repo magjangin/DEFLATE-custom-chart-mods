@@ -123,7 +123,7 @@ Note timestamps are computed with the standard BMS formula `time = prevTime + Δ
    * Horizontal lines scrolling with notes follow the cloned host song's `beat` track by default, so for custom BMS songs they are regenerated from the active difficulty's BMS chart. No dedicated channel is needed.
    * Generates measure lines at every measure start and beat lines every quarter note (960 ticks) inside measures. BPM changes (`03`/`08`), stops (`09`), and measure lengths (`#XXX02`) are reflected accurately, with a closing bar line appended after the last measure.
    * In-game injection happens in `RhythmGameController.LoadLineBarEvents` Postfix (plus restart paths `ReplaceLineBarEventsFromTrack(AtSample)`).
-5. **Branch Control (`#RANDOM` / `#IF`):** — `BmsParser.BranchState`
+5. **Branch Control (`#RANDOM` / `#IF` / `#SWITCH`):** — `BmsControlFlow`
    * **Application order at the same tick is fixed regardless of line order (v1.1.80+):** BPM (`03`) -> extended BPM (`08`) -> stop (`09`). If `03` and `08` set different BPMs at the same tick, `08` wins. When zero-length measures (`#xxx02:0`) stack multiple measures at the same timestamp, earlier measures apply first.
    * **Duplicate notes at the same lane and tick keep only one (v1.1.79+):** Since one lane corresponds to one key, two overlapping notes cannot both be hit. Keeps long > short and longer hold > shorter hold, logging the dropped count and first position via `[BMS 경고]`. A hold ending at the same tick where the next hold starts is NOT treated as an overlap.
    * `#RANDOM` locks onto branch 1 (`#IF 1`) so branch notes never overlap, and unclosed `#IF` blocks missing `#ENDIF` log their count in parse warnings (`chart.Warnings`).
