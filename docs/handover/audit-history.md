@@ -2230,3 +2230,8 @@
 - **결함:** 이 모드는 `#SWITCH`를 몰라 모든 `#CASE`의 노트를 겹쳐 읽었다. PIU·UNBEATABLE·sxtg2·STARGAZER·STARTRAIL은 `#RANDOM`도 못 풀었다.
 - **조치:** `BmsParser.BranchState`를 없애고 `Core/Bms/BmsControlFlow.cs`로 바꿨다. **여덟 모드가 namespace만 다른 같은 파일이니 한 곳만 고치지 않는다.** 고치면 GRC2의 `AuditRound26Tests`·`AuditRound35Tests`로 먼저 확인한다.
 - **안 고친 것:** `#BASE 62`(대소문자를 가르는 번호)는 여덟 곳 모두 모른다. 효과음이 1,295개를 넘는 채보에서만 쓰이고, 고치면 모든 번호 비교를 바꿔야 한다.
+
+## 131. 122차 심층 감사 기록 (2026-12-29, v1.4.8) — 리팩토링
+
+- **한 일:** 헤더 읽기(`BmsParser.Header.cs`)와 변속·정지 시간표 만들기(`BmsParser.Timeline.cs`)의 긴 함수를 단계별로 나눴다. 플레이 동작은 그대로다.
+- **확인:** 무작위 채보 3,000개, 일부러 망가뜨린 채보 1,500개, 설치된 실제 채보 29개에서 고치기 전과 결과가 모두 같다. 게시 전 게임에서 `tools/smoke/run.py` PASS(552노트, 드롭 0, 훅 실패 0).
