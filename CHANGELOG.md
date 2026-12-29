@@ -2,10 +2,15 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
-## [Unreleased]
+## [1.4.8] - 2026-12-29
+
+플레이 동작은 그대로이고, 코드 구조만 정리한 버전입니다.
 
 ### 리팩토링
 - 헤더 읽기(`BmsParser.Header.cs`)와 변속·정지 시간표 만들기(`BmsParser.Timeline.cs`)의 긴 함수를 단계별로 나눴습니다. 무작위 채보 3,000개, 일부러 망가뜨린 채보 1,500개, 설치된 실제 채보 29개에서 고치기 전과 결과가 모두 같습니다.
+
+### 검증
+- **게임에서 확인(2026-12-29):** `tools/smoke/run.py` PASS(BMS 552노트 = 게임 552, 라인바 296, 드롭 0, BGM·BGA 재생, 훅 실패 0).
 
 ## [1.4.7] - 2026-12-28
 
