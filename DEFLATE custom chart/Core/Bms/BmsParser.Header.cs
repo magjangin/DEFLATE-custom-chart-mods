@@ -75,67 +75,83 @@ namespace DEFLATE_custom_chart.Core.Bms
             if (line.Length >= 7 && line[6] == ':' && TryParse3Digits(line, 1, out int measure))
             {
                 if (measure > maxMeasure) maxMeasure = measure;
-                string channel = ToUpperInvariantIfNeeded(line.Substring(4, 2));
-
-                // #XXX02: 마디 길이 변형 (배율 float 지정)
-                if (channel == "02")
-                {
-                    string data = line.Substring(7).Trim();
-                    if (TryParseBmsFloat(data, out float lenMult) && float.IsFinite(lenMult) && lenMult >= 0f)
-                    {
-                        if (lenMult > MaxMeasureLengthMultiplier)
-                        {
-                            lenMult = MaxMeasureLengthMultiplier;
-                            chart.Warnings.Add($"#{measure:D3}02: 마디 배율 {data}이 상한({MaxMeasureLengthMultiplier})을 넘어 {MaxMeasureLengthMultiplier}로 제한됨");
-                        }
-                        measureLengths[measure] = lenMult;
-                    }
-                    else
-                    {
-                        diagnostics.AddBadMeasureLength(measure, data);
-                    }
-                }
-                else if (channel == "03" || channel == "08" || channel == "09" || BmsLaneMapper.IsNoteChannel(channel))
-                {
-                    // 사용하지 않는 BGM(01)/BGA(04) 등 수백 줄의 채널 데이터 객체 할당을 생략한다.
-                    rawChannelData.Add(new RawMeasureChannel
-                    {
-                        Measure = measure,
-                        Channel = channel,
-                        Data = line.Substring(7).Trim()
-                    });
-                }
-                else if (BmsDiagnostics.IsUnsupportedNoteChannel(channel))
-                {
-                    diagnostics.AddIgnoredNotes(channel, line, 7, noteWidth);
-                }
-                return;
+                ParseChannelLine(line, measure, chart, rawChannelData, measureLengths, noteWidth, diagnostics);
             }
+            else if (!TryParseSongHeader(line, chart.Header, noteWidth, diagnostics))
+            {
+                ParseTableHeader(line, chart, noteWidth, diagnostics);
+            }
+        }
 
-            // 헤더 처리
+        private static void ParseChannelLine(
+            string line,
+            int measure,
+            BmsChart chart,
+            List<RawMeasureChannel> rawChannelData,
+            Dictionary<int, float> measureLengths,
+            int noteWidth,
+            BmsDiagnostics diagnostics)
+        {
+            string channel = ToUpperInvariantIfNeeded(line.Substring(4, 2));
+
+            // #XXX02: 마디 길이 변형 (배율 float 지정)
+            if (channel == "02")
+            {
+                string data = line.Substring(7).Trim();
+                if (!TryParseBmsFloat(data, out float lenMult) || !float.IsFinite(lenMult) || lenMult < 0f)
+                {
+                    diagnostics.AddBadMeasureLength(measure, data);
+                    return;
+                }
+                if (lenMult > MaxMeasureLengthMultiplier)
+                {
+                    lenMult = MaxMeasureLengthMultiplier;
+                    chart.Warnings.Add($"#{measure:D3}02: 마디 배율 {data}이 상한({MaxMeasureLengthMultiplier})을 넘어 {MaxMeasureLengthMultiplier}로 제한됨");
+                }
+                measureLengths[measure] = lenMult;
+            }
+            else if (channel == "03" || channel == "08" || channel == "09" || BmsLaneMapper.IsNoteChannel(channel))
+            {
+                // 사용하지 않는 BGM(01)/BGA(04) 등 수백 줄의 채널 데이터 객체 할당을 생략한다.
+                rawChannelData.Add(new RawMeasureChannel
+                {
+                    Measure = measure,
+                    Channel = channel,
+                    Data = line.Substring(7).Trim()
+                });
+            }
+            else if (BmsDiagnostics.IsUnsupportedNoteChannel(channel))
+            {
+                diagnostics.AddIgnoredNotes(channel, line, 7, noteWidth);
+            }
+        }
+
+        /// <summary>곡 정보 한 줄(#TITLE·#ARTIST·#BPM 150 …). 여기 속한 지시어면 값이 틀렸어도 true.</summary>
+        private bool TryParseSongHeader(string line, BmsHeader header, int noteWidth, BmsDiagnostics diagnostics)
+        {
             if (MatchesHeaderDirective(line, "#TITLE"))
             {
-                chart.Header.Title = ExtractHeaderValue(line, "#TITLE");
+                header.Title = ExtractHeaderValue(line, "#TITLE");
             }
             else if (MatchesHeaderDirective(line, "#SUBTITLE"))
             {
-                chart.Header.SubTitle = ExtractHeaderValue(line, "#SUBTITLE");
+                header.SubTitle = ExtractHeaderValue(line, "#SUBTITLE");
             }
             else if (MatchesHeaderDirective(line, "#ARTIST"))
             {
-                chart.Header.Artist = ExtractHeaderValue(line, "#ARTIST");
+                header.Artist = ExtractHeaderValue(line, "#ARTIST");
             }
             else if (MatchesHeaderDirective(line, "#GENRE"))
             {
-                chart.Header.Genre = ExtractHeaderValue(line, "#GENRE");
+                header.Genre = ExtractHeaderValue(line, "#GENRE");
             }
-            else if (MatchesHeaderDirective(line, "#BPM") && line.Length > 4 && char.IsWhiteSpace(line[4]))
+            else if (MatchesHeaderDirective(line, "#BPM") && line.Length > 4)
             {
                 // "#BPM 150" / "#BPM\t150" (공백·탭 모두) ➔ 초기 BPM
                 string bpmText = ExtractHeaderValue(line, "#BPM");
-                if (TryParseBmsFloat(bpmText, out float bpm) && float.IsFinite(bpm) && bpm > 0f)
+                if (TryParsePositiveFloat(bpmText, out float bpm))
                 {
-                    chart.Header.InitialBpm = bpm;
+                    header.InitialBpm = bpm;
                     diagnostics.SawInitialBpm = true;
                 }
                 else
@@ -145,31 +161,19 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             else if (MatchesHeaderDirective(line, "#PLAYLEVEL"))
             {
-                if (int.TryParse(ExtractHeaderValue(line, "#PLAYLEVEL"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int level))
-                {
-                    chart.Header.PlayLevel = level;
-                }
+                if (TryParseHeaderInt(line, "#PLAYLEVEL", out int level)) header.PlayLevel = level;
             }
             else if (MatchesHeaderDirective(line, "#TOTAL"))
             {
-                if (TryParseBmsFloat(ExtractHeaderValue(line, "#TOTAL"), out float total) && float.IsFinite(total) && total > 0f)
-                {
-                    chart.Header.Total = total;
-                }
+                if (TryParsePositiveFloat(ExtractHeaderValue(line, "#TOTAL"), out float total)) header.Total = total;
             }
             else if (MatchesHeaderDirective(line, "#PLAYER"))
             {
-                if (int.TryParse(ExtractHeaderValue(line, "#PLAYER"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int player))
-                {
-                    chart.Header.Player = player;
-                }
+                if (TryParseHeaderInt(line, "#PLAYER", out int player)) header.Player = player;
             }
             else if (MatchesHeaderDirective(line, "#LNTYPE"))
             {
-                if (int.TryParse(ExtractHeaderValue(line, "#LNTYPE"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int lntype))
-                {
-                    chart.Header.LnType = lntype;
-                }
+                if (TryParseHeaderInt(line, "#LNTYPE", out int lnType)) header.LnType = lnType;
             }
             else if (MatchesHeaderDirective(line, "#LNOBJ"))
             {
@@ -178,41 +182,21 @@ namespace DEFLATE_custom_chart.Core.Bms
                 {
                     rawLnObj = rawLnObj.PadLeft(noteWidth, '0');
                 }
-                chart.Header.LnObj = rawLnObj;
+                header.LnObj = rawLnObj;
             }
-            else if (line.StartsWith("#STOP", StringComparison.OrdinalIgnoreCase))
+            else
             {
-                if (line.Length > 5 && !char.IsWhiteSpace(line[5]))
-                {
-                    // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
-                    if (TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr))
-                    {
-                        if (TryParseBmsDouble(stopStr, out double exStop) && double.IsFinite(exStop) && exStop > 0)
-                        {
-                            diagnostics.StopKeyWidths.Add(RawKeyLength(line, 5));
-                            chart.Header.StopTable[stopKey] = exStop;
-                        }
-                        else
-                        {
-                            diagnostics.IgnoredStopKeys.Add(stopKey);
-                            chart.Warnings.Add($"#STOP{stopKey}: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
-                        }
-                    }
-                }
-                else
-                {
-                    // "#STOP 192" 단일 기본 정지값 (01 / 001 키로 등록)
-                    string stopStr = ExtractHeaderValue(line, "#STOP").Trim('\"', '\'').Trim();
-                    if (TryParseBmsDouble(stopStr, out double defStop) && double.IsFinite(defStop) && defStop > 0)
-                    {
-                        chart.Header.StopTable["01".PadLeft(noteWidth, '0')] = defStop;
-                    }
-                    else if (!string.IsNullOrEmpty(stopStr))
-                    {
-                        diagnostics.IgnoredStopKeys.Add("01".PadLeft(noteWidth, '0'));
-                        chart.Warnings.Add($"#STOP: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
-                    }
-                }
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>번호가 붙은 정의 한 줄(#STOPxx·#WAVxx·#BPMxx).</summary>
+        private void ParseTableHeader(string line, BmsChart chart, int noteWidth, BmsDiagnostics diagnostics)
+        {
+            if (line.StartsWith("#STOP", StringComparison.OrdinalIgnoreCase))
+            {
+                ParseStopHeader(line, chart, noteWidth, diagnostics);
             }
             else if (line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase) && !IsNonSlotWavDirective(line, 0))
             {
@@ -221,24 +205,63 @@ namespace DEFLATE_custom_chart.Core.Bms
                     chart.Header.WavTable[wavKey] = wavFile;
                 }
             }
-            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && line.Length > 4 && !char.IsWhiteSpace(line[4])
-                && !IsBpmRangeDirective(line, 0))
+            // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
+            else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && !IsBpmRangeDirective(line, 0)
+                && TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr))
             {
-                // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
-                if (TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr))
+                if (TryParsePositiveFloat(bpmStr, out float exBpm))
                 {
-                    if (TryParseBmsFloat(bpmStr, out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
-                    {
-                        diagnostics.BpmKeyWidths.Add(RawKeyLength(line, 4));
-                        chart.Header.BpmTable[bpmKey] = exBpm;
-                    }
-                    else
-                    {
-                        chart.Warnings.Add($"#BPM{bpmKey}: BPM 값 '{bpmStr}'이 올바르지 않아 무시됨");
-                    }
+                    diagnostics.BpmKeyWidths.Add(RawKeyLength(line, 4));
+                    chart.Header.BpmTable[bpmKey] = exBpm;
+                }
+                else
+                {
+                    chart.Warnings.Add($"#BPM{bpmKey}: BPM 값 '{bpmStr}'이 올바르지 않아 무시됨");
                 }
             }
         }
+
+        private void ParseStopHeader(string line, BmsChart chart, int noteWidth, BmsDiagnostics diagnostics)
+        {
+            if (line.Length > 5 && !char.IsWhiteSpace(line[5]))
+            {
+                // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
+                if (!TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr)) return;
+                if (TryParsePositiveDouble(stopStr, out double exStop))
+                {
+                    diagnostics.StopKeyWidths.Add(RawKeyLength(line, 5));
+                    chart.Header.StopTable[stopKey] = exStop;
+                }
+                else
+                {
+                    diagnostics.IgnoredStopKeys.Add(stopKey);
+                    chart.Warnings.Add($"#STOP{stopKey}: 정지 값 '{stopStr}'이 올바르지 않아 무시됨");
+                }
+                return;
+            }
+
+            // "#STOP 192" 단일 기본 정지값 (01 / 001 키로 등록)
+            string defaultKey = "01".PadLeft(noteWidth, '0');
+            string defaultStr = ExtractHeaderValue(line, "#STOP").Trim('\"', '\'').Trim();
+            if (TryParsePositiveDouble(defaultStr, out double defStop))
+            {
+                chart.Header.StopTable[defaultKey] = defStop;
+            }
+            else if (!string.IsNullOrEmpty(defaultStr))
+            {
+                diagnostics.IgnoredStopKeys.Add(defaultKey);
+                chart.Warnings.Add($"#STOP: 정지 값 '{defaultStr}'이 올바르지 않아 무시됨");
+            }
+        }
+
+        private static bool TryParsePositiveFloat(string text, out float value) =>
+            TryParseBmsFloat(text, out value) && float.IsFinite(value) && value > 0f;
+
+        private static bool TryParsePositiveDouble(string text, out double value) =>
+            TryParseBmsDouble(text, out value) && double.IsFinite(value) && value > 0;
+
+        private bool TryParseHeaderInt(string line, string directive, out int value) =>
+            int.TryParse(ExtractHeaderValue(line, directive), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
 
         private string ExtractHeaderValue(string line, string prefix)
         {
@@ -277,6 +300,14 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
 
             return startTicks;
+        }
+
+        /// <summary>마디의 시작 Tick과 길이. 표 밖의 마디는 4/4로 본다.</summary>
+        private static (double Start, double Length) MeasureSpan(int measure, double[] measureStartTicks)
+        {
+            double start = measure >= 0 && measure < measureStartTicks.Length ? measureStartTicks[measure] : measure * TicksPerMeasure;
+            double end = measure >= 0 && measure + 1 < measureStartTicks.Length ? measureStartTicks[measure + 1] : (measure + 1) * TicksPerMeasure;
+            return (start, end - start);
         }
     }
 }

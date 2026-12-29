@@ -33,20 +33,36 @@ namespace DEFLATE_custom_chart.Core.Bms
             int noteWidth,
             BmsDiagnostics diagnostics)
         {
-            chart.BpmEvents.Clear();
-            chart.StopEvents.Clear();
-            int order = 0;
+            var anchors = CollectTimelineAnchors(chart, rawChannels, measureStartTicks, noteWidth, diagnostics);
 
-            var anchors = new List<TimelineAnchor>();
-
-            // 0번 Tick에 초기 BPM 설정
-            anchors.Add(new TimelineAnchor
+            // Tick 순서대로 정렬. 같은 자리에서는 03 → 08 → STOP(09) 순으로 적용하고, 같은 종류는 출현 순서(OrderIndex)를 지킨다.
+            // 03과 08이 같은 자리에서 다른 BPM을 정하면 소수까지 적을 수 있는 08이 이긴다. 예전에는 파일의 줄 순서로 갈려,
+            // 같은 차트도 편집기가 줄을 다시 정렬하면 그 뒤 싱크가 통째로 달라졌다(v1.1.80, 무작위 시험에서 발견).
+            anchors.Sort((a, b) =>
             {
-                Tick = 0,
-                OrderIndex = order++,
-                NewBpm = chart.Header.InitialBpm,
-                StopValue = null
+                int cmp = a.Tick.CompareTo(b.Tick);
+                if (cmp != 0) return cmp;
+                cmp = a.Measure.CompareTo(b.Measure);
+                if (cmp != 0) return cmp;
+                cmp = a.Rank.CompareTo(b.Rank);
+                return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
             });
+
+            ApplyTimelineAnchors(chart, anchors);
+
+            // 동일 Tick에 여러 BpmEvent가 생성되었을 수 있으므로 결정적 안정 정렬 재보장
+            chart.BpmEvents.Sort(CompareBpmEventsByTick);
+        }
+
+        private List<TimelineAnchor> CollectTimelineAnchors(
+            BmsChart chart,
+            List<RawMeasureChannel> rawChannels,
+            double[] measureStartTicks,
+            int noteWidth,
+            BmsDiagnostics diagnostics)
+        {
+            // 0번 Tick에 초기 BPM 설정
+            var anchors = new List<TimelineAnchor> { new TimelineAnchor { NewBpm = chart.Header.InitialBpm } };
 
             foreach (var raw in rawChannels)
             {
@@ -63,76 +79,69 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
 
                 int objectCount = raw.Data.Length / width;
-                double mStartTick = raw.Measure >= 0 && raw.Measure < measureStartTicks.Length ? measureStartTicks[raw.Measure] : raw.Measure * TicksPerMeasure;
-                double mLengthTicks = (raw.Measure >= 0 && raw.Measure + 1 < measureStartTicks.Length ? measureStartTicks[raw.Measure + 1] : (raw.Measure + 1) * TicksPerMeasure) - mStartTick;
-
+                var (measureStart, measureLength) = MeasureSpan(raw.Measure, measureStartTicks);
                 for (int i = 0; i < objectCount; i++)
                 {
                     int startIdx = i * width;
                     if (IsAllZeros(raw.Data, startIdx, width)) continue;
 
-                    string val = raw.Data.Substring(startIdx, width);
-                    double eventTick = mStartTick + ((double)i / objectCount) * mLengthTicks;
-
-                    if (raw.Channel == "03")
+                    var anchor = new TimelineAnchor
                     {
-                        // 03 채널: 16진수 직접 지정 BPM
-                        if (byte.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexBpm) && hexBpm > 0)
-                        {
-                            anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, NewBpm = (float)hexBpm, StopValue = null });
-                        }
-                    }
-                    else if (raw.Channel == "08")
+                        Tick = measureStart + ((double)i / objectCount) * measureLength,
+                        Measure = raw.Measure,
+                        OrderIndex = anchors.Count
+                    };
+                    if (TryReadTimelineValue(raw.Channel, raw.Data.Substring(startIdx, width), chart.Header, noteWidth, diagnostics, ref anchor))
                     {
-                        // 08 채널: #BPMxx 확장 테이블의 지정 BPM (width=2이면서 noteWidth=3이면 헤더 테이블 키와 맞춰 0-패딩)
-                        string key = ToUpperInvariantIfNeeded(val);
-                        if (key.Length < noteWidth) key = key.PadLeft(noteWidth, '0');
-                        if (chart.Header.BpmTable.TryGetValue(key, out float tableBpm) && tableBpm > 0f)
-                        {
-                            anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, Rank = 1, NewBpm = tableBpm, StopValue = null });
-                        }
-                        else
-                        {
-                            diagnostics.AddUndefinedBpm(key);
-                        }
-                    }
-                    else if (raw.Channel == "09")
-                    {
-                        // 09 채널: STOP 이벤트 (#STOPxx 테이블 또는 16진수)
-                        string key = ToUpperInvariantIfNeeded(val);
-                        if (key.Length < noteWidth) key = key.PadLeft(noteWidth, '0');
-                        double stopVal = 0.0;
-                        if (chart.Header.StopTable.TryGetValue(key, out double tblVal))
-                        {
-                            stopVal = tblVal;
-                        }
-                        else if (!diagnostics.IgnoredStopKeys.Contains(key))
-                        {
-                            diagnostics.AddUndefinedStop(key);
-                            if (byte.TryParse(val, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexStop)) stopVal = hexStop;
-                        }
-
-                        if (stopVal > 0)
-                        {
-                            anchors.Add(new TimelineAnchor { Tick = eventTick, Measure = raw.Measure, OrderIndex = order++, Rank = 2, NewBpm = null, StopValue = stopVal });
-                        }
+                        anchors.Add(anchor);
                     }
                 }
             }
+            return anchors;
+        }
 
-            // Tick 순서대로 정렬. 같은 자리에서는 03 → 08 → STOP(09) 순으로 적용하고, 같은 종류는 출현 순서(OrderIndex)를 지킨다.
-            // 03과 08이 같은 자리에서 다른 BPM을 정하면 소수까지 적을 수 있는 08이 이긴다. 예전에는 파일의 줄 순서로 갈려,
-            // 같은 차트도 편집기가 줄을 다시 정렬하면 그 뒤 싱크가 통째로 달라졌다(v1.1.80, 무작위 시험에서 발견).
-            anchors.Sort((a, b) =>
+        /// <summary>03·08·09 채널의 값 하나를 BPM이나 정지로 바꿔 넣는다. 정의가 없는 번호는 진단에 남긴다.</summary>
+        private static bool TryReadTimelineValue(
+            string channel, string text, BmsHeader header, int noteWidth, BmsDiagnostics diagnostics, ref TimelineAnchor anchor)
+        {
+            // 03 채널: 16진수 직접 지정 BPM
+            if (channel == "03")
             {
-                int cmp = a.Tick.CompareTo(b.Tick);
-                if (cmp != 0) return cmp;
-                cmp = a.Measure.CompareTo(b.Measure);
-                if (cmp != 0) return cmp;
-                cmp = a.Rank.CompareTo(b.Rank);
-                return cmp != 0 ? cmp : a.OrderIndex.CompareTo(b.OrderIndex);
-            });
+                if (!byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexBpm) || hexBpm == 0) return false;
+                anchor.NewBpm = hexBpm;
+                return true;
+            }
 
+            // 08·09 채널: #BPMxx·#STOPxx 표의 번호 (width=2이면서 noteWidth=3이면 헤더 테이블 키와 맞춰 0-패딩)
+            string key = ToUpperInvariantIfNeeded(text);
+            if (key.Length < noteWidth) key = key.PadLeft(noteWidth, '0');
+            if (channel == "08")
+            {
+                if (!header.BpmTable.TryGetValue(key, out float bpm) || !(bpm > 0f))
+                {
+                    diagnostics.AddUndefinedBpm(key);
+                    return false;
+                }
+                anchor.Rank = 1;
+                anchor.NewBpm = bpm;
+                return true;
+            }
+
+            if (!header.StopTable.TryGetValue(key, out double stop) && !diagnostics.IgnoredStopKeys.Contains(key))
+            {
+                diagnostics.AddUndefinedStop(key);
+                if (byte.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out byte hexStop)) stop = hexStop;
+            }
+            anchor.Rank = 2;
+            anchor.StopValue = stop;
+            return stop > 0;
+        }
+
+        /// <summary>정렬된 앵커를 차례로 밟으며 각 자리의 시각과 BPM을 정한다.</summary>
+        private static void ApplyTimelineAnchors(BmsChart chart, List<TimelineAnchor> anchors)
+        {
+            chart.BpmEvents.Clear();
+            chart.StopEvents.Clear();
             double prevTick = 0.0;
             double prevTime = 0.0;
             float currentBpm = chart.Header.InitialBpm > 0f ? chart.Header.InitialBpm : 130.0f;
@@ -146,56 +155,47 @@ namespace DEFLATE_custom_chart.Core.Bms
                 if (double.IsFinite(prevTime + deltaTime)) prevTime += deltaTime;
                 if (double.IsFinite(anchor.Tick)) prevTick = anchor.Tick;
 
+                double? preStopTime = null;
                 if (anchor.StopValue.HasValue)
                 {
-                    double preStopTime = prevTime;
-                    // STOP 계산: 192 = 1마디 정지 = 4박 정지 = 240 / bpm 초
-                    double stopSec = (anchor.StopValue.Value / 192.0) * (240.0 / safeBpm);
-                    if (double.IsNaN(stopSec) || stopSec < 0.0)
-                    {
-                        stopSec = 0.0;
-                    }
-                    else if (double.IsPositiveInfinity(stopSec) || stopSec > MaxStopDurationSeconds)
-                    {
-                        string rawDesc = double.IsFinite(stopSec) ? stopSec.ToString("G6", CultureInfo.InvariantCulture) : "Infinity";
-                        chart.Warnings.Add($"#{anchor.Measure:D3}09: 정지 시간 {rawDesc}초가 상한({MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초)을 넘어 {MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture)}초로 제한됨");
-                        stopSec = MaxStopDurationSeconds;
-                    }
-                    int stopOrder = eventOrder++;
+                    preStopTime = prevTime;
+                    double stopSec = StopSeconds(chart, anchor, safeBpm);
                     chart.StopEvents.Add(new BmsStopEvent
                     {
-                        OrderIndex = stopOrder,
+                        OrderIndex = eventOrder,
                         Tick = anchor.Tick,
                         StopValue = anchor.StopValue.Value,
                         DurationSeconds = stopSec
                     });
                     if (double.IsFinite(prevTime + stopSec)) prevTime += stopSec;
-
-                    chart.BpmEvents.Add(new BmsBpmEvent
-                    {
-                        OrderIndex = stopOrder,
-                        Tick = anchor.Tick,
-                        Bpm = currentBpm,
-                        TimeSeconds = prevTime,
-                        PreStopTimeSeconds = preStopTime
-                    });
                 }
-
-                if (anchor.NewBpm.HasValue)
+                else if (anchor.NewBpm.HasValue)
                 {
                     currentBpm = anchor.NewBpm.Value;
-                    chart.BpmEvents.Add(new BmsBpmEvent
-                    {
-                        OrderIndex = eventOrder++,
-                        Tick = anchor.Tick,
-                        Bpm = currentBpm,
-                        TimeSeconds = prevTime
-                    });
                 }
-            }
 
-            // 동일 Tick에 여러 BpmEvent가 생성되었을 수 있으므로 결정적 안정 정렬 재보장
-            chart.BpmEvents.Sort(CompareBpmEventsByTick);
+                chart.BpmEvents.Add(new BmsBpmEvent
+                {
+                    OrderIndex = eventOrder++,
+                    Tick = anchor.Tick,
+                    Bpm = currentBpm,
+                    TimeSeconds = prevTime,
+                    PreStopTimeSeconds = preStopTime
+                });
+            }
+        }
+
+        /// <summary>STOP 계산: 192 = 1마디 정지 = 4박 정지 = 240 / bpm 초</summary>
+        private static double StopSeconds(BmsChart chart, TimelineAnchor anchor, double bpm)
+        {
+            double seconds = (anchor.StopValue.Value / 192.0) * (240.0 / bpm);
+            if (double.IsNaN(seconds) || seconds < 0.0) return 0.0;
+            if (seconds <= MaxStopDurationSeconds) return seconds;
+
+            string rawDesc = double.IsFinite(seconds) ? seconds.ToString("G6", CultureInfo.InvariantCulture) : "Infinity";
+            string limit = MaxStopDurationSeconds.ToString(CultureInfo.InvariantCulture);
+            chart.Warnings.Add($"#{anchor.Measure:D3}09: 정지 시간 {rawDesc}초가 상한({limit}초)을 넘어 {limit}초로 제한됨");
+            return MaxStopDurationSeconds;
         }
 
         private static int CompareBpmEventsByTick(BmsBpmEvent a, BmsBpmEvent b)
@@ -401,9 +401,7 @@ namespace DEFLATE_custom_chart.Core.Bms
                 }
 
                 int objectCount = raw.Data.Length / noteWidth;
-                double mStartTick = raw.Measure >= 0 && raw.Measure < measureStartTicks.Length ? measureStartTicks[raw.Measure] : raw.Measure * TicksPerMeasure;
-                double mEndTick = raw.Measure >= 0 && raw.Measure + 1 < measureStartTicks.Length ? measureStartTicks[raw.Measure + 1] : (raw.Measure + 1) * TicksPerMeasure;
-                double mLengthTicks = mEndTick - mStartTick;
+                var (mStartTick, mLengthTicks) = MeasureSpan(raw.Measure, measureStartTicks);
 
                 for (int i = 0; i < objectCount; i++)
                 {
