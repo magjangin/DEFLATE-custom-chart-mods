@@ -125,7 +125,7 @@ $notes = @"
 $section
 
 ## 설치
-1. DEFLATE에 MelonLoader **0.7.3**을 설치하고 게임을 한 번 실행합니다.
+1. DEFLATE에 MelonLoader **0.7.3** 이상을 설치하고 게임을 한 번 실행합니다.
 2. 첨부된 ``DEFLATE custom chart.dll``을 ``<게임 폴더>\Mods\``에 넣습니다.
 3. 커스텀 곡을 ``<게임 폴더>\hwa\``에 넣습니다(README 참고). 게임은 Steam으로 실행하세요.
 4. ``MelonLoader\Latest.log``에서 ``[GameCompat] … → 일치``와 ``[SafePatcher] … 실패 0``을 확인하세요.

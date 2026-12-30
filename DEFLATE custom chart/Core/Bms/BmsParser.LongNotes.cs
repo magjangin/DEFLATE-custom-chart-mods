@@ -258,26 +258,37 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// </summary>
         private void PairHoldNotesByKeysound(BmsChart chart)
         {
-            var wavTable = chart.Header.WavTable;
-            if (wavTable.Count == 0 || chart.Notes.Count == 0) return;
+            if (chart.Header.WavTable.Count == 0 || chart.Notes.Count == 0) return;
+            if (!MarkHoldKeysounds(chart)) return;
 
-            // 0. #WAV 테이블 단위로 홀드 시작(1)/끝(2) 여부를 1회 사전 분류 (노트 수천 개마다 14개 키워드 IndexOf 스캔 제거)
-            Dictionary<string, byte> wavHoldKinds = null;
-            foreach (var kv in wavTable)
+            // 게임 레인(ResolvedLane)별로 Head ➔ 가장 가까운 Tail 매칭 (chart.Notes는 이미 Tick 순)
+            var tails = new HashSet<BmsNote>(); // 짝이 맞았거나 고아인 Tail. 남겨 두면 단타로 스폰되므로 마지막에 한꺼번에 뺀다.
+            foreach (var ordered in GroupSortedNotesByResolvedLane(chart.Notes).Values)
             {
-                if (string.IsNullOrEmpty(kv.Value)) continue;
-                if (ContainsAny(kv.Value, HoldEndKeywords))
+                PairHoldsInLane(chart, ordered, tails);
+                foreach (var note in ordered)
                 {
-                    (wavHoldKinds ??= new Dictionary<string, byte>(StringComparer.Ordinal))[kv.Key] = 2;
-                }
-                else if (ContainsAny(kv.Value, HoldStartKeywords))
-                {
-                    (wavHoldKinds ??= new Dictionary<string, byte>(StringComparer.Ordinal))[kv.Key] = 1;
+                    if (note.IsHoldEnd && tails.Add(note)) chart.HoldOrphanTailCount++;
                 }
             }
 
-            // 1. 키음 파일명 매핑 및 Head / Tail 분류
-            int startCount = 0, endCount = 0;
+            if (tails.Count > 0) chart.Notes.RemoveAll(tails.Contains);
+        }
+
+        /// <summary>노트마다 키음 파일명을 채우고, 이름이 홀드 시작/끝이면 표시합니다. 하나라도 표시했으면 true.</summary>
+        private static bool MarkHoldKeysounds(BmsChart chart)
+        {
+            var wavTable = chart.Header.WavTable;
+            // #WAV 테이블 단위로 한 번만 분류한다 (노트 수천 개마다 키워드를 훑지 않게)
+            var isEndByWav = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (var kv in wavTable)
+            {
+                if (string.IsNullOrEmpty(kv.Value)) continue;
+                if (ContainsAny(kv.Value, HoldEndKeywords)) isEndByWav[kv.Key] = true;
+                else if (ContainsAny(kv.Value, HoldStartKeywords)) isEndByWav[kv.Key] = false;
+            }
+
+            bool marked = false;
             foreach (var note in chart.Notes)
             {
                 if (string.IsNullOrEmpty(note.NoteValue)) continue;
@@ -285,86 +296,45 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                 note.KeysoundFile = wavFile;
 
-                if (wavHoldKinds == null || note.IsLongNote) continue; // 이미 5x/6x LN 또는 #LNOBJ로 확정된 롱노트는 키음 Tail로 소비하지 않는다.
-                if (wavHoldKinds.TryGetValue(note.NoteValue, out byte holdKind))
-                {
-                    if (holdKind == 2) { note.IsHoldEnd = true; endCount++; }
-                    else if (holdKind == 1) { note.IsHoldStart = true; startCount++; }
-                }
+                // 이미 5x/6x LN 또는 #LNOBJ로 확정된 롱노트는 키음 Tail로 소비하지 않는다.
+                if (note.IsLongNote || !isEndByWav.TryGetValue(note.NoteValue, out bool isEnd)) continue;
+                if (isEnd) note.IsHoldEnd = true;
+                else note.IsHoldStart = true;
+                marked = true;
             }
-
-            if (startCount == 0 && endCount == 0) return;
-
-            // 2. 게임 레인(ResolvedLane)별로 Head ➔ 가장 가까운 Tail 매칭 (chart.Notes는 이미 Tick 순)
-            var consumedTails = new HashSet<BmsNote>();
-            HashSet<BmsNote> toRemove = null;
-            int paired = 0, orphanHeads = 0, orphanTails = 0;
-
-            foreach (var ordered in GroupSortedNotesByResolvedLane(chart.Notes).Values)
-            {
-                int tailSearchIdx = 0;
-
-                for (int i = 0; i < ordered.Count; i++)
-                {
-                    var head = ordered[i];
-                    if (!head.IsHoldStart) continue;
-
-                    // 이미 LN 채널 / #LNOBJ 로 짝이 맞은 노트는 그대로 둔다.
-                    if (head.LongNoteEndSamplePosition > head.SamplePosition) continue;
-
-                    if (tailSearchIdx <= i) tailSearchIdx = i + 1;
-
-                    BmsNote tail = null;
-                    while (tailSearchIdx < ordered.Count)
-                    {
-                        var candidate = ordered[tailSearchIdx];
-                        if (!candidate.IsHoldEnd || candidate.IsLongNote || consumedTails.Contains(candidate) || candidate.Tick <= head.Tick)
-                        {
-                            tailSearchIdx++;
-                            continue;
-                        }
-                        tail = candidate; // ordered 정렬이므로 첫 후보가 가장 가까운 Tail
-                        tailSearchIdx++;
-                        break;
-                    }
-
-                    if (tail == null)
-                    {
-                        head.IsLongNote = false;
-                        orphanHeads++;
-                        continue;
-                    }
-
-                    consumedTails.Add(tail);
-                    (toRemove ??= new HashSet<BmsNote>()).Add(tail);
-
-                    head.IsLongNote = true;
-                    head.LongNoteEndTick = tail.Tick;
-                    head.LongNoteEndTimeSeconds = tail.TimeSeconds;
-                    head.LongNoteEndSamplePosition = tail.SamplePosition;
-                    paired++;
-                }
-
-                // 짝 없는 Tail은 남겨두면 단타로 스폰되므로 제거한다.
-                foreach (var note in ordered)
-                {
-                    if (note.IsHoldEnd && !consumedTails.Contains(note))
-                    {
-                        (toRemove ??= new HashSet<BmsNote>()).Add(note);
-                        orphanTails++;
-                    }
-                }
-            }
-
-            if (toRemove != null && toRemove.Count > 0)
-            {
-                chart.Notes.RemoveAll(n => toRemove.Contains(n));
-            }
-
-            chart.HoldPairedCount += paired;
-            chart.HoldOrphanHeadCount += orphanHeads;
-            chart.HoldOrphanTailCount += orphanTails;
+            return marked;
         }
+
+        private static void PairHoldsInLane(BmsChart chart, List<BmsNote> ordered, HashSet<BmsNote> tails)
+        {
+            int next = 0;
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                var head = ordered[i];
+                // 이미 LN 채널 / #LNOBJ 로 짝이 맞은 노트는 그대로 둔다.
+                if (!head.IsHoldStart || head.LongNoteEndSamplePosition > head.SamplePosition) continue;
+
+                // Tick 순이므로 첫 후보가 가장 가까운 Tail이고, 지나친 노트는 뒤 Head의 짝도 될 수 없다.
+                next = Math.Max(next, i + 1);
+                while (next < ordered.Count && !IsFreeTailAfter(ordered[next], head)) next++;
+                if (next >= ordered.Count)
+                {
+                    head.IsLongNote = false;
+                    chart.HoldOrphanHeadCount++;
+                    continue;
+                }
+
+                var tail = ordered[next++];
+                tails.Add(tail);
+                head.IsLongNote = true;
+                head.LongNoteEndTick = tail.Tick;
+                head.LongNoteEndTimeSeconds = tail.TimeSeconds;
+                head.LongNoteEndSamplePosition = tail.SamplePosition;
+                chart.HoldPairedCount++;
+            }
+        }
+
+        private static bool IsFreeTailAfter(BmsNote note, BmsNote head) => note.IsHoldEnd && !note.IsLongNote && note.Tick > head.Tick;
 
         /// <summary>
         /// 짝을 못 찾아 종단 정보가 없는 롱노트(LN 채널 홀수 개 등)를 단타로 강등시킵니다.

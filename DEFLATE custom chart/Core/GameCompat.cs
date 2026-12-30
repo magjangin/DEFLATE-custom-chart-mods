@@ -27,7 +27,10 @@ namespace DEFLATE_custom_chart.Core
         /// 기준 MelonLoader 버전(앞 3자리). 게임과 별개로 MelonLoader를 올리면 Il2CppAssemblies가 다른 생성기로 다시 만들어져
         /// 타입·멤버 모양이 바뀔 수 있으므로(예: 중첩 타입 이름, 제네릭 표기) 게임 지문과 따로 경고합니다.
         /// </summary>
-        public const string ReferenceMelonLoaderVersion = "0.7.3";
+        public const string ReferenceMelonLoaderVersion = "0.7.5";
+
+        /// <summary>기준보다 앞서 확인한 MelonLoader 버전. 이 버전을 쓰는 사람에게 틀린 불일치 경고를 띄우지 않습니다.</summary>
+        public const string PreviousMelonLoaderVersion = "0.7.3";
 
         public static string CurrentMelonLoaderVersion { get; private set; } = "?";
 
@@ -85,7 +88,8 @@ namespace DEFLATE_custom_chart.Core
                 return ver.Build >= 0 ? $"{ver.Major}.{ver.Minor}.{ver.Build}" : $"{ver.Major}.{ver.Minor}";
             });
             CurrentMelonLoaderVersion = v;
-            if (SteamManifestParser.IsUnknownOrEqual(v, ReferenceMelonLoaderVersion))
+            if (SteamManifestParser.IsUnknownOrEqual(v, ReferenceMelonLoaderVersion)
+                || SteamManifestParser.IsUnknownOrEqual(v, PreviousMelonLoaderVersion))
             {
                 ModLog.Verbose($"[GameCompat] MelonLoader {v} (기준 {ReferenceMelonLoaderVersion}) → 일치");
                 return;
