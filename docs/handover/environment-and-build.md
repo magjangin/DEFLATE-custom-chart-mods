@@ -13,7 +13,7 @@
   - 이 값은 `Core/GameCompat.cs`의 `Reference*` 상수와 **항상 같이** 갱신합니다. 불일치 시 시작 로그에 `[GameCompat] … → 불일치!` 경고가 뜹니다.
 - **Unity 버전:** `2022.3.62f2 (7670c08855a9)` (64-bit)
 - **런타임 백엔드:** **Unity Il2Cpp (x64)**
-- **모드 로더:** MelonLoader **v0.7.3 Open-Beta** (`net6` 런타임, 호스트는 시스템 .NET `hostfxr` 사용). v0.6대에서 개발되었고 0.7.3에서도 API 호환 확인. 기준 버전은 `GameCompat.ReferenceMelonLoaderVersion`이며 다르면 시작 로그에 `[GameCompat] MelonLoader … 불일치!`가 뜹니다(v1.1.2~).
+- **모드 로더:** MelonLoader **v0.7.5** (`net6` 런타임, 호스트는 시스템 .NET `hostfxr` 사용). v0.6대에서 개발되었고 0.7.3·0.7.5에서 API 호환 확인(0.7.3은 `GameCompat.PreviousMelonLoaderVersion`이라 경고하지 않음). 기준 버전은 `GameCompat.ReferenceMelonLoaderVersion`이며 다르면 시작 로그에 `[GameCompat] MelonLoader … 불일치!`가 뜹니다(v1.1.2~).
 - **버전 고정 & Steam 업데이트 관리 (사실관계 주의):**
   - 현재 `steamapps/appmanifest_3921360.acf`의 `AutoUpdateBehavior`는 `0`(항상 최신 유지)이며, 실제로 2026-11-06 자동 업데이트(1.2)로 모드가 깨졌습니다.
   - `AutoUpdateBehavior`를 `1`로 바꾸면 "실행할 때만 업데이트"가 될 뿐 **Steam으로 실행하는 순간 업데이트는 적용됩니다.** 완전 고정 수단이 아니므로, 업데이트를 감지하는 `[GameCompat]` 경고와 [update-playbook.md](update-playbook.md)를 1차 방어선으로 삼습니다.
