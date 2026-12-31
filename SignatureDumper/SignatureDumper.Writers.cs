@@ -120,42 +120,22 @@ namespace SignatureDumper
             }
             else
             {
-                if (info.Fields.Count > 0)
-                {
-                    writer.WriteLine("        // Fields");
-                    foreach (var field in info.Fields) writer.WriteLine($"        {field}");
-                    writer.WriteLine();
-                }
-
-                if (info.Properties.Count > 0)
-                {
-                    writer.WriteLine("        // Properties");
-                    foreach (var prop in info.Properties) writer.WriteLine($"        {prop}");
-                    writer.WriteLine();
-                }
-
-                if (info.Events.Count > 0)
-                {
-                    writer.WriteLine("        // Events");
-                    foreach (var ev in info.Events) writer.WriteLine($"        {ev}");
-                    writer.WriteLine();
-                }
-
-                if (info.Constructors.Count > 0)
-                {
-                    writer.WriteLine("        // Constructors");
-                    foreach (var ctor in info.Constructors) writer.WriteLine($"        {ctor}");
-                    writer.WriteLine();
-                }
-
-                if (info.Methods.Count > 0)
-                {
-                    writer.WriteLine("        // Methods");
-                    foreach (var method in info.Methods) writer.WriteLine($"        {method}");
-                }
+                WriteSection(writer, "Fields", info.Fields, trailingBlankLine: true);
+                WriteSection(writer, "Properties", info.Properties, trailingBlankLine: true);
+                WriteSection(writer, "Events", info.Events, trailingBlankLine: true);
+                WriteSection(writer, "Constructors", info.Constructors, trailingBlankLine: true);
+                WriteSection(writer, "Methods", info.Methods, trailingBlankLine: false);
             }
 
             writer.WriteLine(trailingBlankLine ? "    }\n" : "    }");
+        }
+
+        private static void WriteSection(StreamWriter writer, string title, List<string> lines, bool trailingBlankLine)
+        {
+            if (lines.Count == 0) return;
+            writer.WriteLine($"        // {title}");
+            for (int i = 0; i < lines.Count; i++) writer.WriteLine($"        {lines[i]}");
+            if (trailingBlankLine) writer.WriteLine();
         }
 
         private static readonly HashSet<string> WindowsReservedDeviceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

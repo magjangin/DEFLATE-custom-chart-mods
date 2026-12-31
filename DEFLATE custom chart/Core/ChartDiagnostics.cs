@@ -56,53 +56,61 @@ namespace DEFLATE_custom_chart.Core
                 DumpLane("drop", c.lane_drop);
 
                 int rate = c.playingKoreo != null && c.playingKoreo.SampleRate > 0 ? c.playingKoreo.SampleRate : 44100;
-                MelonLogger.Msg($"[진단] ===== 숙주 원곡 차트 레인 구성 (샘플레이트 {rate}Hz) =====");
-                var sortedLanes = new List<KeyValuePair<string, List<int>>>(OriginalLaneSamples);
-                sortedLanes.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
-                var sbFirst = new StringBuilder(48);
-                for (int i = 0; i < sortedLanes.Count; i++)
-                {
-                    var kv = sortedLanes[i];
-                    var s = kv.Value;
-                    sbFirst.Clear();
-                    int previewCount = Math.Min(6, s.Count);
-                    for (int j = 0; j < previewCount; j++)
-                    {
-                        if (j > 0) sbFirst.Append(", ");
-                        sbFirst.Append((s[j] / (double)rate).ToString("F2", CultureInfo.InvariantCulture));
-                    }
-
-                    string range = "-";
-                    if (s.Count > 0)
-                    {
-                        int minSample = s[0];
-                        int maxSample = s[0];
-                        for (int j = 1; j < s.Count; j++)
-                        {
-                            int val = s[j];
-                            if (val < minSample) minSample = val;
-                            if (val > maxSample) maxSample = val;
-                        }
-                        range = $"{minSample / (double)rate:F1}~{maxSample / (double)rate:F1}s";
-                    }
-                    MelonLogger.Msg($"[진단]   {kv.Key,-12} {s.Count,4}개 | 범위 {range} | 처음: {sbFirst}");
-                }
-
-                // 킥·스네어 세트와 하이햇 세트가 같은 시각(±15ms)에 함께 나오는 비율
-                var ks = Collect("kick_left", "kick_right", "snare_left", "snare_right");
-                var hh = Collect("hihat_1", "hihat_2", "hihat_3", "hihat_4");
-                if (ks.Count > 0 && hh.Count > 0)
-                {
-                    int tol = rate * 15 / 1000;
-                    int ksWithHh = CountNear(ks, hh, tol);
-                    int hhWithKs = CountNear(hh, ks, tol);
-                    MelonLogger.Msg($"[진단]   동시 출현(±15ms): 킥·스네어 {ks.Count}개 중 {ksWithHh}개에 하이햇 동반 / 하이햇 {hh.Count}개 중 {hhWithKs}개에 킥·스네어 동반");
-                }
+                DumpOriginalLaneSummaries(rate);
+                DumpSimultaneousStats(rate);
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[진단] 덤프 중 예외: {ex.Message}");
             }
+        }
+
+        private static void DumpOriginalLaneSummaries(int rate)
+        {
+            MelonLogger.Msg($"[진단] ===== 숙주 원곡 차트 레인 구성 (샘플레이트 {rate}Hz) =====");
+            var sortedLanes = new List<KeyValuePair<string, List<int>>>(OriginalLaneSamples);
+            sortedLanes.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
+            var sbFirst = new StringBuilder(48);
+            for (int i = 0; i < sortedLanes.Count; i++)
+            {
+                var kv = sortedLanes[i];
+                var s = kv.Value;
+                sbFirst.Clear();
+                int previewCount = Math.Min(6, s.Count);
+                for (int j = 0; j < previewCount; j++)
+                {
+                    if (j > 0) sbFirst.Append(", ");
+                    sbFirst.Append((s[j] / (double)rate).ToString("F2", CultureInfo.InvariantCulture));
+                }
+
+                string range = "-";
+                if (s.Count > 0)
+                {
+                    int minSample = s[0];
+                    int maxSample = s[0];
+                    for (int j = 1; j < s.Count; j++)
+                    {
+                        int val = s[j];
+                        if (val < minSample) minSample = val;
+                        if (val > maxSample) maxSample = val;
+                    }
+                    range = $"{minSample / (double)rate:F1}~{maxSample / (double)rate:F1}s";
+                }
+                MelonLogger.Msg($"[진단]   {kv.Key,-12} {s.Count,4}개 | 범위 {range} | 처음: {sbFirst}");
+            }
+        }
+
+        private static void DumpSimultaneousStats(int rate)
+        {
+            // 킥·스네어 세트와 하이햇 세트가 같은 시각(±15ms)에 함께 나오는 비율
+            var ks = Collect("kick_left", "kick_right", "snare_left", "snare_right");
+            var hh = Collect("hihat_1", "hihat_2", "hihat_3", "hihat_4");
+            if (ks.Count == 0 || hh.Count == 0) return;
+
+            int tol = rate * 15 / 1000;
+            int ksWithHh = CountNear(ks, hh, tol);
+            int hhWithKs = CountNear(hh, ks, tol);
+            MelonLogger.Msg($"[진단]   동시 출현(±15ms): 킥·스네어 {ks.Count}개 중 {ksWithHh}개에 하이햇 동반 / 하이햇 {hh.Count}개 중 {hhWithKs}개에 킥·스네어 동반");
         }
 
         private static List<int> Collect(params string[] ids)
