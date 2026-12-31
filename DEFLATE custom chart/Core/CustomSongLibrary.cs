@@ -77,10 +77,18 @@ namespace DEFLATE_custom_chart.Core
         public static void Scan()
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            // 재스캔(Rescan) 시 기존 로드된 Texture2D / Sprite / AudioClip 네이티브 리소스 누수 방지
+            // 재스캔(Rescan) 시 기존 로드된 Texture2D / Sprite / AudioClip 네이티브 리소스 누수 방지 (엔트리별 격리)
             foreach (var oldEntry in Entries)
             {
-                oldEntry?.ResetLoadedAssets();
+                if (oldEntry == null) continue;
+                try
+                {
+                    oldEntry.ResetLoadedAssets();
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[커스텀 곡 라이브러리] 기존 리소스 해제 생략 ('{oldEntry.FolderName}'): {ex.Message}");
+                }
             }
 
             Entries.Clear();

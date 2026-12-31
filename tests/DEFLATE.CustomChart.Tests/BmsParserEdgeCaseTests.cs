@@ -637,5 +637,29 @@ namespace DEFLATE_custom_chart.Tests
         {
             Assert.Equal(expectedWidth, new BmsParser().DetectNoteValueWidth(line));
         }
+
+        [Fact]
+        public void DefaultSampleRate_상수는_44100을_유지한다()
+        {
+            Assert.Equal(44100, BmsParser.DefaultSampleRate);
+        }
+
+        [Fact]
+        public void BGM_01채널_3자리_소문자_오브젝트도_지연경고를_정확히_감지한다()
+        {
+            var parser = new BmsParser { BgmFileName = "music.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV001 hihat_1.wav", "#WAV0A1 music.wav", "#00101:0000a1", "#00216:001"));
+            Assert.Single(chart.Notes);
+            Assert.Contains(chart.Warnings, w => w.Contains("3.000초") && w.Contains("music.ogg"));
+        }
+
+        [Fact]
+        public void BGM_01채널_마디_앞부분_배치는_지연경고를_발생시키지_않는다()
+        {
+            var parser = new BmsParser { BgmFileName = "music.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV001 hihat_1.wav", "#WAV0A1 music.wav", "#00001:0a1000", "#00116:001"));
+            Assert.Single(chart.Notes);
+            Assert.DoesNotContain(chart.Warnings, w => w.Contains("BGM("));
+        }
     }
 }

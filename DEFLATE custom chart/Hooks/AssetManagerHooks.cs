@@ -377,29 +377,34 @@ namespace DEFLATE_custom_chart.Hooks
 
                     foreach (var trackBlock in __instance.tracks)
                     {
-                        if (!SongInjectorHooks.IsCustomBlock(trackBlock)) continue;
-
-                        string uniqueId = Il2CppReflectionHelper.GetValueResilient(trackBlock, () => trackBlock.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
-                        var entry = CustomSongLibrary.FindByTrackID(uniqueId);
-                        if (entry == null) continue;
-
-                        var customCover = entry.LoadCoverSprite();
-                        if (customCover == null) continue;
-
-                        var currentCover = Il2CppReflectionHelper.GetValueResilient<Sprite>(trackBlock, () => trackBlock.TrackCover, "TrackCover", MemberFallbacks.TrackBlock.Cover, null);
-                        if (currentCover == customCover) continue;
-
-                        Il2CppReflectionHelper.SetValueResilient(trackBlock, () => trackBlock.TrackCover = customCover, "TrackCover", MemberFallbacks.TrackBlock.Cover, customCover);
-                        if (ModLog.IsVerbose)
-                        {
-                            string title = Il2CppReflectionHelper.GetValueResilient(trackBlock, () => trackBlock.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, entry.Meta.Title);
-                            ModLog.Verbose($"  [★ MainTrackListBlock 데이터 커버 교체 성공 (사본 전용) ★] 앨범: '{entry.Meta.Album}' | 제목: '{title}' | 커버: '{customCover.name}'");
-                        }
+                        ApplyCoverToCustomBlock(trackBlock);
                     }
                 }
                 catch (Exception ex)
                 {
                     MelonLogger.Warning($"[MainTrackList.Start] 커버 적용 중 예외: {ex.Message}");
+                }
+            }
+
+            private static void ApplyCoverToCustomBlock(MainTrackListBlock trackBlock)
+            {
+                if (!SongInjectorHooks.IsCustomBlock(trackBlock)) return;
+
+                string uniqueId = Il2CppReflectionHelper.GetValueResilient(trackBlock, () => trackBlock.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
+                var entry = CustomSongLibrary.FindByTrackID(uniqueId);
+                if (entry == null) return;
+
+                var customCover = entry.LoadCoverSprite();
+                if (customCover == null) return;
+
+                var currentCover = Il2CppReflectionHelper.GetValueResilient<Sprite>(trackBlock, () => trackBlock.TrackCover, "TrackCover", MemberFallbacks.TrackBlock.Cover, null);
+                if (currentCover == customCover) return;
+
+                Il2CppReflectionHelper.SetValueResilient(trackBlock, () => trackBlock.TrackCover = customCover, "TrackCover", MemberFallbacks.TrackBlock.Cover, customCover);
+                if (ModLog.IsVerbose)
+                {
+                    string title = Il2CppReflectionHelper.GetValueResilient(trackBlock, () => trackBlock.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, entry.Meta.Title);
+                    ModLog.Verbose($"  [★ MainTrackListBlock 데이터 커버 교체 성공 (사본 전용) ★] 앨범: '{entry.Meta.Album}' | 제목: '{title}' | 커버: '{customCover.name}'");
                 }
             }
         }

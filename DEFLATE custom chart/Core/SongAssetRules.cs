@@ -13,6 +13,9 @@ namespace DEFLATE_custom_chart.Core
         private static readonly string[] BgaKeywords = { "pv", "bga", "video", "movie", "영상" };
 
         private static readonly char[] AnyDirectorySeparator = { '\\', '/' };
+        private const string ExtendedPathPrefix = "//?/";
+        private const string DevicePathPrefix = "//./";
+        private const string ExtendedUncPrefix = "//?/UNC/";
 
         /// <summary>
         /// 디렉터리 경로에서 DirectoryInfo 할당 없이 마지막 폴더 이름만 추출합니다.
@@ -65,6 +68,14 @@ namespace DEFLATE_custom_chart.Core
             return lastSeparator >= 0 ? path.Slice(lastSeparator + 1) : path;
         }
 
+        private static bool IsWindowsDrivePath(string normalized)
+        {
+            if (normalized.Length < 2 || normalized[1] != ':') return false;
+            char drive = normalized[0];
+            bool isAsciiLetter = (drive >= 'A' && drive <= 'Z') || (drive >= 'a' && drive <= 'z');
+            return isAsciiLetter && (normalized.Length == 2 || normalized[2] == '/');
+        }
+
         /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
         /// <remarks>
         /// <c>new Uri(path).AbsoluteUri</c>는 쓰지 않습니다. 경로 안의 <c>%41</c> 같은 조각을 이스케이프로 보고 풀어 버려
@@ -75,27 +86,28 @@ namespace DEFLATE_custom_chart.Core
             if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
             if (string.IsNullOrWhiteSpace(filePath.Trim('\\', '/'))) return string.Empty;
             string rawNormalized = filePath.Replace('\\', '/');
-            bool isExtendedOrUnc = rawNormalized.StartsWith("//?/", StringComparison.Ordinal) ||
-                                   rawNormalized.StartsWith("//./", StringComparison.Ordinal);
-            string full;
-            if (isExtendedOrUnc)
+            bool isExtendedOrUnc = rawNormalized.StartsWith(ExtendedPathPrefix, StringComparison.Ordinal) ||
+                                   rawNormalized.StartsWith(DevicePathPrefix, StringComparison.Ordinal);
+            bool skipGetFullPath = isExtendedOrUnc ||
+                                   (!OperatingSystem.IsWindows() && (rawNormalized.StartsWith("//", StringComparison.Ordinal) || IsWindowsDrivePath(rawNormalized)));
+            string normalized;
+            if (skipGetFullPath)
             {
-                full = filePath;
+                normalized = rawNormalized;
             }
             else
             {
-                try { full = Path.GetFullPath(filePath); }
-                catch { full = filePath; }
+                try { normalized = Path.GetFullPath(filePath).Replace('\\', '/'); }
+                catch { normalized = rawNormalized; }
             }
 
-            string normalized = full.Replace('\\', '/');
-            if (normalized.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase))
+            if (normalized.StartsWith(ExtendedUncPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                normalized = "//" + normalized.Substring(8);
+                normalized = "//" + normalized.Substring(ExtendedUncPrefix.Length);
             }
-            else if (normalized.StartsWith("//?/", StringComparison.Ordinal) || normalized.StartsWith("//./", StringComparison.Ordinal))
+            else if (normalized.StartsWith(ExtendedPathPrefix, StringComparison.Ordinal) || normalized.StartsWith(DevicePathPrefix, StringComparison.Ordinal))
             {
-                normalized = normalized.Substring(4);
+                normalized = normalized.Substring(ExtendedPathPrefix.Length);
             }
             bool isUnc = normalized.StartsWith("//", StringComparison.Ordinal);
             string[] segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);

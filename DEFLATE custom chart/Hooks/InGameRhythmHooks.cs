@@ -53,7 +53,7 @@ namespace DEFLATE_custom_chart.Hooks
                 MelonLogger.Warning("[BMS 타이밍] 레인 로드 시점에 커스텀 음악이 아직 로드되지 않아 숙주 차트 샘플레이트로 노트를 배치합니다. 음악 샘플레이트가 다르면 노트가 어긋날 수 있습니다.");
             }
             if (koreo != null && koreo.SampleRate > 0) return koreo.SampleRate;
-            return chart != null && chart.SampleRate > 0 ? chart.SampleRate : 44100;
+            return chart != null && chart.SampleRate > 0 ? chart.SampleRate : BmsParser.DefaultSampleRate;
         }
 
         private static bool _rateMismatchWarned;

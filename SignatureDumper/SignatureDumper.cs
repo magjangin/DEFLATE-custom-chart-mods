@@ -275,54 +275,89 @@ namespace SignatureDumper
 
             foreach (var field in type.GetFields(flags))
             {
-                if (field.IsSpecialName) continue;
-                string mods = GetFieldModifiers(field);
-                string fType = GetTypeName(field.FieldType);
-                string val = "";
-                if (field.IsLiteral && !field.IsInitOnly)
+                try
                 {
-                    try { val = $" = {FormatLiteral(field.GetRawConstantValue())}"; } catch { }
+                    if (field.IsSpecialName) continue;
+                    string mods = GetFieldModifiers(field);
+                    string fType = GetTypeName(field.FieldType);
+                    string val = "";
+                    if (field.IsLiteral && !field.IsInitOnly)
+                    {
+                        try { val = $" = {FormatLiteral(field.GetRawConstantValue())}"; } catch { }
+                    }
+                    info.Fields.Add($"{mods} {fType} {field.Name}{val};");
                 }
-                info.Fields.Add($"{mods} {fType} {field.Name}{val};");
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Warning: skipped field '{type.FullName}.{field.Name}': {ex.GetType().Name}");
+                }
             }
 
             foreach (var prop in type.GetProperties(flags))
             {
-                string pType = GetTypeName(prop.PropertyType);
-                var getMethod = prop.GetGetMethod(true);
-                var setMethod = prop.GetSetMethod(true);
+                try
+                {
+                    string pType = GetTypeName(prop.PropertyType);
+                    var getMethod = prop.GetGetMethod(true);
+                    var setMethod = prop.GetSetMethod(true);
 
-                string getStr = getMethod != null ? (getMethod.IsPublic ? "get; " : $"{GetMethodAccess(getMethod)} get; ") : "";
-                string setStr = setMethod != null ? (setMethod.IsPublic ? "set; " : $"{GetMethodAccess(setMethod)} set; ") : "";
-                string access = getMethod != null ? GetMethodAccess(getMethod) : (setMethod != null ? GetMethodAccess(setMethod) : "public");
-                if ((getMethod ?? setMethod)?.IsStatic == true) access += " static";
+                    string getStr = getMethod != null ? (getMethod.IsPublic ? "get; " : $"{GetMethodAccess(getMethod)} get; ") : "";
+                    string setStr = setMethod != null ? (setMethod.IsPublic ? "set; " : $"{GetMethodAccess(setMethod)} set; ") : "";
+                    string access = getMethod != null ? GetMethodAccess(getMethod) : (setMethod != null ? GetMethodAccess(setMethod) : "public");
+                    if ((getMethod ?? setMethod)?.IsStatic == true) access += " static";
 
-                info.Properties.Add($"{access} {pType} {prop.Name} {{ {getStr}{setStr}}}");
+                    info.Properties.Add($"{access} {pType} {prop.Name} {{ {getStr}{setStr}}}");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Warning: skipped property '{type.FullName}.{prop.Name}': {ex.GetType().Name}");
+                }
             }
 
             foreach (var ev in type.GetEvents(flags))
             {
-                string eType = GetTypeName(ev.EventHandlerType);
-                info.Events.Add($"public event {eType} {ev.Name};");
+                try
+                {
+                    string eType = GetTypeName(ev.EventHandlerType);
+                    info.Events.Add($"public event {eType} {ev.Name};");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Warning: skipped event '{type.FullName}.{ev.Name}': {ex.GetType().Name}");
+                }
             }
 
             foreach (var ctor in type.GetConstructors(flags))
             {
-                string access = GetMethodAccess(ctor);
-                string paramsStr = string.Join(", ", ctor.GetParameters().Select(FormatParameter));
-                info.Constructors.Add($"{access} {info.Name}({paramsStr});");
+                try
+                {
+                    string access = GetMethodAccess(ctor);
+                    string paramsStr = string.Join(", ", ctor.GetParameters().Select(FormatParameter));
+                    info.Constructors.Add($"{access} {info.Name}({paramsStr});");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Warning: skipped ctor '{type.FullName}': {ex.GetType().Name}");
+                }
             }
 
             foreach (var method in type.GetMethods(flags))
             {
-                if (method.IsSpecialName) continue;
-                string access = GetMethodAccess(method);
-                string mods = GetMethodModifiers(method);
-                string retType = GetTypeName(method.ReturnType);
-                string paramsStr = string.Join(", ", method.GetParameters().Select(FormatParameter));
-                string genArgs = method.IsGenericMethod ? $"<{string.Join(", ", method.GetGenericArguments().Select(t => t.Name))}>" : "";
+                try
+                {
+                    if (method.IsSpecialName) continue;
+                    string access = GetMethodAccess(method);
+                    string mods = GetMethodModifiers(method);
+                    string retType = GetTypeName(method.ReturnType);
+                    string paramsStr = string.Join(", ", method.GetParameters().Select(FormatParameter));
+                    string genArgs = method.IsGenericMethod ? $"<{string.Join(", ", method.GetGenericArguments().Select(t => t.Name))}>" : "";
 
-                info.Methods.Add($"{access}{mods} {retType} {method.Name}{genArgs}({paramsStr});");
+                    info.Methods.Add($"{access}{mods} {retType} {method.Name}{genArgs}({paramsStr});");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Warning: skipped method '{type.FullName}.{method.Name}': {ex.GetType().Name}");
+                }
             }
         }
 

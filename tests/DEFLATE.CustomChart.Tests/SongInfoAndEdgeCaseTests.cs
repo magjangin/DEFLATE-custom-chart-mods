@@ -269,7 +269,7 @@ namespace DEFLATE_custom_chart.Tests
             }
             finally
             {
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
             }
         }
 
@@ -293,7 +293,7 @@ namespace DEFLATE_custom_chart.Tests
             }
             finally
             {
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
             }
         }
 
@@ -308,7 +308,7 @@ namespace DEFLATE_custom_chart.Tests
             }
             finally
             {
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
             }
         }
 
@@ -342,7 +342,7 @@ namespace DEFLATE_custom_chart.Tests
             }
             finally
             {
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
             }
         }
     }
@@ -462,7 +462,6 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData(@"\\?\UNC\server\share\song\bga.mp4", "file://server/share/song/bga.mp4")]
         public void BuildFileUri는_경로의_퍼센트_조각을_풀지_않는다(string path, string expected)
         {
-            if (!OperatingSystem.IsWindows()) return; // 드라이브·UNC 경로 해석은 윈도우에서만 같다
             Assert.Equal(expected, SongAssetRules.BuildFileUri(path));
         }
 

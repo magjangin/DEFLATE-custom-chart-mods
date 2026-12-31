@@ -161,11 +161,20 @@ namespace DEFLATE_custom_chart.Core
 
         private static bool IsPatchMethod(MethodInfo method)
         {
+            if (method == null) return false;
             if (Array.IndexOf(PatchMethodNames, method.Name) >= 0) return true;
-            return method.GetCustomAttributes(typeof(HarmonyPrefix), false).Length > 0
-                || method.GetCustomAttributes(typeof(HarmonyPostfix), false).Length > 0
-                || method.GetCustomAttributes(typeof(HarmonyFinalizer), false).Length > 0
-                || method.GetCustomAttributes(typeof(HarmonyTranspiler), false).Length > 0;
+            try
+            {
+                return method.GetCustomAttributes(typeof(HarmonyPrefix), false).Length > 0
+                    || method.GetCustomAttributes(typeof(HarmonyPostfix), false).Length > 0
+                    || method.GetCustomAttributes(typeof(HarmonyFinalizer), false).Length > 0
+                    || method.GetCustomAttributes(typeof(HarmonyTranspiler), false).Length > 0;
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[SafePatcher] '{method.DeclaringType?.Name}.{method.Name}' 패치 속성 검사 실패(건너뜀): {ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>Harmony가 직접 부르는 보조 훅(적용 단계에서 실패가 드러나므로 헬퍼 검사에서는 다시 보지 않음).</summary>

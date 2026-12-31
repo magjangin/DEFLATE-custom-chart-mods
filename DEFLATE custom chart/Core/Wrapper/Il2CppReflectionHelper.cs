@@ -63,11 +63,34 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         }
 
         /// <summary>구조적 실패면 기록하고 경고 문구에 덧붙일 안내를, 아니면 빈 문자열을 돌려줍니다.</summary>
+        /// <summary>구조적 실패면 기록하고 경고 문구에 덧붙일 안내를, 아니면 빈 문자열을 돌려줍니다.</summary>
         private static string RecordDirectAccessFailure(object target, string memberName, char kind, Exception ex)
         {
             if (target == null || !IsStructuralFailure(ex) || string.IsNullOrEmpty(memberName)) return string.Empty;
             BrokenDirectAccess.TryAdd((target.GetType(), memberName, kind), 0);
             return " 게임 업데이트로 멤버가 사라진 것으로 보고, 이번 실행 동안 이 멤버는 직접 접근을 생략합니다(MemberFallbacks.cs에 새 이름 추가 권장).";
+        }
+
+        private static bool TryInvokeDirect(object target, Action directCall, string memberName, char kind, string warnPrefix, string actionLabel)
+        {
+            if (directCall == null || IsDirectAccessBroken(target, memberName, kind)) return false;
+            try
+            {
+                directCall();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                string note = RecordDirectAccessFailure(target, memberName, kind, ex);
+                WarnOnce($"{warnPrefix}:{target.GetType().FullName}:{memberName}",
+                    $"[{(kind == 's' ? "SetValueResilient" : "InvokeMethodResilient")}] 직접 {actionLabel} '{memberName}' 실패 ({ex.GetType().Name}), 백업 리플렉션을 시도합니다.{note}");
+                return false;
+            }
+        }
+
+        private static bool ShouldTryCandidate(string candidate, string primaryName)
+        {
+            return !string.IsNullOrEmpty(candidate) && !string.Equals(candidate, primaryName, StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -185,7 +208,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (string.IsNullOrEmpty(name) || string.Equals(name, directPropertyName, StringComparison.Ordinal)) continue;
+                    if (!ShouldTryCandidate(name, directPropertyName)) continue;
                     if (TryReadMember(target, targetType, name, out T fallbackVal, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
@@ -214,19 +237,9 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             if (target == null) return false;
 
             // 1. 직접 접근 (Fast Path)
-            if (directSetter != null && !IsDirectAccessBroken(target, directPropertyName, 's'))
+            if (TryInvokeDirect(target, directSetter, directPropertyName, 's', "set", "접근 주입"))
             {
-                try
-                {
-                    directSetter();
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    string note = RecordDirectAccessFailure(target, directPropertyName, 's', ex);
-                    WarnOnce($"set:{target.GetType().FullName}:{directPropertyName}",
-                        $"[SetValueResilient] 직접 접근 '{directPropertyName}' 주입 실패 ({ex.GetType().Name}), 백업 리플렉션을 시도합니다.{note}");
-                }
+                return true;
             }
 
             Type targetType = target.GetType();
@@ -260,7 +273,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (string.IsNullOrEmpty(name) || string.Equals(name, directPropertyName, StringComparison.Ordinal)) continue;
+                    if (!ShouldTryCandidate(name, directPropertyName)) continue;
                     if (TryWriteMember(target, targetType, name, value, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(directPropertyName))
@@ -290,19 +303,9 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         {
             if (target == null) return false;
 
-            if (directCall != null && !IsDirectAccessBroken(target, methodName, 'i'))
+            if (TryInvokeDirect(target, directCall, methodName, 'i', "invoke", "호출"))
             {
-                try
-                {
-                    directCall();
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    string note = RecordDirectAccessFailure(target, methodName, 'i', ex);
-                    WarnOnce($"invoke:{target.GetType().FullName}:{methodName}",
-                        $"[InvokeMethodResilient] 직접 호출 '{methodName}' 실패 ({ex.GetType().Name}), 백업 리플렉션을 시도합니다.{note}");
-                }
+                return true;
             }
 
             Type targetType = target.GetType();
@@ -336,7 +339,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 for (int i = 0; i < fallbackNames.Length; i++)
                 {
                     string name = fallbackNames[i];
-                    if (string.IsNullOrEmpty(name) || string.Equals(name, methodName, StringComparison.Ordinal)) continue;
+                    if (!ShouldTryCandidate(name, methodName)) continue;
                     if (TryInvokeParameterlessMethod(target, targetType, name, out var fallbackResolved, out bool fallbackFound))
                     {
                         if (!string.IsNullOrEmpty(methodName))

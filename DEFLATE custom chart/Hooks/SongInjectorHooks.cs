@@ -22,7 +22,23 @@ namespace DEFLATE_custom_chart.Hooks
         /// <summary>이 모드가 복제해 주입한 커스텀 곡 블록인지 (GameObject 이름 표식 기준, <see cref="InjectedCloneMatcher"/>).</summary>
         internal static bool IsCustomBlock(MainTrackListBlock block)
         {
-            return block != null && block.gameObject != null && InjectedCloneMatcher.IsCloneName(block.gameObject.name);
+            if (block == null) return false;
+            try
+            {
+                var go = block.gameObject;
+                return go != null && InjectedCloneMatcher.IsCloneName(go.name);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void DestroySafely(GameObject go)
+        {
+            if (go == null) return;
+            try { UnityEngine.Object.Destroy(go); }
+            catch (Exception destroyEx) { ModLog.Debug($"[곡 목록 주입] 실패 사본 정리 생략: {destroyEx.Message}"); }
         }
 
         [HarmonyPatch(typeof(MainTrackList), nameof(MainTrackList.Start))]
@@ -258,7 +274,7 @@ namespace DEFLATE_custom_chart.Hooks
                 if (cloneBlock == null)
                 {
                     MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본에서 MainTrackListBlock 컴포넌트를 찾거나 캐스팅할 수 없습니다.");
-                    UnityEngine.Object.Destroy(cloneGO);
+                    DestroySafely(cloneGO);
                     return null;
                 }
 
@@ -294,7 +310,7 @@ namespace DEFLATE_custom_chart.Hooks
                     string.Equals(newId, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
                 {
                     MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본의 ID 확보 실패로 주입을 취소합니다.");
-                    UnityEngine.Object.Destroy(cloneGO);
+                    DestroySafely(cloneGO);
                     return null;
                 }
 
@@ -325,11 +341,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본 생성 중 예외: {ex.Message}");
                 // 반쯤 만들어진 사본이 곡 목록 UI에 남지 않도록 지운다. 정리 예외가 나머지 곡 주입을 막지 않게 격리한다.
-                if (cloneGO != null)
-                {
-                    try { UnityEngine.Object.Destroy(cloneGO); }
-                    catch (Exception destroyEx) { ModLog.Debug($"[곡 목록 주입] 실패 사본 정리 생략: {destroyEx.Message}"); }
-                }
+                DestroySafely(cloneGO);
                 return null;
             }
         }

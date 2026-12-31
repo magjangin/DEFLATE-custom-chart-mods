@@ -120,42 +120,22 @@ namespace SignatureDumper
             }
             else
             {
-                if (info.Fields.Count > 0)
-                {
-                    writer.WriteLine("        // Fields");
-                    foreach (var field in info.Fields) writer.WriteLine($"        {field}");
-                    writer.WriteLine();
-                }
-
-                if (info.Properties.Count > 0)
-                {
-                    writer.WriteLine("        // Properties");
-                    foreach (var prop in info.Properties) writer.WriteLine($"        {prop}");
-                    writer.WriteLine();
-                }
-
-                if (info.Events.Count > 0)
-                {
-                    writer.WriteLine("        // Events");
-                    foreach (var ev in info.Events) writer.WriteLine($"        {ev}");
-                    writer.WriteLine();
-                }
-
-                if (info.Constructors.Count > 0)
-                {
-                    writer.WriteLine("        // Constructors");
-                    foreach (var ctor in info.Constructors) writer.WriteLine($"        {ctor}");
-                    writer.WriteLine();
-                }
-
-                if (info.Methods.Count > 0)
-                {
-                    writer.WriteLine("        // Methods");
-                    foreach (var method in info.Methods) writer.WriteLine($"        {method}");
-                }
+                WriteSection(writer, "Fields", info.Fields, trailingBlankLine: true);
+                WriteSection(writer, "Properties", info.Properties, trailingBlankLine: true);
+                WriteSection(writer, "Events", info.Events, trailingBlankLine: true);
+                WriteSection(writer, "Constructors", info.Constructors, trailingBlankLine: true);
+                WriteSection(writer, "Methods", info.Methods, trailingBlankLine: false);
             }
 
             writer.WriteLine(trailingBlankLine ? "    }\n" : "    }");
+        }
+
+        private static void WriteSection(StreamWriter writer, string title, List<string> lines, bool trailingBlankLine)
+        {
+            if (lines.Count == 0) return;
+            writer.WriteLine($"        // {title}");
+            for (int i = 0; i < lines.Count; i++) writer.WriteLine($"        {lines[i]}");
+            if (trailingBlankLine) writer.WriteLine();
         }
 
         private static readonly HashSet<string> WindowsReservedDeviceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -263,10 +243,15 @@ namespace SignatureDumper
                 writer.WriteLine("--------------------------------------------------------------------------\n");
 
                 writer.WriteLine("NAMESPACES SUMMARY:");
-                var namespaces = infos.GroupBy(i => i.Namespace).OrderByDescending(g => g.Count());
-                foreach (var ns in namespaces)
+                var nsCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+                for (int i = 0; i < infos.Count; i++)
                 {
-                    writer.WriteLine($"  - {ns.Key,-40} : {ns.Count()} types");
+                    string ns = infos[i].Namespace;
+                    nsCounts[ns] = nsCounts.TryGetValue(ns, out int c) ? c + 1 : 1;
+                }
+                foreach (var ns in nsCounts.OrderByDescending(g => g.Value))
+                {
+                    writer.WriteLine($"  - {ns.Key,-40} : {ns.Value} types");
                 }
 
                 writer.WriteLine("\n--------------------------------------------------------------------------");
@@ -277,6 +262,17 @@ namespace SignatureDumper
                     writer.WriteLine($"[{info.Kind.ToUpperInvariant(),-9}] {info.FullName}");
                 }
             }
+        }
+
+        private void AppendJsonStringArray(StringBuilder sb, List<string> items)
+        {
+            sb.Append('[');
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append('"').Append(EscapeJson(items[i])).Append('"');
+            }
+            sb.Append(']');
         }
 
         private void WriteJsonMetadata(string filePath, List<TypeSignatureInfo> infos)
@@ -293,8 +289,12 @@ namespace SignatureDumper
                 sb.AppendLine($"    \"Kind\": \"{EscapeJson(item.Kind)}\",");
                 sb.AppendLine($"    \"AccessModifiers\": \"{EscapeJson(item.AccessModifiers)}\",");
                 sb.AppendLine($"    \"BaseType\": {(item.BaseType == null ? "null" : $"\"{EscapeJson(item.BaseType)}\"")},");
-                sb.AppendLine($"    \"Interfaces\": [{string.Join(", ", item.Interfaces.Select(x => $"\"{EscapeJson(x)}\""))}],");
-                sb.AppendLine($"    \"EnumMembers\": [{string.Join(", ", item.EnumMembers.Select(x => $"\"{EscapeJson(x)}\""))}],");
+                sb.Append("    \"Interfaces\": ");
+                AppendJsonStringArray(sb, item.Interfaces);
+                sb.AppendLine(",");
+                sb.Append("    \"EnumMembers\": ");
+                AppendJsonStringArray(sb, item.EnumMembers);
+                sb.AppendLine(",");
                 sb.AppendLine($"    \"FieldsCount\": {item.Fields.Count},");
                 sb.AppendLine($"    \"PropertiesCount\": {item.Properties.Count},");
                 sb.AppendLine($"    \"MethodsCount\": {item.Methods.Count}");
