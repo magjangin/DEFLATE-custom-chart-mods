@@ -257,6 +257,26 @@ namespace DEFLATE_custom_chart.Core.Bms
                 return double.IsFinite(result) && result > 0.0 ? result : 0.0;
             }
 
+            int bestIdx = FindAnchorIndex(bpmEvents, tick);
+            BmsBpmEvent currentEvent = bpmEvents[bestIdx];
+            if (Math.Abs(tick - currentEvent.Tick) < 1e-6)
+            {
+                double? earliestPreStop = FindEarliestPreStop(bpmEvents, bestIdx, tick);
+                if (earliestPreStop.HasValue)
+                {
+                    return double.IsFinite(earliestPreStop.Value) && earliestPreStop.Value > 0.0 ? earliestPreStop.Value : 0.0;
+                }
+            }
+
+            double safeBpm = currentEvent.Bpm > 0f && float.IsFinite(currentEvent.Bpm) ? currentEvent.Bpm : 130.0;
+            double deltaTick = tick - currentEvent.Tick;
+            double deltaTime = deltaTick * 240.0 / (safeBpm * TicksPerMeasure);
+            double totalTime = currentEvent.TimeSeconds + deltaTime;
+            return double.IsFinite(totalTime) && totalTime > 0.0 ? totalTime : 0.0;
+        }
+
+        private static int FindAnchorIndex(List<BmsBpmEvent> bpmEvents, double tick)
+        {
             int lo = 0;
             int hi = bpmEvents.Count - 1;
             int bestIdx = 0;
@@ -280,31 +300,22 @@ namespace DEFLATE_custom_chart.Core.Bms
             {
                 bestIdx++;
             }
+            return bestIdx;
+        }
 
-            BmsBpmEvent currentEvent = bpmEvents[bestIdx];
-            if (Math.Abs(tick - currentEvent.Tick) < 1e-6)
+        /// <summary>동일 틱에 STOP 이벤트가 여러 개 겹치더라도 가장 이른 정지 시작 시점(PreStopTime)으로 판정.</summary>
+        private static double? FindEarliestPreStop(List<BmsBpmEvent> bpmEvents, int lastIndex, double tick)
+        {
+            double? earliestPreStop = null;
+            for (int i = lastIndex; i >= 0 && Math.Abs(bpmEvents[i].Tick - tick) < 1e-6; i--)
             {
-                // 동일 틱에 STOP 이벤트가 여러 개 겹치더라도 가장 이른 정지 시작 시점(PreStopTime)으로 판정
-                double? earliestPreStop = null;
-                for (int i = bestIdx; i >= 0 && Math.Abs(bpmEvents[i].Tick - tick) < 1e-6; i--)
+                if (bpmEvents[i].PreStopTimeSeconds.HasValue)
                 {
-                    if (bpmEvents[i].PreStopTimeSeconds.HasValue)
-                    {
-                        double candidate = bpmEvents[i].PreStopTimeSeconds.Value;
-                        earliestPreStop = earliestPreStop.HasValue ? Math.Min(earliestPreStop.Value, candidate) : candidate;
-                    }
-                }
-                if (earliestPreStop.HasValue)
-                {
-                    return double.IsFinite(earliestPreStop.Value) && earliestPreStop.Value > 0.0 ? earliestPreStop.Value : 0.0;
+                    double candidate = bpmEvents[i].PreStopTimeSeconds.Value;
+                    earliestPreStop = earliestPreStop.HasValue ? Math.Min(earliestPreStop.Value, candidate) : candidate;
                 }
             }
-
-            double safeBpm = currentEvent.Bpm > 0f && float.IsFinite(currentEvent.Bpm) ? currentEvent.Bpm : 130.0;
-            double deltaTick = tick - currentEvent.Tick;
-            double deltaTime = deltaTick * 240.0 / (safeBpm * TicksPerMeasure);
-            double totalTime = currentEvent.TimeSeconds + deltaTime;
-            return double.IsFinite(totalTime) && totalTime > 0.0 ? totalTime : 0.0;
+            return earliestPreStop;
         }
 
         /// <summary>
@@ -375,73 +386,83 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
 
             // #WAV 테이블 단위로 키음 킥·스네어 여부 및 레인 힌트를 1회 사전 계산해 노트 루프에서의 파일명 파싱/키워드 반복 제거
-            Dictionary<string, (bool IsKickSnare, string HintLane)> wavTraits = null;
-            if (chart.Header.WavTable.Count > 0)
-            {
-                wavTraits = new Dictionary<string, (bool, string)>(chart.Header.WavTable.Count, StringComparer.Ordinal);
-                foreach (var kv in chart.Header.WavTable)
-                {
-                    wavTraits[kv.Key] = (
-                        BmsLaneMapper.IsKickSnareKeysound(kv.Value),
-                        BmsLaneMapper.FindKickSnareLaneHint(kv.Value));
-                }
-            }
-
+            var wavTraits = BuildWavTraitMap(chart.Header.WavTable);
             double? constantBpm = IsConstantBpmTimeline(chart.BpmEvents, out double cBpm) ? cBpm : (double?)null;
 
             foreach (var raw in rawChannels)
             {
                 // 노트 채널 여부 확인: BmsLaneMapper가 아는 레인 채널(16/11/12/13/14)만 노트로 취급.
-                if (!BmsLaneMapper.IsNoteChannel(raw.Channel)) continue;
-                if (string.IsNullOrEmpty(raw.Data)) continue;
+                if (!BmsLaneMapper.IsNoteChannel(raw.Channel) || string.IsNullOrEmpty(raw.Data)) continue;
                 if (raw.Data.Length % noteWidth != 0)
                 {
                     WarnMisalignedData(chart, raw, noteWidth);
                     continue;
                 }
+                AppendNotesFromChannel(chart, raw, measureStartTicks, noteWidth, sampleRate, wavTraits, constantBpm);
+            }
+        }
 
-                int objectCount = raw.Data.Length / noteWidth;
-                var (mStartTick, mLengthTicks) = MeasureSpan(raw.Measure, measureStartTicks);
+        private static Dictionary<string, (bool IsKickSnare, string HintLane)> BuildWavTraitMap(Dictionary<string, string> wavTable)
+        {
+            if (wavTable.Count == 0) return null;
+            var wavTraits = new Dictionary<string, (bool, string)>(wavTable.Count, StringComparer.Ordinal);
+            foreach (var kv in wavTable)
+            {
+                wavTraits[kv.Key] = (
+                    BmsLaneMapper.IsKickSnareKeysound(kv.Value),
+                    BmsLaneMapper.FindKickSnareLaneHint(kv.Value));
+            }
+            return wavTraits;
+        }
 
-                for (int i = 0; i < objectCount; i++)
+        private void AppendNotesFromChannel(
+            BmsChart chart,
+            RawMeasureChannel raw,
+            double[] measureStartTicks,
+            int noteWidth,
+            int sampleRate,
+            Dictionary<string, (bool IsKickSnare, string HintLane)> wavTraits,
+            double? constantBpm)
+        {
+            int objectCount = raw.Data.Length / noteWidth;
+            var (mStartTick, mLengthTicks) = MeasureSpan(raw.Measure, measureStartTicks);
+
+            for (int i = 0; i < objectCount; i++)
+            {
+                int startIdx = i * noteWidth;
+                if (IsAllZeros(raw.Data, startIdx, noteWidth)) continue;
+
+                string val = ToUpperInvariantIfNeeded(raw.Data.Substring(startIdx, noteWidth));
+                // 열은 채널, 하이햇/킥·스네어는 키음 파일명으로 정해 노트 하나를 정확히 한 게임 레인에 배치한다.
+                bool isKickSnare = false;
+                string hintLane = null;
+                if (wavTraits != null && wavTraits.TryGetValue(val, out var trait))
                 {
-                    int startIdx = i * noteWidth;
-                    if (IsAllZeros(raw.Data, startIdx, noteWidth)) continue;
-
-                    string val = ToUpperInvariantIfNeeded(raw.Data.Substring(startIdx, noteWidth));
-                    // 열은 채널, 하이햇/킥·스네어는 키음 파일명으로 정해 노트 하나를 정확히 한 게임 레인에 배치한다.
-                    bool isKickSnare = false;
-                    string hintLane = null;
-                    if (wavTraits != null && wavTraits.TryGetValue(val, out var trait))
-                    {
-                        isKickSnare = trait.IsKickSnare;
-                        hintLane = trait.HintLane;
-                    }
-                    string resolvedLane = BmsLaneMapper.ResolveGameLane(raw.Channel, isKickSnare);
-                    if (resolvedLane == null) continue;
-                    if (hintLane != null && !string.Equals(hintLane, resolvedLane, StringComparison.OrdinalIgnoreCase))
-                    {
-                        chart.KeysoundLaneMismatchCount++;
-                    }
-
-                    double noteTick = mStartTick + ((double)i / objectCount) * mLengthTicks;
-                    double timeSec = CalculateTimeAtTickCore(noteTick, chart.BpmEvents, constantBpm);
-                    int samplePos = SecondsToSample(timeSec, sampleRate);
-
-                    chart.Notes.Add(new BmsNote
-                    {
-                        Measure = raw.Measure,
-                        Order = chart.Notes.Count,
-                        Tick = noteTick,
-                        TimeSeconds = timeSec,
-                        SamplePosition = samplePos,
-                        Channel = raw.Channel,
-                        NoteValue = val,
-                        ResolvedLane = resolvedLane
-                        // IsLongNote는 여기서 정하지 않는다. 아래 #LNOBJ 처리와
-                        // 키음("홀드 시작"/"홀드 끝") 매칭 단계에서 확정된다.
-                    });
+                    isKickSnare = trait.IsKickSnare;
+                    hintLane = trait.HintLane;
                 }
+                string resolvedLane = BmsLaneMapper.ResolveGameLane(raw.Channel, isKickSnare);
+                if (resolvedLane == null) continue;
+                if (hintLane != null && !string.Equals(hintLane, resolvedLane, StringComparison.OrdinalIgnoreCase))
+                {
+                    chart.KeysoundLaneMismatchCount++;
+                }
+
+                double noteTick = mStartTick + ((double)i / objectCount) * mLengthTicks;
+                double timeSec = CalculateTimeAtTickCore(noteTick, chart.BpmEvents, constantBpm);
+                chart.Notes.Add(new BmsNote
+                {
+                    Measure = raw.Measure,
+                    Order = chart.Notes.Count,
+                    Tick = noteTick,
+                    TimeSeconds = timeSec,
+                    SamplePosition = SecondsToSample(timeSec, sampleRate),
+                    Channel = raw.Channel,
+                    NoteValue = val,
+                    ResolvedLane = resolvedLane
+                    // IsLongNote는 여기서 정하지 않는다. 아래 #LNOBJ 처리와
+                    // 키음("홀드 시작"/"홀드 끝") 매칭 단계에서 확정된다.
+                });
             }
         }
 
@@ -463,14 +484,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             string bgmStem = FileStem(TextNormalizer.Compose(BgmFileName));
             if (bgmStem.Length == 0) return;
 
-            HashSet<string> bgmKeys = null;
-            foreach (var kv in chart.Header.WavTable)
-            {
-                if (string.Equals(FileStem(TextNormalizer.Compose(kv.Value)), bgmStem, StringComparison.OrdinalIgnoreCase))
-                {
-                    (bgmKeys ??= new HashSet<string>(StringComparer.Ordinal)).Add(kv.Key);
-                }
-            }
+            HashSet<string> bgmKeys = FindBgmWavKeys(chart.Header.WavTable, bgmStem);
             if (bgmKeys == null) return;
 
             double bgmStart = double.PositiveInfinity;
@@ -527,6 +541,19 @@ namespace DEFLATE_custom_chart.Core.Bms
                 return start + (measureStartTicks[measure + 1] - start) * i / objectCount;
             }
             return -1.0;
+        }
+
+        private static HashSet<string> FindBgmWavKeys(Dictionary<string, string> wavTable, string bgmStem)
+        {
+            HashSet<string> bgmKeys = null;
+            foreach (var kv in wavTable)
+            {
+                if (string.Equals(FileStem(TextNormalizer.Compose(kv.Value)), bgmStem, StringComparison.OrdinalIgnoreCase))
+                {
+                    (bgmKeys ??= new HashSet<string>(StringComparer.Ordinal)).Add(kv.Key);
+                }
+            }
+            return bgmKeys;
         }
 
         private static string FileStem(string path)

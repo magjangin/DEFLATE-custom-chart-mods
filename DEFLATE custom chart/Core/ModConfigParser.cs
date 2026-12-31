@@ -261,65 +261,79 @@ namespace DEFLATE_custom_chart.Core
             var result = new ParseResult();
             if (lines == null) return result;
 
-            var values = result.Values;
             // 수치 설정의 마지막 원래 값 (범위 조정 감지용, 중복 키는 마지막 값이 이긴다)
             Dictionary<Setting, (string Key, string Raw, double Parsed)> numericInputs = null;
             var appliedValues = new Dictionary<Setting, string>();
             foreach (var line in lines)
             {
-                if (line == null) continue;
-                string trimmed = TextNormalizer.ToHalfWidth(line.TrimStart('\uFEFF')).Trim();
-                if (string.IsNullOrEmpty(trimmed) || IsCommentStart(trimmed, 0)) continue;
-
-                int sepIdx = trimmed.IndexOfAny(KeyValueSeparators);
-                string key = sepIdx < 0 ? string.Empty : trimmed.Substring(0, sepIdx).Trim();
-                if (key.Length == 0)
+                if (line != null)
                 {
-                    result.UnreadableLines.Add(trimmed);
-                    continue;
-                }
-                string val = StripInlineComment(trimmed.Substring(sepIdx + 1));
-
-                result.SeenKeys.Add(key);
-
-                if (!SettingsByKey.TryGetValue(key, out var setting))
-                {
-                    result.UnknownKeys.Add(key);
-                    continue;
-                }
-                if (!setting.TryApply(values, val))
-                {
-                    result.InvalidValues.Add((key, val));
-                    continue;
-                }
-                string applied = setting.Format(values);
-                if (appliedValues.TryGetValue(setting, out string earlier) && !string.Equals(earlier, applied, StringComparison.Ordinal))
-                {
-                    result.ConflictingKeys.RemoveAll(c => c.Key == setting.Key);
-                    result.ConflictingKeys.Add((setting.Key, val));
-                }
-                appliedValues[setting] = applied;
-                if (setting.Numeric != null)
-                {
-                    numericInputs ??= new Dictionary<Setting, (string, string, double)>();
-                    numericInputs[setting] = (key, val, setting.Numeric(values));
+                    ApplyConfigLine(line, result, appliedValues, ref numericInputs);
                 }
             }
 
-            values.Sanitize();
-
-            if (numericInputs != null)
-            {
-                foreach (var setting in Settings)
-                {
-                    if (!numericInputs.TryGetValue(setting, out var input)) continue;
-                    if (setting.Numeric(values) != input.Parsed)
-                    {
-                        result.AdjustedValues.Add((input.Key, input.Raw, setting.Format(values)));
-                    }
-                }
-            }
+            result.Values.Sanitize();
+            RecordAdjustedValues(result, numericInputs);
             return result;
+        }
+
+        private static void ApplyConfigLine(
+            string line,
+            ParseResult result,
+            Dictionary<Setting, string> appliedValues,
+            ref Dictionary<Setting, (string Key, string Raw, double Parsed)> numericInputs)
+        {
+            string trimmed = TextNormalizer.ToHalfWidth(line.TrimStart('\uFEFF')).Trim();
+            if (string.IsNullOrEmpty(trimmed) || IsCommentStart(trimmed, 0)) return;
+
+            int sepIdx = trimmed.IndexOfAny(KeyValueSeparators);
+            string key = sepIdx < 0 ? string.Empty : trimmed.Substring(0, sepIdx).Trim();
+            if (key.Length == 0)
+            {
+                result.UnreadableLines.Add(trimmed);
+                return;
+            }
+            string val = StripInlineComment(trimmed.Substring(sepIdx + 1));
+
+            result.SeenKeys.Add(key);
+            if (!SettingsByKey.TryGetValue(key, out var setting))
+            {
+                result.UnknownKeys.Add(key);
+                return;
+            }
+            if (!setting.TryApply(result.Values, val))
+            {
+                result.InvalidValues.Add((key, val));
+                return;
+            }
+
+            string applied = setting.Format(result.Values);
+            if (appliedValues.TryGetValue(setting, out string earlier) && !string.Equals(earlier, applied, StringComparison.Ordinal))
+            {
+                result.ConflictingKeys.RemoveAll(c => c.Key == setting.Key);
+                result.ConflictingKeys.Add((setting.Key, val));
+            }
+            appliedValues[setting] = applied;
+            if (setting.Numeric != null)
+            {
+                numericInputs ??= new Dictionary<Setting, (string, string, double)>();
+                numericInputs[setting] = (key, val, setting.Numeric(result.Values));
+            }
+        }
+
+        private static void RecordAdjustedValues(
+            ParseResult result,
+            Dictionary<Setting, (string Key, string Raw, double Parsed)> numericInputs)
+        {
+            if (numericInputs == null) return;
+            foreach (var setting in Settings)
+            {
+                if (!numericInputs.TryGetValue(setting, out var input)) continue;
+                if (setting.Numeric(result.Values) != input.Parsed)
+                {
+                    result.AdjustedValues.Add((input.Key, input.Raw, setting.Format(result.Values)));
+                }
+            }
         }
 
         // info.txt와 같은 구분자를 받는다(config.txt만 '='만 받아 'AutoPlay: 1'이 조용히 무시됐다).

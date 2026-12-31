@@ -98,63 +98,29 @@ namespace DEFLATE_custom_chart.Core.Bms
             return grouped;
         }
 
+        private static void SetLongNoteEnd(BmsNote head, BmsNote tail)
+        {
+            head.IsLongNote = true;
+            head.LongNoteEndTick = tail.Tick;
+            head.LongNoteEndTimeSeconds = tail.TimeSeconds;
+            head.LongNoteEndSamplePosition = tail.SamplePosition;
+        }
+
         /// <summary>
         /// 표준 BMS 롱노트 채널(5x / 6x)의 노트들을 Tick 순으로 2개씩 짝지어(Head ~ Tail) 롱노트로 변환합니다.
         /// (호출 시점에 chart.Notes는 이미 Tick 순으로 정렬되어 있어야 합니다.)
         /// </summary>
         private void PairLongNotesFromLnChannels(BmsChart chart)
         {
-            if (chart.Notes.Count == 0) return;
-
-            bool hasLnChannel = false;
-            foreach (var note in chart.Notes)
-            {
-                if (BmsLaneMapper.IsLnChannel(note.Channel))
-                {
-                    hasLnChannel = true;
-                    break;
-                }
-            }
-            if (!hasLnChannel) return;
+            if (chart.Notes.Count == 0 || !HasAnyNote(chart.Notes, n => BmsLaneMapper.IsLnChannel(n.Channel))) return;
 
             HashSet<BmsNote> toRemove = null;
-            var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
             int paired = 0, orphan = 0;
 
-            foreach (var kvp in notesByChannel)
+            foreach (var kvp in GroupSortedNotesByChannel(chart.Notes))
             {
-                string channel = kvp.Key;
-                if (!BmsLaneMapper.IsLnChannel(channel)) continue;
-
-                var ordered = kvp.Value;
-                for (int i = 0; i < ordered.Count; i += 2)
-                {
-                    var head = ordered[i];
-                    if (i + 1 < ordered.Count)
-                    {
-                        var tail = ordered[i + 1];
-                        if (tail.Tick <= head.Tick)
-                        {
-                            head.IsLongNote = false;
-                            (toRemove ??= new HashSet<BmsNote>()).Add(tail);
-                            orphan++;
-                        }
-                        else
-                        {
-                            head.IsLongNote = true;
-                            head.LongNoteEndTick = tail.Tick;
-                            head.LongNoteEndTimeSeconds = tail.TimeSeconds;
-                            head.LongNoteEndSamplePosition = tail.SamplePosition;
-                            (toRemove ??= new HashSet<BmsNote>()).Add(tail);
-                            paired++;
-                        }
-                    }
-                    else
-                    {
-                        head.IsLongNote = false;
-                        orphan++;
-                    }
-                }
+                if (!BmsLaneMapper.IsLnChannel(kvp.Key)) continue;
+                PairLnChannel(kvp.Value, ref toRemove, ref paired, ref orphan);
             }
 
             if (toRemove != null && toRemove.Count > 0)
@@ -166,6 +132,33 @@ namespace DEFLATE_custom_chart.Core.Bms
             chart.HoldOrphanHeadCount += orphan;
         }
 
+        private static void PairLnChannel(List<BmsNote> ordered, ref HashSet<BmsNote> toRemove, ref int paired, ref int orphan)
+        {
+            for (int i = 0; i < ordered.Count; i += 2)
+            {
+                var head = ordered[i];
+                if (i + 1 >= ordered.Count)
+                {
+                    head.IsLongNote = false;
+                    orphan++;
+                    continue;
+                }
+
+                var tail = ordered[i + 1];
+                (toRemove ??= new HashSet<BmsNote>()).Add(tail);
+                if (tail.Tick <= head.Tick)
+                {
+                    head.IsLongNote = false;
+                    orphan++;
+                }
+                else
+                {
+                    SetLongNoteEnd(head, tail);
+                    paired++;
+                }
+            }
+        }
+
         /// <summary>
         /// #LNOBJ로 지정된 롱노트 종단 오브젝트의 Head-Tail 짝을 맞춰 롱노트 종단 정보를 갱신합니다.
         /// (호출 시점에 chart.Notes는 이미 Tick 순으로 정렬되어 있어야 합니다.)
@@ -174,50 +167,16 @@ namespace DEFLATE_custom_chart.Core.Bms
         {
             string lnObjKey = chart.Header.LnObj;
             if (string.IsNullOrEmpty(lnObjKey) || chart.Notes.Count == 0) return;
-
-            bool hasLnObj = false;
-            foreach (var note in chart.Notes)
-            {
-                if (note.NoteValue == lnObjKey && !BmsLaneMapper.IsLnChannel(note.Channel))
-                {
-                    hasLnObj = true;
-                    break;
-                }
-            }
-            if (!hasLnObj) return;
+            if (!HasAnyNote(chart.Notes, n => n.NoteValue == lnObjKey && !BmsLaneMapper.IsLnChannel(n.Channel))) return;
 
             HashSet<BmsNote> toRemove = null;
-            var notesByChannel = GroupSortedNotesByChannel(chart.Notes);
             int paired = 0, orphanTails = 0;
 
-            foreach (var kvp in notesByChannel)
+            foreach (var kvp in GroupSortedNotesByChannel(chart.Notes))
             {
                 // 5x/6x LN 채널에서 이미 페어링된 Head가 우연히 #LNOBJ와 같은 NoteValue를 써도 고아 Tail로 삭제하지 않는다.
                 if (BmsLaneMapper.IsLnChannel(kvp.Key)) continue;
-
-                var orderedNotes = kvp.Value;
-                for (int i = 0; i < orderedNotes.Count; i++)
-                {
-                    var tail = orderedNotes[i];
-                    if (tail.NoteValue != lnObjKey) continue;
-
-                    // Tail 전용 LNOBJ 개체는 항상 단타로 남기지 않고 제거한다.
-                    (toRemove ??= new HashSet<BmsNote>()).Add(tail);
-
-                    // 바로 앞 노트가 없거나 이미 Tail로 소비되었거나 이미 롱노트인 경우 고아 Tail로 처리한다.
-                    if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
-                    {
-                        orphanTails++;
-                        continue;
-                    }
-
-                    var head = orderedNotes[i - 1];
-                    head.IsLongNote = true;
-                    head.LongNoteEndTick = tail.Tick;
-                    head.LongNoteEndTimeSeconds = tail.TimeSeconds;
-                    head.LongNoteEndSamplePosition = tail.SamplePosition;
-                    paired++;
-                }
+                PairLnObjInChannel(kvp.Value, lnObjKey, ref toRemove, ref paired, ref orphanTails);
             }
 
             if (toRemove != null && toRemove.Count > 0)
@@ -227,6 +186,38 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             chart.HoldPairedCount += paired;
             chart.HoldOrphanTailCount += orphanTails;
+        }
+
+        private static void PairLnObjInChannel(
+            List<BmsNote> orderedNotes, string lnObjKey, ref HashSet<BmsNote> toRemove, ref int paired, ref int orphanTails)
+        {
+            for (int i = 0; i < orderedNotes.Count; i++)
+            {
+                var tail = orderedNotes[i];
+                if (tail.NoteValue != lnObjKey) continue;
+
+                // Tail 전용 LNOBJ 개체는 항상 단타로 남기지 않고 제거한다.
+                (toRemove ??= new HashSet<BmsNote>()).Add(tail);
+
+                // 바로 앞 노트가 없거나 이미 Tail로 소비되었거나 이미 롱노트인 경우 고아 Tail로 처리한다.
+                if (i == 0 || toRemove.Contains(orderedNotes[i - 1]) || orderedNotes[i - 1].IsLongNote || tail.Tick <= orderedNotes[i - 1].Tick)
+                {
+                    orphanTails++;
+                    continue;
+                }
+
+                SetLongNoteEnd(orderedNotes[i - 1], tail);
+                paired++;
+            }
+        }
+
+        private static bool HasAnyNote(List<BmsNote> notes, Predicate<BmsNote> predicate)
+        {
+            foreach (var note in notes)
+            {
+                if (predicate(note)) return true;
+            }
+            return false;
         }
 
         // =====================================================================
@@ -326,10 +317,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
                 var tail = ordered[next++];
                 tails.Add(tail);
-                head.IsLongNote = true;
-                head.LongNoteEndTick = tail.Tick;
-                head.LongNoteEndTimeSeconds = tail.TimeSeconds;
-                head.LongNoteEndSamplePosition = tail.SamplePosition;
+                SetLongNoteEnd(head, tail);
                 chart.HoldPairedCount++;
             }
         }
