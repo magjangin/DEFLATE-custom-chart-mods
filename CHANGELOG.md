@@ -2,6 +2,26 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.12] - 2026-12-31
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+플레이 동작은 그대로이며, 3차 10회차 풀코스 감사·리팩토링(p3 1~9회차) 변경 사항입니다.
+
+### 리팩토링
+- **긴 메서드 분리 (`Core/Bms/BmsParser.cs`, `Core/Bms/BmsParser.Timeline.cs`, `Core/CustomSongEntry.cs`, `SignatureDumper/SignatureDumper.Writers.cs`, `Core/ChartDiagnostics.cs`, `Hooks/AssetManagerHooks.cs`):** `Parse`, `HandleBgmObjects`, `ScanFiles`, `WriteTypeDeclaration`, `DumpOnce`, `MainTrackList.Start` 커버 적용 로직을 역할별 헬퍼로 나눴습니다.
+- **중복 로직·상수 통합 (`Core/Wrapper/Il2CppReflectionHelper.cs`, `Core/SongAssetRules.cs`, `Core/Bms/BmsParser.cs`):** `TryInvokeDirect`·`ShouldTryCandidate` 헬퍼, 확장/UNC 접두사 상수, `BmsParser.DefaultSampleRate`(`44100`) 상수를 통합했습니다.
+
+### 수정 & 보강
+- **예외 격리·Unity 생존 가드 (`Core/CustomSongLibrary.cs`, `Hooks/SongInjectorHooks.cs`, `Core/SmokeTest.cs`):** 재스캔 시 기존 리소스 해제를 엔트리별로 격리하고, `IsCustomBlock` 생존 가드·`DestroySafely` 통합·인게임 프로브 개별 예외 격리를 추가했습니다.
+- **업데이트 내성·덤퍼 안전성 (`Core/SafePatcher.cs`, `SignatureDumper/SignatureDumper.cs`):** `IsPatchMethod`의 속성 조회와 `PopulateTypeMembers`의 멤버별 조회를 예외 격리했습니다.
+- **성능 최적화 (`SignatureDumper/SignatureDumper.Writers.cs`, `Core/Bms/BmsParser.Timeline.cs`):** `WriteSummaryText` 네임스페이스 단일 패스 집계, `AppendJsonStringArray` 직출력(LINQ 제거), `FirstObjectTick` 스팬 무할당 비교를 적용했습니다.
+- **크로스플랫폼 경로·Linux CI 호환성 (`Core/SongAssetRules.cs`, `tests/DEFLATE.CustomChart.Tests/`):** `0ea7cb5`의 확장 경로(`//?/`, `//./`) 처리를 유지하면서 비-Windows 환경의 UNC(`//...`)·Windows 드라이브(`X:/...`) 경로도 `Path.GetFullPath`를 건너뛰도록 보강했고(Windows 동작 불변), 임시 파일 삭제를 `File.Exists`로 가드했습니다.
+
+### 테스트 & 품질
+- `tests/DEFLATE.CustomChart.Tests`에 장치 접두사·소문자 드라이브·포워드 슬래시 확장 UNC·`AppendLines` 단파일·`DefaultSampleRate`·BGM 3자리 소문자 01채널 회귀 테스트 8건을 추가했습니다(총 **391개** 통과).
+- 4개 언어 `README*.md`의 단위 테스트 수를 `383` → `391`로 동기화했습니다.
+
 ## [1.4.11] - 2026-12-31
 
 플레이 동작은 그대로이며, 2차 10회차 풀코스 감사·리팩토링(p2 1~9회차) 변경 사항입니다.
