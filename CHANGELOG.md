@@ -2,6 +2,25 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [Unreleased]
+
+플레이 동작은 그대로이며, 10회차 풀코스 감사·리팩토링(1~9회차) 변경 사항입니다.
+
+### 리팩토링
+- **파서·롱노트·설정 파싱 긴 메서드 분리 (`Core/Bms/BmsParser.cs`, `BmsParser.Timeline.cs`, `BmsParser.LongNotes.cs`, `Core/ModConfigParser.cs`):** `DetectNoteValueWidth`, `CalculateTimeAtTickCore`, `GenerateNotes`, `PairLongNotesFromLnChannels`, `PairLongNotes`, `ParseLines`를 작은 단계별 헬퍼로 나눴습니다.
+- **에셋 스캔·인게임 주입·곡 복제·SafePatcher 긴 메서드 분리 (`Core/CustomSongEntry.cs`, `Hooks/InGameRhythmHooks.LaneAndLineBar.cs`, `Hooks/SongInjectorHooks.cs`, `Core/SafePatcher.cs`):** `ScanFiles`, `BuildBmsLaneEvents`, `BuildBmsLineBarEvents`, `MainTrackList.Start` 주입, `WarnBrokenHelpers`를 역할별 메서드로 분리했습니다.
+- **중복 코드 통합:** `GroupNotes`, `BmsLaneMapper.MatchGameLane`, `HwaAssetManager.PlayClipOnSource`, `CustomSongEntry.DisposeBgmRequest`, `LoadingSceneHooks.SetLoadingText`로 중복 로직을 하나로 합쳤습니다.
+
+### 수정 & 보강
+- **정리 경로 예외 격리 & 디버그 로그 (`Hooks/InGameRhythmHooks.MediaAndPlayback.cs`, `Hooks/SongInjectorHooks.cs`, `Core/CustomSongEntry.Assets.cs`):** 실패 정리(`Destroy`) 예외가 나머지 곡 주입이나 호출부로 새지 않게 격리하고, BGM 실패 콜백 음소거 해제 예외에 디버그 로그를 남겼습니다.
+- **커버 텍스처 생존 가드 (`Core/HwaAssetManager.cs`):** `ApplyMetaToGameData`, `ApplyCustomCover`, `ApplyCustomCoverToHierarchy`에서 `sprite.texture != null` 확인을 추가하고, MelonLoader 0.7.5 `Assembly-CSharp.dll` 기준으로 `Decompiled/` 재덤프 및 66훅 대조(`64 OK / 2 SKIP / 문제 0건`)를 완료했습니다.
+- **성능 & 문화권 안전성 (`Core/Bms/BmsParser.Timeline.cs`, `BmsParser.LongNotes.cs`, `Hooks/InGameRhythmHooks.LaneAndLineBar.cs`, `SignatureDumper/SignatureDumper.cs`):** `HandleBgmObjects`의 BGM 최소 시각 계산을 단일 패스로 줄이고, `RemoveAll` 델리게이트와 중복 `playingKoreo` 분기를 정리했으며, `SignatureDumper`의 열거형 값 변환에 `CultureInfo.InvariantCulture`를 명시했습니다.
+- **파일 I/O 안전성 (`Core/GameCompat.cs`, `Core/CustomSongEntry.cs`):** `appmanifest_3921360.acf` 읽기를 `TextDecoder.ReadAllBytesShared`(쓰기 공유 허용)로 전환하고, `ResolveSongFilePath`를 예외 격리해 잘못된 차트 경로 하나가 나머지 난이도 차트 읽기를 막지 않게 했습니다.
+
+### 테스트 & 문서
+- `tests/DEFLATE.CustomChart.Tests`에 리팩토링 경로·`BGM` 지연 경고/복수 제외·`DetectNoteValueWidth`·`ResolveLaneId`·`ReadAllBytesShared`·`ModConfigParser` `null` 줄 회귀 테스트 11건을 추가했습니다(총 **375개** 통과, Linux 크로스플랫폼 안전·`InvariantGlobalization` 유지).
+- 4개 언어 `README*.md`의 단위 테스트 수를 `361` → `375`로 동기화했습니다.
+
 ## [1.4.9] - 2026-12-30
 
 MelonLoader 0.7.5에서 뜨던 안내가 사라지고, 플레이 동작은 그대로입니다.
