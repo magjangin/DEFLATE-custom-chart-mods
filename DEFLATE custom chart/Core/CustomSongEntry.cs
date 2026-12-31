@@ -252,16 +252,24 @@ namespace DEFLATE_custom_chart.Core
         private string ResolveSongFilePath(string relativeOrFileName)
         {
             if (string.IsNullOrWhiteSpace(relativeOrFileName)) return null;
-            string full = Path.IsPathRooted(relativeOrFileName)
-                ? relativeOrFileName
-                : Path.Combine(FolderPath, relativeOrFileName);
-            if (File.Exists(full)) return full;
+            try
+            {
+                string full = Path.IsPathRooted(relativeOrFileName)
+                    ? relativeOrFileName
+                    : Path.Combine(FolderPath, relativeOrFileName);
+                if (File.Exists(full)) return full;
 
-            // 디스크의 파일 이름이 자모 분리(NFD) 상태면 글자가 같아 보여도 찾지 못한다.
-            string directory = Path.GetDirectoryName(full);
-            return Directory.Exists(directory)
-                ? SongAssetRules.FindByComposedName(Directory.EnumerateFiles(directory), Path.GetFileName(full))
-                : null;
+                // 디스크의 파일 이름이 자모 분리(NFD) 상태면 글자가 같아 보여도 찾지 못한다.
+                string directory = Path.GetDirectoryName(full);
+                return !string.IsNullOrEmpty(directory) && Directory.Exists(directory)
+                    ? SongAssetRules.FindByComposedName(Directory.EnumerateFiles(directory), Path.GetFileName(full))
+                    : null;
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[커스텀 곡] '{FolderName}' 차트 경로 '{relativeOrFileName}' 확인 중 예외: {ex.Message}");
+                return null;
+            }
         }
 
         /// <summary>info.txt에 아티스트가 있었는지. 없으면 BMS #ARTIST로 채운다(<see cref="ParseBmsChart"/>).</summary>
