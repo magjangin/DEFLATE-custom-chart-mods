@@ -66,37 +66,28 @@ namespace DEFLATE_custom_chart.Core.Bms
             chart.Warnings.Add($"같은 레인 같은 자리에 겹친 노트 {removed.Count}개를 뺌 (처음: {first.Measure.ToString(CultureInfo.InvariantCulture)}마디 {first.Channel}채널, {first.TimeSeconds.ToString("F3", CultureInfo.InvariantCulture)}초)");
         }
 
-        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByChannel(List<BmsNote> sortedNotes)
+        private static Dictionary<string, List<BmsNote>> GroupNotes(List<BmsNote> sortedNotes, Func<BmsNote, string> keySelector)
         {
             var grouped = new Dictionary<string, List<BmsNote>>(StringComparer.OrdinalIgnoreCase);
             foreach (var note in sortedNotes)
             {
-                if (!grouped.TryGetValue(note.Channel, out var list))
+                string key = keySelector(note);
+                if (string.IsNullOrEmpty(key)) continue;
+                if (!grouped.TryGetValue(key, out var list))
                 {
                     list = new List<BmsNote>();
-                    grouped[note.Channel] = list;
+                    grouped[key] = list;
                 }
                 list.Add(note);
             }
             return grouped;
         }
 
-        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByResolvedLane(List<BmsNote> sortedNotes)
-        {
-            var grouped = new Dictionary<string, List<BmsNote>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var note in sortedNotes)
-            {
-                string lane = BmsLaneMapper.ResolveNoteLane(note);
-                if (string.IsNullOrEmpty(lane)) continue;
-                if (!grouped.TryGetValue(lane, out var list))
-                {
-                    list = new List<BmsNote>();
-                    grouped[lane] = list;
-                }
-                list.Add(note);
-            }
-            return grouped;
-        }
+        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByChannel(List<BmsNote> sortedNotes) =>
+            GroupNotes(sortedNotes, n => n.Channel);
+
+        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByResolvedLane(List<BmsNote> sortedNotes) =>
+            GroupNotes(sortedNotes, BmsLaneMapper.ResolveNoteLane);
 
         private static void SetLongNoteEnd(BmsNote head, BmsNote tail)
         {

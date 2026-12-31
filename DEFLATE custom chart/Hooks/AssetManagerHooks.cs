@@ -136,13 +136,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     if (requestedEntry.BgmClip != null)
                     {
-                        if (audioSource.clip != requestedEntry.BgmClip || !audioSource.isPlaying)
-                        {
-                            audioSource.Stop();
-                            audioSource.clip = requestedEntry.BgmClip;
-                            audioSource.time = 0f;
-                            audioSource.Play();
-                        }
+                        HwaAssetManager.PlayClipOnSource(audioSource, requestedEntry.BgmClip, forcePlay: true);
                         return false;
                     }
 

@@ -189,25 +189,15 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>trackID("hihat_2") 또는 laneType 이름("Kick_Right")을 게임 레인 ID("hihat_2"/"kick_right")로 정규화합니다.</summary>
         public static string ResolveLaneId(string trackID, string laneTypeName)
         {
-            if (!string.IsNullOrEmpty(trackID))
+            return MatchGameLane(trackID) ?? MatchGameLane(laneTypeName);
+        }
+
+        private static string MatchGameLane(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            foreach (var lane in AllGameLanes)
             {
-                foreach (var lane in AllGameLanes)
-                {
-                    if (trackID.IndexOf(lane, StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        return lane;
-                    }
-                }
-            }
-            if (!string.IsNullOrEmpty(laneTypeName))
-            {
-                foreach (var lane in AllGameLanes)
-                {
-                    if (laneTypeName.IndexOf(lane, StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        return lane;
-                    }
-                }
+                if (text.IndexOf(lane, StringComparison.OrdinalIgnoreCase) >= 0) return lane;
             }
             return null;
         }
