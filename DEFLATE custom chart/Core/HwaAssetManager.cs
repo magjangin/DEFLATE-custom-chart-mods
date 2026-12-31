@@ -183,7 +183,7 @@ namespace DEFLATE_custom_chart.Core
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
             }
 
-            if (customCover != null)
+            if (customCover != null && customCover.texture != null)
             {
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackCover = customCover, "NowTrackCover", MemberFallbacks.GameData.Cover, customCover);
             }
@@ -207,7 +207,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (targetImage == null) return false;
             var sprite = LoadCoverSprite();
-            if (sprite == null) return false;
+            if (sprite == null || sprite.texture == null) return false;
 
             if (targetImage.sprite == sprite) return true; // 중복 재할당 및 깜빡임 방지
             targetImage.sprite = sprite;
@@ -218,7 +218,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (root == null) return;
             var sprite = LoadCoverSprite();
-            if (sprite == null) return;
+            if (sprite == null || sprite.texture == null) return;
 
             var images = root.GetComponentsInChildren<Image>(true);
             if (images == null || images.Length == 0) return;
