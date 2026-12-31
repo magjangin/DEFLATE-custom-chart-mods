@@ -39,6 +39,32 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             }
         }
 
+        private static bool TryConvertNonNullToTargetType(object value, Type targetType, out object converted)
+        {
+            if (targetType == typeof(string))
+            {
+                converted = ToInvariantString(value);
+                return true;
+            }
+
+            try
+            {
+                Type underlying = Nullable.GetUnderlyingType(targetType) ?? targetType;
+                if (underlying.IsEnum)
+                {
+                    return TryConvertEnum(underlying, value, out converted);
+                }
+
+                converted = Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
+                return true;
+            }
+            catch
+            {
+                converted = null;
+                return false;
+            }
+        }
+
         internal static bool TryConvertValue<T>(object val, out T result)
         {
             if (val == null)
@@ -53,34 +79,14 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 return true;
             }
 
-            if (typeof(T) == typeof(string))
+            if (TryConvertNonNullToTargetType(val, typeof(T), out object converted))
             {
-                result = (T)(object)ToInvariantString(val);
+                result = (T)converted;
                 return true;
             }
 
-            try
-            {
-                Type underlying = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
-                if (underlying.IsEnum)
-                {
-                    if (TryConvertEnum(underlying, val, out object converted))
-                    {
-                        result = (T)converted;
-                        return true;
-                    }
-                    result = default;
-                    return false;
-                }
-
-                result = (T)Convert.ChangeType(val, underlying, CultureInfo.InvariantCulture);
-                return true;
-            }
-            catch
-            {
-                result = default;
-                return false;
-            }
+            result = default;
+            return false;
         }
 
         /// <summary>
@@ -161,28 +167,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 return true;
             }
 
-            if (memberType == typeof(string))
-            {
-                adapted = ToInvariantString(value);
-                return true;
-            }
-
-            try
-            {
-                Type underlying = Nullable.GetUnderlyingType(memberType) ?? memberType;
-                if (underlying.IsEnum)
-                {
-                    return TryConvertEnum(underlying, value, out adapted);
-                }
-
-                adapted = Convert.ChangeType(value, underlying, CultureInfo.InvariantCulture);
-                return true;
-            }
-            catch
-            {
-                adapted = null;
-                return false;
-            }
+            return TryConvertNonNullToTargetType(value, memberType, out adapted);
         }
     }
 }

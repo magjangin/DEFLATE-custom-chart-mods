@@ -207,32 +207,14 @@ namespace SignatureDumper
                 Name = GetTypeName(type, qualifyIl2CppSystem: false),
                 RawTypeName = type.Name,
                 DeclaringTypeName = GetDeclaringChain(type),
-                FullName = type.FullName ?? type.Name
+                FullName = type.FullName ?? type.Name,
+                AccessModifiers = GetTypeAccessModifier(type)
             };
-
-            if (type.IsPublic || type.IsNestedPublic) info.AccessModifiers = "public";
-            else if (type.IsNestedPrivate) info.AccessModifiers = "private";
-            else if (type.IsNestedFamily) info.AccessModifiers = "protected";
-            else if (type.IsNestedAssembly || type.IsNotPublic) info.AccessModifiers = "internal";
-            else if (type.IsNestedFamORAssem) info.AccessModifiers = "protected internal";
-            else if (type.IsNestedFamANDAssem) info.AccessModifiers = "private protected";
-            else info.AccessModifiers = "internal";
 
             if (type.IsEnum)
             {
                 info.Kind = "enum";
-                foreach (var name in Enum.GetNames(type))
-                {
-                    try
-                    {
-                        var val = Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type), System.Globalization.CultureInfo.InvariantCulture);
-                        info.EnumMembers.Add($"{name} = {val}");
-                    }
-                    catch
-                    {
-                        info.EnumMembers.Add(name);
-                    }
-                }
+                PopulateEnumMembers(type, info);
                 return info;
             }
 
@@ -255,7 +237,41 @@ namespace SignatureDumper
                 info.Interfaces.Add(GetTypeName(iface));
             }
 
-            BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            PopulateTypeMembers(type, info);
+            return info;
+        }
+
+        private static string GetTypeAccessModifier(Type type)
+        {
+            if (type.IsPublic || type.IsNestedPublic) return "public";
+            if (type.IsNestedPrivate) return "private";
+            if (type.IsNestedFamily) return "protected";
+            if (type.IsNestedAssembly || type.IsNotPublic) return "internal";
+            if (type.IsNestedFamORAssem) return "protected internal";
+            if (type.IsNestedFamANDAssem) return "private protected";
+            return "internal";
+        }
+
+        private static void PopulateEnumMembers(Type type, TypeSignatureInfo info)
+        {
+            Type underlying = Enum.GetUnderlyingType(type);
+            foreach (var name in Enum.GetNames(type))
+            {
+                try
+                {
+                    var val = Convert.ChangeType(Enum.Parse(type, name), underlying, System.Globalization.CultureInfo.InvariantCulture);
+                    info.EnumMembers.Add($"{name} = {val}");
+                }
+                catch
+                {
+                    info.EnumMembers.Add(name);
+                }
+            }
+        }
+
+        private void PopulateTypeMembers(Type type, TypeSignatureInfo info)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
             foreach (var field in type.GetFields(flags))
             {
@@ -308,8 +324,6 @@ namespace SignatureDumper
 
                 info.Methods.Add($"{access}{mods} {retType} {method.Name}{genArgs}({paramsStr});");
             }
-
-            return info;
         }
 
         private string FormatParameter(ParameterInfo p)
