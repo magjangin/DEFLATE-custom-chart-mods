@@ -119,7 +119,7 @@ namespace DEFLATE_custom_chart.Tests
             }
             finally
             {
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
             }
         }
 
@@ -140,7 +140,7 @@ namespace DEFLATE_custom_chart.Tests
             }
             finally
             {
-                File.Delete(path);
+                if (File.Exists(path)) File.Delete(path);
             }
         }
 
@@ -466,6 +466,36 @@ namespace DEFLATE_custom_chart.Tests
             string uncUri = SongAssetRules.BuildFileUri(@"\\?\UNC\server\share\dir\a b.mp4");
             Assert.StartsWith("file://server/share/", uncUri);
             Assert.Contains("a%20b.mp4", uncUri);
+        }
+
+        [Theory]
+        [InlineData(@"\\.\C:\hwa\song.ogg", "file:///C:/hwa/song.ogg")]
+        [InlineData("//?/unc/server/share/a%41b.mp4", "file://server/share/a%2541b.mp4")]
+        [InlineData(@"c:\hwa\song.mp4", "file:///c:/hwa/song.mp4")]
+        [InlineData("//?/H:/hwa/a%20b.mp4", "file:///H:/hwa/a%2520b.mp4")]
+        public void BuildFileUri는_장치접두사_소문자드라이브_포워드슬래시_확장경로를_OS무관하게_처리한다(string input, string expected)
+        {
+            Assert.Equal(expected, SongAssetRules.BuildFileUri(input));
+        }
+
+        [Fact]
+        public void TextDecoder_AppendLines는_4바이트_미만_및_빈_파일에도_안전하게_추가한다()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "deflate-short-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                File.WriteAllBytes(path, Array.Empty<byte>());
+                TextDecoder.AppendLines(path, new[] { "a=1" });
+                Assert.Equal(new[] { "a=1" }, TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
+
+                File.WriteAllBytes(path, Encoding.UTF8.GetBytes("x"));
+                TextDecoder.AppendLines(path, new[] { "", "b=2" });
+                Assert.Equal(new[] { "x", "b=2" }, TextDecoder.ReadAllLines(path, TextDecoder.Preference.Korean));
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
         }
     }
 }
