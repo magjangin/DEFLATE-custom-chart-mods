@@ -167,67 +167,72 @@ namespace DEFLATE_custom_chart.Core.Bms
                 string line;
                 while ((line = reader.ReadLine()) != null)
                 {
-                    int start = 0;
-                    while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
-                    if (line.Length - start < 5 || line[start] != '#') continue;
-
-                    int prefixLen;
-                    bool isBpmDirective = false;
-                    bool isStopDirective = false;
-                    if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 && !IsNonSlotWavDirective(line, start))
-                    {
-                        prefixLen = 4;
-                    }
-                    else if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) == 0 &&
-                        line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]) && !IsBpmRangeDirective(line, start))
-                    {
-                        prefixLen = 4;
-                        isBpmDirective = true;
-                    }
-                    else if (string.Compare(line, start, "#STOP", 0, 5, StringComparison.OrdinalIgnoreCase) == 0 &&
-                        line.Length > start + 5 && !char.IsWhiteSpace(line[start + 5]))
-                    {
-                        prefixLen = 5;
-                        isStopDirective = true;
-                    }
-                    else
-                    {
-                        continue;
-                    }
-
-                    int keyStart = start + prefixLen;
-                    int spaceIdx = line.IndexOfAny(WhitespaceChars, keyStart);
-                    if (spaceIdx < 0) continue; // 값 없는 줄(#WAVXYZ/#BPMFOO/#STOPPER 등)은 3자리 정의로 보지 않는다
-                    int keyEnd = spaceIdx;
-                    if (keyEnd - keyStart == 3 && IsAllAsciiAlphaNum(line, keyStart, 3))
-                    {
-                        int valStart = spaceIdx;
-                        while (valStart < line.Length && char.IsWhiteSpace(line[valStart])) valStart++;
-                        if (valStart < line.Length)
-                        {
-                            if (isBpmDirective)
-                            {
-                                if (TryParseBmsFloat(line.Substring(valStart), out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f)
-                                {
-                                    return 3;
-                                }
-                                continue;
-                            }
-                            if (isStopDirective)
-                            {
-                                if (TryParseBmsDouble(line.Substring(valStart), out double exStop) && double.IsFinite(exStop) && exStop > 0.0)
-                                {
-                                    return 3;
-                                }
-                                continue;
-                            }
-                            return 3; // 확장 3글자 ID 감지
-                        }
-                    }
+                    if (IsThreeCharNoteWidthDirective(line)) return 3;
                 }
             }
 
             return 2; // 기본 2글자 ID
+        }
+
+        private static bool IsThreeCharNoteWidthDirective(string line)
+        {
+            int start = 0;
+            while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
+            if (line.Length - start < 5 || line[start] != '#') return false;
+
+            if (!TryMatchNoteWidthPrefix(line, start, out int prefixLen, out bool isBpmDirective, out bool isStopDirective))
+            {
+                return false;
+            }
+
+            int keyStart = start + prefixLen;
+            int spaceIdx = line.IndexOfAny(WhitespaceChars, keyStart);
+            if (spaceIdx < 0) return false; // 값 없는 줄(#WAVXYZ/#BPMFOO/#STOPPER 등)은 3자리 정의로 보지 않는다
+            if (spaceIdx - keyStart != 3 || !IsAllAsciiAlphaNum(line, keyStart, 3)) return false;
+
+            int valStart = spaceIdx;
+            while (valStart < line.Length && char.IsWhiteSpace(line[valStart])) valStart++;
+            if (valStart >= line.Length) return false;
+
+            if (isBpmDirective)
+            {
+                return TryParseBmsFloat(line.Substring(valStart), out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f;
+            }
+            if (isStopDirective)
+            {
+                return TryParseBmsDouble(line.Substring(valStart), out double exStop) && double.IsFinite(exStop) && exStop > 0.0;
+            }
+            return true; // 확장 3글자 #WAV ID 감지
+        }
+
+        private static bool TryMatchNoteWidthPrefix(
+            string line, int start, out int prefixLen, out bool isBpmDirective, out bool isStopDirective)
+        {
+            prefixLen = 0;
+            isBpmDirective = false;
+            isStopDirective = false;
+
+            if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) == 0
+                && !IsNonSlotWavDirective(line, start))
+            {
+                prefixLen = 4;
+                return true;
+            }
+            if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) == 0
+                && line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]) && !IsBpmRangeDirective(line, start))
+            {
+                prefixLen = 4;
+                isBpmDirective = true;
+                return true;
+            }
+            if (string.Compare(line, start, "#STOP", 0, 5, StringComparison.OrdinalIgnoreCase) == 0
+                && line.Length > start + 5 && !char.IsWhiteSpace(line[start + 5]))
+            {
+                prefixLen = 5;
+                isStopDirective = true;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>

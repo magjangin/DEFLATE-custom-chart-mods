@@ -183,7 +183,7 @@ namespace DEFLATE_custom_chart.Core
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
             }
 
-            if (customCover != null)
+            if (customCover != null && customCover.texture != null)
             {
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackCover = customCover, "NowTrackCover", MemberFallbacks.GameData.Cover, customCover);
             }
@@ -207,7 +207,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (targetImage == null) return false;
             var sprite = LoadCoverSprite();
-            if (sprite == null) return false;
+            if (sprite == null || sprite.texture == null) return false;
 
             if (targetImage.sprite == sprite) return true; // 중복 재할당 및 깜빡임 방지
             targetImage.sprite = sprite;
@@ -218,7 +218,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (root == null) return;
             var sprite = LoadCoverSprite();
-            if (sprite == null) return;
+            if (sprite == null || sprite.texture == null) return;
 
             var images = root.GetComponentsInChildren<Image>(true);
             if (images == null || images.Length == 0) return;
@@ -332,6 +332,18 @@ namespace DEFLATE_custom_chart.Core
         // BGM (.wav, .mp3, .ogg) 에셋 코루틴 로딩 및 적용
         // =========================================================================
 
+        /// <summary>지정된 <see cref="AudioSource"/>에 커스텀 클립이 아직 재생 중이 아니면 교체·재생합니다.</summary>
+        internal static void PlayClipOnSource(AudioSource targetAudioSource, AudioClip clip, bool forcePlay)
+        {
+            if (targetAudioSource == null || clip == null) return;
+            if (targetAudioSource.clip == clip && targetAudioSource.isPlaying) return;
+
+            targetAudioSource.Stop();
+            targetAudioSource.clip = clip;
+            targetAudioSource.time = 0f;
+            if (forcePlay) targetAudioSource.Play();
+        }
+
         /// <param name="onFailed">선택된 커스텀 곡이 없거나 BGM 로드에 실패했을 때 호출됩니다.</param>
         public static IEnumerator LoadCustomBgmCoroutine(AudioSource targetAudioSource, bool forcePlay = true, Action<AudioClip> onLoaded = null, Action onFailed = null)
         {
@@ -383,14 +395,7 @@ namespace DEFLATE_custom_chart.Core
 
                 try
                 {
-                    if (targetAudioSource != null && (targetAudioSource.clip != loadedClip || !targetAudioSource.isPlaying))
-                    {
-                        targetAudioSource.Stop();
-                        targetAudioSource.clip = loadedClip;
-                        targetAudioSource.time = 0f;
-                        if (forcePlay) targetAudioSource.Play();
-                    }
-
+                    PlayClipOnSource(targetAudioSource, loadedClip, forcePlay);
                     onLoaded?.Invoke(loadedClip);
                 }
                 catch (Exception ex)

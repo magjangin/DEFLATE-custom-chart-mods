@@ -186,54 +186,64 @@ namespace DEFLATE_custom_chart.Core
         private static void WarnBrokenHelpers(Type[] allTypes)
         {
             if (allTypes == null) return;
-            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             try
             {
                 for (int i = 0; i < allTypes.Length; i++)
                 {
                     var type = allTypes[i];
-                    if (type == null || type.Namespace == null || type.Name.IndexOf('<') >= 0) continue;
-                    bool inHooksNamespace = type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal);
-                    // 중첩 패치 클래스(…Hooks.X_Patch) 안의 보조 메서드(CreateTrackBlock, BuildBmsLineBarEvents 등)는
-                    // Prefix/Postfix만 미리 JIT하는 TryPrejitPatchMethods에도, 최상위 타입만 보던 이 검사에도 빠져 있었다(풀코스 3회차).
-                    // 패치 메서드는 이미 검사했으므로 중첩 타입에서는 보조 메서드만 본다.
-                    bool isNestedHooksType = type.IsNested && inHooksNamespace;
-                    if (type.IsNested && !isNestedHooksType) continue;
-                    bool isHooksClass = !type.IsNested && inHooksNamespace;
-                    bool isCoreHelper = !type.IsNested
-                        && (type.Namespace.EndsWith(".Core", StringComparison.Ordinal) || type.Namespace.EndsWith(".Core.Wrapper", StringComparison.Ordinal))
-                        && InspectedCoreHelperNames.Contains(type.Name);
-                    if (!isHooksClass && !isCoreHelper && !isNestedHooksType) continue;
-
-                    MethodInfo[] methods;
-                    try
+                    if (ShouldInspectHelperType(type, out bool isNestedHooksType))
                     {
-                        methods = type.GetMethods(flags);
-                    }
-                    catch (Exception ex)
-                    {
-                        MelonLogger.Warning($"[SafePatcher] 헬퍼 '{type.Name}' 메서드 열거 실패: {ex.GetType().Name}: {ex.Message}");
-                        continue;
-                    }
-
-                    foreach (var method in methods)
-                    {
-                        if (method.ContainsGenericParameters || method.Name.IndexOf('<') >= 0) continue;
-                        if (isNestedHooksType && (IsPatchMethod(method) || Array.IndexOf(HarmonyHookNames, method.Name) >= 0)) continue;
-                        try
-                        {
-                            RuntimeHelpers.PrepareMethod(method.MethodHandle);
-                        }
-                        catch (Exception ex)
-                        {
-                            MelonLogger.Warning($"[SafePatcher] 헬퍼 '{DescribeType(type)}.{method.Name}'가 현재 게임에 없는 멤버를 참조합니다 (이 헬퍼를 쓰는 훅이 동작하지 않을 수 있음): {ex.GetType().Name}: {ex.Message}");
-                        }
+                        PrejitHelperMethods(type, isNestedHooksType);
                     }
                 }
             }
             catch (Exception ex)
             {
                 MelonLogger.Warning($"[SafePatcher] 헬퍼 사전 검사 중 예외: {ex.Message}");
+            }
+        }
+
+        private static bool ShouldInspectHelperType(Type type, out bool isNestedHooksType)
+        {
+            isNestedHooksType = false;
+            if (type == null || type.Namespace == null || type.Name.IndexOf('<') >= 0) return false;
+            bool inHooksNamespace = type.Namespace.EndsWith(".Hooks", StringComparison.Ordinal);
+            // 중첩 패치 클래스(…Hooks.X_Patch) 안의 보조 메서드(CreateTrackBlock, BuildBmsLineBarEvents 등)는
+            // Prefix/Postfix만 미리 JIT하는 TryPrejitPatchMethods에도, 최상위 타입만 보던 이 검사에도 빠져 있었다(풀코스 3회차).
+            // 패치 메서드는 이미 검사했으므로 중첩 타입에서는 보조 메서드만 본다.
+            isNestedHooksType = type.IsNested && inHooksNamespace;
+            if (type.IsNested) return isNestedHooksType;
+            if (inHooksNamespace) return true;
+            return (type.Namespace.EndsWith(".Core", StringComparison.Ordinal) || type.Namespace.EndsWith(".Core.Wrapper", StringComparison.Ordinal))
+                && InspectedCoreHelperNames.Contains(type.Name);
+        }
+
+        private static void PrejitHelperMethods(Type type, bool isNestedHooksType)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            MethodInfo[] methods;
+            try
+            {
+                methods = type.GetMethods(flags);
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning($"[SafePatcher] 헬퍼 '{type.Name}' 메서드 열거 실패: {ex.GetType().Name}: {ex.Message}");
+                return;
+            }
+
+            foreach (var method in methods)
+            {
+                if (method.ContainsGenericParameters || method.Name.IndexOf('<') >= 0) continue;
+                if (isNestedHooksType && (IsPatchMethod(method) || Array.IndexOf(HarmonyHookNames, method.Name) >= 0)) continue;
+                try
+                {
+                    RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                }
+                catch (Exception ex)
+                {
+                    MelonLogger.Warning($"[SafePatcher] 헬퍼 '{DescribeType(type)}.{method.Name}'가 현재 게임에 없는 멤버를 참조합니다 (이 헬퍼를 쓰는 훅이 동작하지 않을 수 있음): {ex.GetType().Name}: {ex.Message}");
+                }
             }
         }
 

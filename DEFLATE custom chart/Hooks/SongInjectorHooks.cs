@@ -46,37 +46,13 @@ namespace DEFLATE_custom_chart.Hooks
                         return;
                     }
 
-                    // 0) 원곡 제목 충돌 수집 + 복제 템플릿 탐색(단일 패스) 및 기존 사본 재사용(5개 멤버만 읽기)
-                    var reused = new HashSet<CustomSongEntry>();
-
-                    foreach (var existing in __instance.tracks)
-                    {
-                        // 이 모드가 만든 사본만 재사용 대상이다. 원곡은 제목+앨범이 커스텀 곡과 같아도 건너뛴다.
-                        if (!IsCustomBlock(existing)) continue;
-
-                        string existingTitle = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
-                        string existingAlbum = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackAlbum, "TrackAlbum", MemberFallbacks.TrackBlock.Album, string.Empty);
-                        string existingId = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
-                        var matched = CustomSongLibrary.MatchExistingClone(existingId, existing.gameObject.name, existingTitle, existingAlbum, reused);
-                        if (matched == null) continue;
-                        reused.Add(matched);
-
-                        string existingAudioKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.audioClip_Key, "audioClip_Key", MemberFallbacks.TrackBlock.AudioKey, string.Empty);
-                        string existingVideoKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.videoClip_Key, "videoClip_Key", MemberFallbacks.TrackBlock.VideoKey, string.Empty);
-                        CustomSongLibrary.RegisterInjectedTrack(matched, existingId, existingAudioKey, existingVideoKey);
-
-                        ModLog.Verbose($"[곡 목록 주입] 기존 사본 재사용: '{matched.Meta.Title}' (앨범: '{matched.Meta.Album}', ID: {existingId})");
-                    }
+                    // 0) 기존 사본 재사용(5개 멤버만 읽기)
+                    var reused = ReuseExistingClones(__instance.tracks);
 
                     // 1) 원곡 전체를 1회만 순회하여 ① 원곡 제목 충돌 목록 갱신과 ② 복제 템플릿 탐색을 동시에 수행한다.
                     ScanOriginalTracks(__instance.tracks, out var sourceBlock, out var firstValidBlock, out var anyOriginalBlock);
 
-                    var pending = new List<CustomSongEntry>(CustomSongLibrary.Entries.Count - reused.Count);
-                    foreach (var entry in CustomSongLibrary.Entries)
-                    {
-                        if (!reused.Contains(entry)) pending.Add(entry);
-                    }
-
+                    var pending = CollectPendingEntries(reused);
                     if (pending.Count == 0)
                     {
                         ModLog.Verbose($"[곡 목록 주입] 커스텀 곡 {CustomSongLibrary.Entries.Count}곡이 모두 이미 주입되어 있습니다.");
@@ -84,27 +60,7 @@ namespace DEFLATE_custom_chart.Hooks
                     }
 
                     // 2) 복제 원본 결정 (1순위: WindShifter, 2순위: NM_TrackKore_Key가 있는 원곡 블록, 3순위: 첫 번째 유효 원곡 블록 폴백)
-                    bool usedFallback = false;
-                    if (sourceBlock == null)
-                    {
-                        if (firstValidBlock != null)
-                        {
-                            sourceBlock = firstValidBlock;
-                            usedFallback = true;
-                        }
-                        else if (anyOriginalBlock != null)
-                        {
-                            sourceBlock = anyOriginalBlock;
-                            usedFallback = true;
-                        }
-                    }
-
-                    CustomTrackWrapper sourceWrapper = sourceBlock != null ? new CustomTrackWrapper(sourceBlock) : null;
-                    if (usedFallback && sourceWrapper != null)
-                    {
-                        MelonLogger.Warning($"[곡 목록 주입] '{TargetKeyword}' 트랙을 찾지 못해 첫 번째 유효 원곡 '{sourceWrapper.Title}'(ID: {sourceWrapper.UniqueID})을 복제 템플릿으로 폴백 사용합니다.");
-                    }
-
+                    sourceBlock = ResolveCloneTemplate(sourceBlock, firstValidBlock, anyOriginalBlock, out var sourceWrapper);
                     if (sourceBlock == null || sourceWrapper == null)
                     {
                         MelonLogger.Warning("[곡 목록 주입] 복제 템플릿으로 사용할 수 있는 원본 트랙을 찾지 못했습니다.");
@@ -129,17 +85,7 @@ namespace DEFLATE_custom_chart.Hooks
                     }
 
                     // 4) tracks 배열 확장 주입 (한 번에)
-                    var oldTracks = __instance.tracks;
-                    var newTracks = new Il2CppReferenceArray<MainTrackListBlock>(oldTracks.Length + createdBlocks.Count);
-                    for (int i = 0; i < oldTracks.Length; i++)
-                    {
-                        newTracks[i] = oldTracks[i];
-                    }
-                    for (int i = 0; i < createdBlocks.Count; i++)
-                    {
-                        newTracks[oldTracks.Length + i] = createdBlocks[i];
-                    }
-                    __instance.tracks = newTracks;
+                    AppendTracks(__instance, createdBlocks);
 
                     // 5) 곡 목록 진입 시점에는 아직 아무 커스텀 곡도 선택되지 않은 상태로 둔다.
                     HwaAssetManager.IsTargetTrackActive = false;
@@ -151,6 +97,84 @@ namespace DEFLATE_custom_chart.Hooks
                     MelonLogger.Error($"[곡 목록 주입] MainTrackList.Start 주입 처리 중 예외: {ex.Message}\n{ex.StackTrace}");
                 }
             }
+        }
+
+        private static HashSet<CustomSongEntry> ReuseExistingClones(Il2CppReferenceArray<MainTrackListBlock> tracks)
+        {
+            var reused = new HashSet<CustomSongEntry>();
+            foreach (var existing in tracks)
+            {
+                // 이 모드가 만든 사본만 재사용 대상이다. 원곡은 제목+앨범이 커스텀 곡과 같아도 건너뛴다.
+                if (!IsCustomBlock(existing)) continue;
+
+                string existingTitle = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackTitle, "TrackTitle", MemberFallbacks.TrackBlock.Title, string.Empty);
+                string existingAlbum = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.TrackAlbum, "TrackAlbum", MemberFallbacks.TrackBlock.Album, string.Empty);
+                string existingId = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
+                var matched = CustomSongLibrary.MatchExistingClone(existingId, existing.gameObject.name, existingTitle, existingAlbum, reused);
+                if (matched == null) continue;
+                reused.Add(matched);
+
+                string existingAudioKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.audioClip_Key, "audioClip_Key", MemberFallbacks.TrackBlock.AudioKey, string.Empty);
+                string existingVideoKey = Il2CppReflectionHelper.GetValueResilient(existing, () => existing.videoClip_Key, "videoClip_Key", MemberFallbacks.TrackBlock.VideoKey, string.Empty);
+                CustomSongLibrary.RegisterInjectedTrack(matched, existingId, existingAudioKey, existingVideoKey);
+
+                ModLog.Verbose($"[곡 목록 주입] 기존 사본 재사용: '{matched.Meta.Title}' (앨범: '{matched.Meta.Album}', ID: {existingId})");
+            }
+            return reused;
+        }
+
+        private static List<CustomSongEntry> CollectPendingEntries(HashSet<CustomSongEntry> reused)
+        {
+            var pending = new List<CustomSongEntry>(CustomSongLibrary.Entries.Count - reused.Count);
+            foreach (var entry in CustomSongLibrary.Entries)
+            {
+                if (!reused.Contains(entry)) pending.Add(entry);
+            }
+            return pending;
+        }
+
+        private static MainTrackListBlock ResolveCloneTemplate(
+            MainTrackListBlock sourceBlock,
+            MainTrackListBlock firstValidBlock,
+            MainTrackListBlock anyOriginalBlock,
+            out CustomTrackWrapper sourceWrapper)
+        {
+            bool usedFallback = false;
+            if (sourceBlock == null)
+            {
+                if (firstValidBlock != null)
+                {
+                    sourceBlock = firstValidBlock;
+                    usedFallback = true;
+                }
+                else if (anyOriginalBlock != null)
+                {
+                    sourceBlock = anyOriginalBlock;
+                    usedFallback = true;
+                }
+            }
+
+            sourceWrapper = sourceBlock != null ? new CustomTrackWrapper(sourceBlock) : null;
+            if (usedFallback && sourceWrapper != null)
+            {
+                MelonLogger.Warning($"[곡 목록 주입] '{TargetKeyword}' 트랙을 찾지 못해 첫 번째 유효 원곡 '{sourceWrapper.Title}'(ID: {sourceWrapper.UniqueID})을 복제 템플릿으로 폴백 사용합니다.");
+            }
+            return sourceBlock;
+        }
+
+        private static void AppendTracks(MainTrackList list, List<MainTrackListBlock> createdBlocks)
+        {
+            var oldTracks = list.tracks;
+            var newTracks = new Il2CppReferenceArray<MainTrackListBlock>(oldTracks.Length + createdBlocks.Count);
+            for (int i = 0; i < oldTracks.Length; i++)
+            {
+                newTracks[i] = oldTracks[i];
+            }
+            for (int i = 0; i < createdBlocks.Count; i++)
+            {
+                newTracks[oldTracks.Length + i] = createdBlocks[i];
+            }
+            list.tracks = newTracks;
         }
 
         // 같은 충돌 경고를 곡 목록이 만들어질 때마다(시작 직후 2회 등) 반복하지 않는다.
@@ -300,8 +324,12 @@ namespace DEFLATE_custom_chart.Hooks
             catch (Exception ex)
             {
                 MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본 생성 중 예외: {ex.Message}");
-                // 반쯤 만들어진 사본이 곡 목록 UI에 남지 않도록 지운다.
-                if (cloneGO != null) UnityEngine.Object.Destroy(cloneGO);
+                // 반쯤 만들어진 사본이 곡 목록 UI에 남지 않도록 지운다. 정리 예외가 나머지 곡 주입을 막지 않게 격리한다.
+                if (cloneGO != null)
+                {
+                    try { UnityEngine.Object.Destroy(cloneGO); }
+                    catch (Exception destroyEx) { ModLog.Debug($"[곡 목록 주입] 실패 사본 정리 생략: {destroyEx.Message}"); }
+                }
                 return null;
             }
         }

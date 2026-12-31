@@ -79,26 +79,21 @@ namespace DEFLATE_custom_chart.Hooks
             // =========================================================
             // 2. BMS 파일이 없을 경우: 테스트 롱노트 10연발 주입 (숙주 Koreography 기준)
             // =========================================================
-            if (koreo == null || koreo.Tracks == null)
-            {
-                return events;
-            }
+            AppendFallbackTestLongNotes(koreo, trackID, lane, events, before, source);
+            return events;
+        }
 
-            int globalFirstStart = int.MaxValue;
-            for (int i = 0; i < koreo.Tracks.Count; i++)
-            {
-                var trk = koreo.Tracks[i];
-                if (trk == null || trk.EventID == "beat" || trk.mEventList == null) continue;
-                for (int j = 0; j < trk.mEventList.Count; j++)
-                {
-                    var ev = trk.mEventList[j];
-                    if (ev != null && ev.StartSample > 0 && ev.StartSample < globalFirstStart)
-                    {
-                        globalFirstStart = ev.StartSample;
-                    }
-                }
-            }
+        private static void AppendFallbackTestLongNotes(
+            Koreography koreo,
+            string trackID,
+            LaneController lane,
+            Il2CppSystem.Collections.Generic.List<KoreographyEvent> events,
+            int before,
+            string source)
+        {
+            if (koreo == null || koreo.Tracks == null) return;
 
+            int globalFirstStart = FindFirstTrackEventSample(koreo);
             bool isTargetLane = string.Equals(trackID, "hihat_3", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(ReadLaneTypeValue(lane)?.ToString(), "HiHat_3", StringComparison.OrdinalIgnoreCase);
 
@@ -122,8 +117,25 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 ModLog.Verbose($"[커스텀 테스트 주입] ({source}) 레인: '{trackID}' | 비움 (0개)");
             }
+        }
 
-            return events;
+        private static int FindFirstTrackEventSample(Koreography koreo)
+        {
+            int globalFirstStart = int.MaxValue;
+            for (int i = 0; i < koreo.Tracks.Count; i++)
+            {
+                var trk = koreo.Tracks[i];
+                if (trk == null || trk.EventID == "beat" || trk.mEventList == null) continue;
+                for (int j = 0; j < trk.mEventList.Count; j++)
+                {
+                    var ev = trk.mEventList[j];
+                    if (ev != null && ev.StartSample > 0 && ev.StartSample < globalFirstStart)
+                    {
+                        globalFirstStart = ev.StartSample;
+                    }
+                }
+            }
+            return globalFirstStart;
         }
 
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.LoadKoreographyEvents))]
@@ -229,68 +241,22 @@ namespace DEFLATE_custom_chart.Hooks
                 if (bmsChart == null || bmsChart.Notes == null || bmsChart.Notes.Count == 0 || bmsChart.BarLines == null || bmsChart.BarLines.Count == 0) return null;
 
                 // 1. 원본 라인바 이벤트 관찰: 페이로드 종류별 개수 / 대표 페이로드 / 이벤트 길이 / 평균 간격
-                var original = lane.laneEvents;
-                int originalCount = original != null ? original.Count : 0;
-                Dictionary<string, int> payloadCounts = null;
-                Dictionary<string, IPayload> payloadSamples = null;
-                Dictionary<IntPtr, string> payloadKeyByPtr = null;
-                int span = 0;
-                int firstStart = -1, lastStart = -1;
-
-                if (originalCount > 0)
-                {
-                    payloadCounts = new Dictionary<string, int>();
-                    payloadSamples = new Dictionary<string, IPayload>();
-                    payloadKeyByPtr = new Dictionary<IntPtr, string>();
-                }
-
-                for (int i = 0; i < originalCount; i++)
-                {
-                    var ev = original[i];
-                    if (ev == null) continue;
-
-                    if (firstStart < 0)
-                    {
-                        firstStart = ev.StartSample;
-                        span = Math.Max(0, ev.EndSample - ev.StartSample);
-                    }
-                    lastStart = ev.StartSample;
-
-                    var payload = ev.Payload;
-                    string key;
-                    if (payload == null)
-                    {
-                        key = "없음";
-                    }
-                    else
-                    {
-                        IntPtr ptr = payload.Pointer;
-                        if (!payloadKeyByPtr.TryGetValue(ptr, out key))
-                        {
-                            key = DescribePayload(payload);
-                            payloadKeyByPtr[ptr] = key;
-                        }
-                    }
-                    payloadCounts[key] = payloadCounts.TryGetValue(key, out int c) ? c + 1 : 1;
-                    if (!payloadSamples.ContainsKey(key)) payloadSamples[key] = payload;
-                }
-
-                string measureKey = null, beatKey = null;
-                if (payloadCounts != null)
-                {
-                    foreach (var kv in payloadCounts)
-                    {
-                        if (measureKey == null || kv.Value < payloadCounts[measureKey]) measureKey = kv.Key;
-                        if (beatKey == null || kv.Value > payloadCounts[beatKey]) beatKey = kv.Key;
-                    }
-                }
-                IPayload measurePayload = measureKey != null ? payloadSamples[measureKey] : null;
-                IPayload beatPayload = beatKey != null ? payloadSamples[beatKey] : null;
+                ObserveOriginalLineBars(
+                    lane.laneEvents,
+                    out int originalCount,
+                    out Dictionary<string, int> payloadCounts,
+                    out string measureKey,
+                    out string beatKey,
+                    out IPayload measurePayload,
+                    out IPayload beatPayload,
+                    out int span,
+                    out int firstStart,
+                    out int lastStart);
 
                 // 2. BMS 마디선/박자선 ➔ KoreographyEvent
                 var events = new Il2CppSystem.Collections.Generic.List<KoreographyEvent>(bmsChart.BarLines.Count);
                 int measureLines = 0;
-                int targetSampleRate = TimelineSampleRate(controller != null ? controller.playingKoreo : (lane.gameController != null ? lane.gameController.playingKoreo : null), bmsChart);
+                int targetSampleRate = TimelineSampleRate(controller != null ? controller.playingKoreo : null, bmsChart);
                 foreach (var bar in bmsChart.BarLines)
                 {
                     int samplePos = ResolveSamplePosition(bar.TimeSeconds, bar.SamplePosition, bmsChart.SampleRate, targetSampleRate);
@@ -325,6 +291,78 @@ namespace DEFLATE_custom_chart.Hooks
                 MelonLogger.Error($"[BuildBmsLineBarEvents] 라인바 주입 중 예외 ({source}, trackID='{trackID}'): {ex.Message}");
                 return null;
             }
+        }
+
+        private static void ObserveOriginalLineBars(
+            Il2CppSystem.Collections.Generic.List<KoreographyEvent> original,
+            out int originalCount,
+            out Dictionary<string, int> payloadCounts,
+            out string measureKey,
+            out string beatKey,
+            out IPayload measurePayload,
+            out IPayload beatPayload,
+            out int span,
+            out int firstStart,
+            out int lastStart)
+        {
+            originalCount = original != null ? original.Count : 0;
+            payloadCounts = null;
+            Dictionary<string, IPayload> payloadSamples = null;
+            Dictionary<IntPtr, string> payloadKeyByPtr = null;
+            span = 0;
+            firstStart = -1;
+            lastStart = -1;
+
+            if (originalCount > 0)
+            {
+                payloadCounts = new Dictionary<string, int>();
+                payloadSamples = new Dictionary<string, IPayload>();
+                payloadKeyByPtr = new Dictionary<IntPtr, string>();
+            }
+
+            for (int i = 0; i < originalCount; i++)
+            {
+                var ev = original[i];
+                if (ev == null) continue;
+
+                if (firstStart < 0)
+                {
+                    firstStart = ev.StartSample;
+                    span = Math.Max(0, ev.EndSample - ev.StartSample);
+                }
+                lastStart = ev.StartSample;
+
+                var payload = ev.Payload;
+                string key;
+                if (payload == null)
+                {
+                    key = "없음";
+                }
+                else
+                {
+                    IntPtr ptr = payload.Pointer;
+                    if (!payloadKeyByPtr.TryGetValue(ptr, out key))
+                    {
+                        key = DescribePayload(payload);
+                        payloadKeyByPtr[ptr] = key;
+                    }
+                }
+                payloadCounts[key] = payloadCounts.TryGetValue(key, out int c) ? c + 1 : 1;
+                if (!payloadSamples.ContainsKey(key)) payloadSamples[key] = payload;
+            }
+
+            measureKey = null;
+            beatKey = null;
+            if (payloadCounts != null)
+            {
+                foreach (var kv in payloadCounts)
+                {
+                    if (measureKey == null || kv.Value < payloadCounts[measureKey]) measureKey = kv.Key;
+                    if (beatKey == null || kv.Value > payloadCounts[beatKey]) beatKey = kv.Key;
+                }
+            }
+            measurePayload = measureKey != null ? payloadSamples[measureKey] : null;
+            beatPayload = beatKey != null ? payloadSamples[beatKey] : null;
         }
 
         private static string DescribePayload(IPayload payload)

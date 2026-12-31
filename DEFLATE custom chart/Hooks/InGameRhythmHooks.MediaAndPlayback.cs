@@ -94,7 +94,10 @@ namespace DEFLATE_custom_chart.Hooks
                             targetAudio.mute = false;
                         }
                     }
-                    catch { }
+                    catch (Exception cbEx)
+                    {
+                        ModLog.Debug($"[{contextTag}] BGM 실패 콜백 음소거 해제 생략: {cbEx.Message}");
+                    }
                     MelonLogger.Warning($"  - [{contextTag}] Custom BGM 비동기 로드 실패로 audioCom 음소거를 해제합니다.");
                 }));
         }

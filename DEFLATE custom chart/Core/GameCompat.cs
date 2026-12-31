@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using MelonLoader;
 using MelonLoader.Utils;
 
@@ -144,7 +145,8 @@ namespace DEFLATE_custom_chart.Core
                 if (steamApps == null) return null;
 
                 string acf = Path.Combine(steamApps.FullName, $"appmanifest_{SteamAppId}.acf");
-                return File.Exists(acf) ? File.ReadAllText(acf) : null;
+                // Steam이 실행 직후 appmanifest를 쓰기로 열어 둘 수 있어 쓰기 공유 허용으로 읽는다.
+                return File.Exists(acf) ? Encoding.UTF8.GetString(TextDecoder.ReadAllBytesShared(acf)) : null;
             }
             catch
             {

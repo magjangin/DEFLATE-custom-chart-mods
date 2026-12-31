@@ -47,7 +47,8 @@ namespace DEFLATE_custom_chart.Core
             {
                 if (tex != null && CoverSprite == null)
                 {
-                    UnityEngine.Object.Destroy(tex);
+                    try { UnityEngine.Object.Destroy(tex); }
+                    catch (Exception destroyEx) { ModLog.Debug($"[커스텀 곡] 실패 커버 텍스처 정리 생략: {destroyEx.Message}"); }
                 }
                 MelonLogger.Error($"[커스텀 곡] PNG 커버 로드 오류 ('{FolderName}'): {ex.Message}");
             }
@@ -203,11 +204,7 @@ namespace DEFLATE_custom_chart.Core
                         newClip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
                         newClip.name = Path.GetFileNameWithoutExtension(BgmFilePath);
 
-                        if (_bgmRequest != null)
-                        {
-                            try { _bgmRequest.Dispose(); } catch (Exception ex) { ModLog.Debug($"[커스텀 곡] 기존 BGM 요청 해제 생략 ({ex.GetType().Name})"); }
-                            _bgmRequest = null;
-                        }
+                        DisposeBgmRequest();
 
                         _bgmRequest = www;
                         BgmClip = newClip;
@@ -273,17 +270,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (BgmClip == null) return;
 
-            if (targetAudioSource != null)
-            {
-                var currentClip = targetAudioSource.clip;
-                if (currentClip != BgmClip || !targetAudioSource.isPlaying)
-                {
-                    targetAudioSource.Stop();
-                    targetAudioSource.clip = BgmClip;
-                    targetAudioSource.time = 0f;
-                    if (forcePlay) targetAudioSource.Play();
-                }
-            }
+            HwaAssetManager.PlayClipOnSource(targetAudioSource, BgmClip, forcePlay);
 
             string tag = targetAudioSource == null && !forcePlay
                 ? (fromCache ? "Custom BGM 캐시 확인" : "Custom BGM 사전 로드 완료")
@@ -322,13 +309,17 @@ namespace DEFLATE_custom_chart.Core
                 BgmClip = null;
             }
 
-            if (_bgmRequest != null)
-            {
-                try { _bgmRequest.Dispose(); } catch (Exception ex) { ModLog.Debug($"[커스텀 곡] BGM 요청 해제 생략 ({ex.GetType().Name})"); }
-                _bgmRequest = null;
-            }
+            DisposeBgmRequest();
 
             _isBgmLoading = false;
+        }
+
+        private void DisposeBgmRequest()
+        {
+            if (_bgmRequest == null) return;
+            try { _bgmRequest.Dispose(); }
+            catch (Exception ex) { ModLog.Debug($"[커스텀 곡] BGM 요청 해제 생략 ({ex.GetType().Name})"); }
+            _bgmRequest = null;
         }
     }
 }

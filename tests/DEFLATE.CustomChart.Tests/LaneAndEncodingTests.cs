@@ -356,5 +356,35 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0.0, TextDecoder.OddRatioAsCp949(null));
             Assert.Equal(0.0, TextDecoder.OddRatioAsCp949(Array.Empty<byte>()));
         }
+
+        [Fact]
+        public void ResolveLaneId는_trackID를_우선하고_알_수_없는_입력은_null을_반환한다()
+        {
+            Assert.Equal(BmsLaneMapper.HiHat2, BmsLaneMapper.ResolveLaneId("track_hihat_2", "Kick_Right"));
+            Assert.Equal(BmsLaneMapper.KickRight, BmsLaneMapper.ResolveLaneId("unknown", "Kick_Right"));
+            Assert.Equal(BmsLaneMapper.Drop, BmsLaneMapper.ResolveLaneId("", "Lane_Drop"));
+            Assert.Null(BmsLaneMapper.ResolveLaneId(null, (string)null));
+            Assert.Null(BmsLaneMapper.ResolveLaneId("beat", "UnknownLane"));
+        }
+
+        [Fact]
+        public void ReadAllBytesShared는_빈_파일과_일반_파일을_플랫폼과_무관하게_읽는다()
+        {
+            string emptyPath = System.IO.Path.GetTempFileName();
+            string textPath = System.IO.Path.GetTempFileName();
+            try
+            {
+                byte[] payload = Encoding.UTF8.GetBytes("hello-deflate");
+                System.IO.File.WriteAllBytes(textPath, payload);
+
+                Assert.Empty(TextDecoder.ReadAllBytesShared(emptyPath));
+                Assert.Equal(payload, TextDecoder.ReadAllBytesShared(textPath));
+            }
+            finally
+            {
+                System.IO.File.Delete(emptyPath);
+                System.IO.File.Delete(textPath);
+            }
+        }
     }
 }

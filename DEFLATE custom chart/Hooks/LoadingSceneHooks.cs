@@ -11,6 +11,12 @@ namespace DEFLATE_custom_chart.Hooks
 {
     public static class LoadingSceneHooks
     {
+        private static void SetLoadingText(LoadingGamePlay instance, Func<Text> directGetter, string propertyName, string[] fallbacks, string value)
+        {
+            var text = Il2CppReflectionHelper.GetValueResilient(instance, directGetter, propertyName, fallbacks, null);
+            if (text != null) text.text = value;
+        }
+
         private static GameData ApplyLoadingUiMetadata(LoadingGamePlay instance)
         {
             try
@@ -34,53 +40,12 @@ namespace DEFLATE_custom_chart.Hooks
 
                 HwaAssetManager.ApplyMetaToGameData(gd, customCover, targetStar);
 
-                var titleText = Il2CppReflectionHelper.GetValueResilient<Text>(
-                    instance,
-                    () => instance.NowTrackTitle,
-                    "NowTrackTitle",
-                    MemberFallbacks.LoadingUi.Title,
-                    null);
-                if (titleText != null) titleText.text = meta.Title ?? string.Empty;
-
-                var authorText = Il2CppReflectionHelper.GetValueResilient<Text>(
-                    instance,
-                    () => instance.NowTrackAurthor,
-                    "NowTrackAurthor",
-                    MemberFallbacks.LoadingUi.Author,
-                    null);
-                if (authorText != null) authorText.text = meta.Artist ?? string.Empty;
-
-                var pvAuthorText = Il2CppReflectionHelper.GetValueResilient<Text>(
-                    instance,
-                    () => instance.NowTrackPVAuthor,
-                    "NowTrackPVAuthor",
-                    MemberFallbacks.LoadingUi.PvAuthor,
-                    null);
-                if (pvAuthorText != null) pvAuthorText.text = meta.BgaAuthor ?? string.Empty;
-
-                var labelText = Il2CppReflectionHelper.GetValueResilient<Text>(
-                    instance,
-                    () => instance.NowTracLabel,
-                    "NowTracLabel",
-                    MemberFallbacks.LoadingUi.Label,
-                    null);
-                if (labelText != null) labelText.text = meta.Album ?? string.Empty;
-
-                var scoreText = Il2CppReflectionHelper.GetValueResilient<Text>(
-                    instance,
-                    () => instance.NowTrackScore,
-                    "NowTrackScore",
-                    MemberFallbacks.LoadingUi.Score,
-                    null);
-                if (scoreText != null) scoreText.text = meta.ChartAuthor ?? string.Empty;
-
-                var diffText = Il2CppReflectionHelper.GetValueResilient<Text>(
-                    instance,
-                    () => instance.NowTrackDifficulty,
-                    "NowTrackDifficulty",
-                    MemberFallbacks.LoadingUi.Difficulty,
-                    null);
-                if (diffText != null) diffText.text = targetStar.ToString(CultureInfo.InvariantCulture);
+                SetLoadingText(instance, () => instance.NowTrackTitle, "NowTrackTitle", MemberFallbacks.LoadingUi.Title, meta.Title ?? string.Empty);
+                SetLoadingText(instance, () => instance.NowTrackAurthor, "NowTrackAurthor", MemberFallbacks.LoadingUi.Author, meta.Artist ?? string.Empty);
+                SetLoadingText(instance, () => instance.NowTrackPVAuthor, "NowTrackPVAuthor", MemberFallbacks.LoadingUi.PvAuthor, meta.BgaAuthor ?? string.Empty);
+                SetLoadingText(instance, () => instance.NowTracLabel, "NowTracLabel", MemberFallbacks.LoadingUi.Label, meta.Album ?? string.Empty);
+                SetLoadingText(instance, () => instance.NowTrackScore, "NowTrackScore", MemberFallbacks.LoadingUi.Score, meta.ChartAuthor ?? string.Empty);
+                SetLoadingText(instance, () => instance.NowTrackDifficulty, "NowTrackDifficulty", MemberFallbacks.LoadingUi.Difficulty, targetStar.ToString(CultureInfo.InvariantCulture));
 
                 var diffStarsCtrl = Il2CppReflectionHelper.GetValueResilient<DiffStarsCtrl>(
                     instance,
