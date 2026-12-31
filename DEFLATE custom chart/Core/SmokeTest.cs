@@ -511,14 +511,24 @@ namespace DEFLATE_custom_chart.Core
             bool notesOk = !hasChart || (totalInjectedNotes > 0 && totalInjectedNotes == chartNotes);
             int allNoteCount = -1;
             try { allNoteCount = controller.AllNoteCount; } catch { }
-            var vp = controller.videoPlayer;
-            string videoUrl = vp != null ? vp.url : null;
+            string videoUrl = null;
+            string videoAudio = "없음";
+            try
+            {
+                var vp = controller.videoPlayer;
+                if (vp != null)
+                {
+                    videoUrl = vp.url;
+                    videoAudio = vp.audioOutputMode.ToString();
+                }
+            }
+            catch { }
             bool bgaOk = string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl)
                 || string.Equals(videoUrl, HwaAssetManager.BgaFileUrl, StringComparison.Ordinal);
-            int activeNotes = controller.activeNotes != null ? controller.activeNotes.Count : -1;
+            int activeNotes = -1;
+            try { if (controller.activeNotes != null) activeNotes = controller.activeNotes.Count; } catch { }
 
             bool contextOk = HwaAssetManager.IsInGameplayContext && !HwaAssetManager.IsInSongSelectContext;
-            string videoAudio = vp != null ? vp.audioOutputMode.ToString() : "없음";
 
             string clipName = audio != null && audio.clip != null ? audio.clip.name : "null";
             detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{clipName}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
