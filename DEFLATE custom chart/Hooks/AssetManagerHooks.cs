@@ -196,6 +196,13 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        private static VideoPlayer GetPvVideoPlayer(Bank_PV_Ctrl instance)
+        {
+            return instance != null
+                ? Il2CppReflectionHelper.GetValueResilient<VideoPlayer>(instance, () => instance.videoPlayer, "videoPlayer", MemberFallbacks.PvCtrl.VideoPlayer, null)
+                : null;
+        }
+
         [HarmonyPatch(typeof(Bank_PV_Ctrl), nameof(Bank_PV_Ctrl.PlayPVVideo))]
         public static class Bank_PV_Ctrl_PlayPVVideo_Patch
         {
@@ -208,9 +215,9 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     ModLog.Verbose($"[PV 메뉴 BGA 재생] pvKey: '{HookArgs.First<string>(__args)}'");
 
-                    if (HwaAssetManager.IsTargetTrackActive && __instance != null)
+                    if (HwaAssetManager.IsTargetTrackActive)
                     {
-                        var vp = Il2CppReflectionHelper.GetValueResilient<VideoPlayer>(__instance, () => __instance.videoPlayer, "videoPlayer", MemberFallbacks.PvCtrl.VideoPlayer, null);
+                        var vp = GetPvVideoPlayer(__instance);
                         if (vp != null && HwaAssetManager.ApplyCustomBga(vp, true))
                         {
                             return false;
@@ -237,9 +244,9 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     ModLog.Verbose($"[PV 메뉴 미디어 로드] 인자: {HookArgs.DescribeStrings(__args)}");
 
-                    if (HwaAssetManager.IsTargetTrackActive && __instance != null)
+                    if (HwaAssetManager.IsTargetTrackActive)
                     {
-                        var vp = Il2CppReflectionHelper.GetValueResilient<VideoPlayer>(__instance, () => __instance.videoPlayer, "videoPlayer", MemberFallbacks.PvCtrl.VideoPlayer, null);
+                        var vp = GetPvVideoPlayer(__instance);
                         if (vp != null)
                         {
                             HwaAssetManager.ApplyCustomBga(vp, false);

@@ -40,15 +40,14 @@ namespace DEFLATE_custom_chart.Core
                 }
                 else
                 {
-                    UnityEngine.Object.Destroy(tex);
+                    DestroyObjectSafely(tex, "로드 실패 커버 텍스처");
                 }
             }
             catch (Exception ex)
             {
                 if (tex != null && CoverSprite == null)
                 {
-                    try { UnityEngine.Object.Destroy(tex); }
-                    catch (Exception destroyEx) { ModLog.Debug($"[커스텀 곡] 실패 커버 텍스처 정리 생략: {destroyEx.Message}"); }
+                    DestroyObjectSafely(tex, "실패 커버 텍스처");
                 }
                 MelonLogger.Error($"[커스텀 곡] PNG 커버 로드 오류 ('{FolderName}'): {ex.Message}");
             }
@@ -158,7 +157,7 @@ namespace DEFLATE_custom_chart.Core
             catch (Exception ex)
             {
                 MelonLogger.Error($"[커스텀 곡] BGM UnityWebRequest 생성 실패 ('{Meta.Title}'): {ex.Message}");
-                www?.Dispose();
+                DisposeWebRequestSafely(www);
                 if (currentGen == _loadGeneration) _isBgmLoading = false;
                 InvokeFailedSafely(onFailed);
                 yield break;
@@ -176,7 +175,7 @@ namespace DEFLATE_custom_chart.Core
             catch (Exception ex)
             {
                 MelonLogger.Error($"[커스텀 곡] BGM 비동기 요청 시작 실패 ('{Meta.Title}'): {ex.Message}");
-                www?.Dispose();
+                DisposeWebRequestSafely(www);
                 if (currentGen == _loadGeneration) _isBgmLoading = false;
                 InvokeFailedSafely(onFailed);
                 yield break;
@@ -187,7 +186,7 @@ namespace DEFLATE_custom_chart.Core
             // 대기 중 ResetLoadedAssets()가 불렸으면 이전 세대 응답은 파기 (대기 중이던 콜백이 영구 대기하지 않도록 실패 통지)
             if (currentGen != _loadGeneration)
             {
-                www?.Dispose();
+                DisposeWebRequestSafely(www);
                 InvokeFailedSafely(onFailed);
                 yield break;
             }
@@ -245,7 +244,7 @@ namespace DEFLATE_custom_chart.Core
                     }
                     if (!onLoadedInvoked && newClip != null)
                     {
-                        UnityEngine.Object.Destroy(newClip);
+                        DestroyObjectSafely(newClip, "실패 BGM 클립");
                     }
                     if (requestOwnedHere)
                     {
@@ -253,7 +252,7 @@ namespace DEFLATE_custom_chart.Core
                     }
                     if (!loaded || requestOwnedHere)
                     {
-                        www?.Dispose();
+                        DisposeWebRequestSafely(www);
                     }
                     loaded = false;
                 }
@@ -295,17 +294,16 @@ namespace DEFLATE_custom_chart.Core
             _loadGeneration++;
             if (CoverSprite != null)
             {
-                if (CoverSprite.texture != null)
-                {
-                    UnityEngine.Object.Destroy(CoverSprite.texture);
-                }
-                UnityEngine.Object.Destroy(CoverSprite);
+                Texture2D coverTex = null;
+                try { coverTex = CoverSprite.texture; } catch { }
+                DestroyObjectSafely(coverTex, "커버 텍스처");
+                DestroyObjectSafely(CoverSprite, "커버 스프라이트");
                 CoverSprite = null;
             }
 
             if (BgmClip != null)
             {
-                UnityEngine.Object.Destroy(BgmClip);
+                DestroyObjectSafely(BgmClip, "BGM 클립");
                 BgmClip = null;
             }
 
@@ -314,11 +312,24 @@ namespace DEFLATE_custom_chart.Core
             _isBgmLoading = false;
         }
 
+        private void DestroyObjectSafely(UnityEngine.Object obj, string what)
+        {
+            if (obj == null) return;
+            try { UnityEngine.Object.Destroy(obj); }
+            catch (Exception ex) { ModLog.Debug($"[커스텀 곡] {what} 정리 생략 ({ex.GetType().Name})"); }
+        }
+
+        private static void DisposeWebRequestSafely(UnityWebRequest request)
+        {
+            if (request == null) return;
+            try { request.Dispose(); }
+            catch (Exception ex) { ModLog.Debug($"[커스텀 곡] BGM 요청 해제 생략 ({ex.GetType().Name})"); }
+        }
+
         private void DisposeBgmRequest()
         {
             if (_bgmRequest == null) return;
-            try { _bgmRequest.Dispose(); }
-            catch (Exception ex) { ModLog.Debug($"[커스텀 곡] BGM 요청 해제 생략 ({ex.GetType().Name})"); }
+            DisposeWebRequestSafely(_bgmRequest);
             _bgmRequest = null;
         }
     }

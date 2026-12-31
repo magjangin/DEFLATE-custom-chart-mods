@@ -116,66 +116,75 @@ namespace DEFLATE_custom_chart.Core
 
             foreach (var dir in subDirs)
             {
-                // __MACOSX/·.git 등 시스템/도구 폴더는 곡·앨범으로 훑지 않는다 (SongAssetRules.IsIgnoredDirectoryName).
-                if (SongAssetRules.IsIgnoredDirectoryName(dir))
-                {
-                    ModLog.Verbose($"[커스텀 곡 라이브러리] 시스템/숨김 폴더라 건너뜀: '{CustomSongEntry.GetDirectoryName(dir)}/'");
-                    continue;
-                }
-
-                // 폴더 안에 에셋이 직접 있으면 곡 폴더로 본다 (앨범 없음).
-                int failedBefore = failedFolders;
-                var direct = TryCreateIsolated(dir, null, CustomSongEntry.GetDirectoryName(dir) + "/", ref failedFolders);
-                if (direct != null)
-                {
-                    AddScannedEntry(direct);
-                    continue;
-                }
-                // 이 폴더 자체를 읽지 못했으면(권한·경로 길이 등) 하위 폴더도 읽을 수 없을 가능성이 높다 — 앨범으로 다시 훑지 않는다.
-                if (failedFolders != failedBefore) continue;
-
-                // 에셋이 없고 하위 폴더만 있으면 앨범 폴더로 본다.
-                string albumName = CustomSongEntry.GetDirectoryName(dir);
-                string[] songDirs;
-                try
-                {
-                    songDirs = Directory.GetDirectories(dir);
-                }
-                catch (Exception ex)
-                {
-                    failedFolders++;
-                    MelonLogger.Warning($"[커스텀 곡 라이브러리] 앨범 폴더 '{albumName}' 조회 실패: {ex.Message}");
-                    continue;
-                }
-
-                if (songDirs.Length == 0)
-                {
-                    // info.txt/차트/커버/BGA가 없는 폴더 (예: 키음 .wav 보관함) — 곡도 앨범도 아니므로 무시한다.
-                    ModLog.Verbose($"[커스텀 곡 라이브러리] 곡 폴더가 아니라 건너뜀: '{albumName}/'");
-                    continue;
-                }
-
-                Array.Sort(songDirs, StringComparer.OrdinalIgnoreCase);
-
-                int addedInAlbum = 0;
-                foreach (var songDir in songDirs)
-                {
-                    if (SongAssetRules.IsIgnoredDirectoryName(songDir)) continue;
-                    string songLabel = $"{albumName}/{CustomSongEntry.GetDirectoryName(songDir)}";
-                    int failedBeforeSong = failedFolders;
-                    var song = TryCreateIsolated(songDir, albumName, songLabel, ref failedFolders);
-                    if (song != null) { AddScannedEntry(song); addedInAlbum++; }
-                    else if (failedFolders == failedBeforeSong) ModLog.Verbose($"[커스텀 곡 라이브러리] 곡 에셋(info.txt/BMS/PNG/MP4)이 없어 건너뜀: '{songLabel}'");
-                }
-
-                if (addedInAlbum == 0)
-                {
-                    MelonLogger.Warning($"[커스텀 곡 라이브러리] 앨범 폴더 '{albumName}'에서 곡을 하나도 찾지 못했습니다.");
-                }
+                ScanSubDirectory(dir, ref failedFolders);
             }
 
             sw.Stop();
             LogCatalog(sw.ElapsedMilliseconds, failedFolders);
+        }
+
+        private static void ScanSubDirectory(string dir, ref int failedFolders)
+        {
+            // __MACOSX/·.git 등 시스템/도구 폴더는 곡·앨범으로 훑지 않는다 (SongAssetRules.IsIgnoredDirectoryName).
+            if (SongAssetRules.IsIgnoredDirectoryName(dir))
+            {
+                ModLog.Verbose($"[커스텀 곡 라이브러리] 시스템/숨김 폴더라 건너뜀: '{CustomSongEntry.GetDirectoryName(dir)}/'");
+                return;
+            }
+
+            // 폴더 안에 에셋이 직접 있으면 곡 폴더로 본다 (앨범 없음).
+            string dirName = CustomSongEntry.GetDirectoryName(dir);
+            int failedBefore = failedFolders;
+            var direct = TryCreateIsolated(dir, null, dirName + "/", ref failedFolders);
+            if (direct != null)
+            {
+                AddScannedEntry(direct);
+                return;
+            }
+            // 이 폴더 자체를 읽지 못했으면(권한·경로 길이 등) 하위 폴더도 읽을 수 없을 가능성이 높다 — 앨범으로 다시 훑지 않는다.
+            if (failedFolders != failedBefore) return;
+
+            ScanAlbumDirectory(dir, dirName, ref failedFolders);
+        }
+
+        private static void ScanAlbumDirectory(string dir, string albumName, ref int failedFolders)
+        {
+            string[] songDirs;
+            try
+            {
+                songDirs = Directory.GetDirectories(dir);
+            }
+            catch (Exception ex)
+            {
+                failedFolders++;
+                MelonLogger.Warning($"[커스텀 곡 라이브러리] 앨범 폴더 '{albumName}' 조회 실패: {ex.Message}");
+                return;
+            }
+
+            if (songDirs.Length == 0)
+            {
+                // info.txt/차트/커버/BGA가 없는 폴더 (예: 키음 .wav 보관함) — 곡도 앨범도 아니므로 무시한다.
+                ModLog.Verbose($"[커스텀 곡 라이브러리] 곡 폴더가 아니라 건너뜀: '{albumName}/'");
+                return;
+            }
+
+            Array.Sort(songDirs, StringComparer.OrdinalIgnoreCase);
+
+            int addedInAlbum = 0;
+            foreach (var songDir in songDirs)
+            {
+                if (SongAssetRules.IsIgnoredDirectoryName(songDir)) continue;
+                string songLabel = $"{albumName}/{CustomSongEntry.GetDirectoryName(songDir)}";
+                int failedBeforeSong = failedFolders;
+                var song = TryCreateIsolated(songDir, albumName, songLabel, ref failedFolders);
+                if (song != null) { AddScannedEntry(song); addedInAlbum++; }
+                else if (failedFolders == failedBeforeSong) ModLog.Verbose($"[커스텀 곡 라이브러리] 곡 에셋(info.txt/BMS/PNG/MP4)이 없어 건너뜀: '{songLabel}'");
+            }
+
+            if (addedInAlbum == 0)
+            {
+                MelonLogger.Warning($"[커스텀 곡 라이브러리] 앨범 폴더 '{albumName}'에서 곡을 하나도 찾지 못했습니다.");
+            }
         }
 
         /// <summary>

@@ -31,7 +31,7 @@ namespace SignatureDumper
 
             foreach (var info in infos)
             {
-                string nsPath = info.Namespace == "<global>" || string.IsNullOrEmpty(info.Namespace) ? "Global" : info.Namespace.Replace('.', Path.DirectorySeparatorChar);
+                string nsPath = BuildSafeNamespacePath(info.Namespace);
                 string targetDir = Path.Combine(decompileDir, nsPath);
                 if (createdDirs.Add(targetDir))
                 {
@@ -75,7 +75,7 @@ namespace SignatureDumper
             var source = new FileInfo(sourcePath);
             string sha;
             using (var sha256 = SHA256.Create())
-            using (var stream = source.OpenRead())
+            using (var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 sha = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
             }
@@ -165,6 +165,17 @@ namespace SignatureDumper
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
         };
 
+        private string BuildSafeNamespacePath(string ns)
+        {
+            if (ns == "<global>" || string.IsNullOrEmpty(ns)) return "Global";
+            string[] parts = ns.Split('.');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                parts[i] = SanitizeFileName(parts[i]);
+            }
+            return Path.Combine(parts);
+        }
+
         private string SanitizeFileName(string fileName)
         {
             if (string.IsNullOrEmpty(fileName)) return "_";
@@ -193,7 +204,7 @@ namespace SignatureDumper
             {
                 writer.WriteLine($"// ==========================================================================");
                 writer.WriteLine($"// Assembly Signature Dump for: {asmName}");
-                writer.WriteLine($"// Generated on: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                writer.WriteLine($"// Generated on: {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
                 writer.WriteLine($"// Total Types: {infos.Count}");
                 writer.WriteLine($"// ==========================================================================\n");
 
@@ -216,21 +227,39 @@ namespace SignatureDumper
 
         private void WriteSummaryText(string filePath, string asmName, List<TypeSignatureInfo> infos)
         {
+            int classCount = 0, structCount = 0, enumCount = 0, interfaceCount = 0, delegateCount = 0;
+            int totalMethods = 0, totalFields = 0, totalProperties = 0;
+            for (int i = 0; i < infos.Count; i++)
+            {
+                var item = infos[i];
+                switch (item.Kind)
+                {
+                    case "class": classCount++; break;
+                    case "struct": structCount++; break;
+                    case "enum": enumCount++; break;
+                    case "interface": interfaceCount++; break;
+                    case "delegate": delegateCount++; break;
+                }
+                totalMethods += item.Methods.Count;
+                totalFields += item.Fields.Count;
+                totalProperties += item.Properties.Count;
+            }
+
             using (var writer = new StreamWriter(filePath, false, Encoding.UTF8))
             {
                 writer.WriteLine("==========================================================================");
                 writer.WriteLine($"  ASSEMBLY SIGNATURE DUMP SUMMARY - {asmName}");
                 writer.WriteLine("==========================================================================");
-                writer.WriteLine($"Generated At    : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                writer.WriteLine($"Generated At    : {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
                 writer.WriteLine($"Total Types     : {infos.Count}");
-                writer.WriteLine($"Classes         : {infos.Count(i => i.Kind == "class")}");
-                writer.WriteLine($"Structs         : {infos.Count(i => i.Kind == "struct")}");
-                writer.WriteLine($"Enums           : {infos.Count(i => i.Kind == "enum")}");
-                writer.WriteLine($"Interfaces      : {infos.Count(i => i.Kind == "interface")}");
-                writer.WriteLine($"Delegates       : {infos.Count(i => i.Kind == "delegate")}");
-                writer.WriteLine($"Total Methods   : {infos.Sum(i => i.Methods.Count)}");
-                writer.WriteLine($"Total Fields    : {infos.Sum(i => i.Fields.Count)}");
-                writer.WriteLine($"Total Properties: {infos.Sum(i => i.Properties.Count)}");
+                writer.WriteLine($"Classes         : {classCount}");
+                writer.WriteLine($"Structs         : {structCount}");
+                writer.WriteLine($"Enums           : {enumCount}");
+                writer.WriteLine($"Interfaces      : {interfaceCount}");
+                writer.WriteLine($"Delegates       : {delegateCount}");
+                writer.WriteLine($"Total Methods   : {totalMethods}");
+                writer.WriteLine($"Total Fields    : {totalFields}");
+                writer.WriteLine($"Total Properties: {totalProperties}");
                 writer.WriteLine("--------------------------------------------------------------------------\n");
 
                 writer.WriteLine("NAMESPACES SUMMARY:");

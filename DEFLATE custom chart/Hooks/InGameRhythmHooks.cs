@@ -149,18 +149,29 @@ namespace DEFLATE_custom_chart.Hooks
         private static readonly List<(KoreographyTrackBase Track, Il2CppSystem.Collections.Generic.List<KoreographyEvent> Events)> _clearedHostTracks =
             new List<(KoreographyTrackBase, Il2CppSystem.Collections.Generic.List<KoreographyEvent>)>();
 
+        private static bool HasSameUnityPointer(UnityEngine.Object a, UnityEngine.Object b)
+        {
+            if (a == null || b == null) return false;
+            try { return a.Pointer == b.Pointer; }
+            catch { return false; }
+        }
+
+        private static bool IsHostTrackAlreadySaved(KoreographyTrackBase track)
+        {
+            foreach (var saved in _clearedHostTracks)
+            {
+                if (HasSameUnityPointer(saved.Track, track)) return true;
+            }
+            return false;
+        }
+
         private static void ClearHostTrack(KoreographyTrackBase track)
         {
             if (track == null) return;
             var events = track.mEventList;
             if (events == null || events.Count == 0) return; // 재시작: 이미 비웠고 원래 내용은 보관돼 있다
 
-            bool alreadySaved = false;
-            foreach (var saved in _clearedHostTracks)
-            {
-                if (saved.Track != null && saved.Track.Pointer == track.Pointer) { alreadySaved = true; break; }
-            }
-            if (!alreadySaved)
+            if (!IsHostTrackAlreadySaved(track))
             {
                 var backup = new Il2CppSystem.Collections.Generic.List<KoreographyEvent>(events.Count);
                 for (int i = 0; i < events.Count; i++) backup.Add(events[i]);
@@ -223,7 +234,7 @@ namespace DEFLATE_custom_chart.Hooks
             var customClip = HwaAssetManager.CustomBgmClip;
             if (customClip == null) return;
 
-            if (_patchedKoreo == null || _patchedKoreo.Pointer != koreo.Pointer)
+            if (!HasSameUnityPointer(_patchedKoreo, koreo))
             {
                 RestoreHostKoreography();
                 _patchedKoreo = koreo;
@@ -278,6 +289,53 @@ namespace DEFLATE_custom_chart.Hooks
             return instance != null && instance.audioCom != null ? instance.audioCom.timeSamples : 0;
         }
 
+        private static bool LogAndActivateTrackFromGameData(GameData gd)
+        {
+            if (gd == null) return false;
+            string nowTrackId = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackID, "NowTrackID", MemberFallbacks.GameData.TrackId, string.Empty);
+            string nowTrackTitle = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackTitle, "NowTrackTitle", MemberFallbacks.GameData.Title, string.Empty);
+            if (ModLog.IsVerbose)
+            {
+                string nowTrackAuthor = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackAurthor, "NowTrackAurthor", MemberFallbacks.GameData.Author, string.Empty);
+                string targetKorePath = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.targetKorePath, "targetKorePath", MemberFallbacks.GameData.TargetKorePath, string.Empty);
+                ModLog.Verbose($"  - 곡 ID:        {nowTrackId}");
+                ModLog.Verbose($"  - 곡 제목:      {nowTrackTitle}");
+                ModLog.Verbose($"  - 곡 아티스트:   {nowTrackAuthor}");
+                ModLog.Verbose($"  - 타겟 차트 Key: {targetKorePath}");
+            }
+
+            // hwa/ 커스텀 png·bga·bgm 에셋을 사본(테스트 곡)에만 적용하기 위한 활성 트랙 갱신
+            bool isTargetTrack = HwaAssetManager.SetActiveTrack(nowTrackId, nowTrackTitle);
+            ModLog.Verbose($"  - 커스텀 에셋 사본 여부: {isTargetTrack}");
+            return isTargetTrack;
+        }
+
+        private static void ApplyCustomAssetsOnStart(RhythmGameController instance)
+        {
+            // hwa/ Custom BGM (.ogg/.wav/.mp3) 사전 로드된 클립 0ms 즉시 할당 (원곡 소리 튐 차단)
+            EnsureInGameCustomBgm(instance, "Start");
+
+            // hwa/ Custom BGA (.mp4) 사전 주입 (사본 전용, 인게임에서는 audioCom과 겹치지 않도록 음소거)
+            if (instance.videoPlayer != null)
+            {
+                HwaAssetManager.ApplyCustomBga(instance.videoPlayer, false, muteAudio: true);
+            }
+            if (instance.videoPlayer_playdata != null)
+            {
+                HwaAssetManager.MuteVideoPlayer(instance.videoPlayer_playdata);
+            }
+
+            // hwa/ Custom PNG 커버 자켓 사전 주입 (사본 전용)
+            if (instance.coverArtController != null)
+            {
+                var img = instance.coverArtController.GetComponentInChildren<UnityEngine.UI.Image>(true);
+                if (img != null)
+                {
+                    HwaAssetManager.ApplyCustomCover(img);
+                }
+            }
+        }
+
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.Start))]
         public static class RhythmGameController_Start_Patch
         {
@@ -309,26 +367,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     ModLog.Verbose("==================================================");
                     ModLog.Verbose("[★ 핵심 훅: RhythmGameController.Start ★] 인게임 리듬게임 씬 진입!");
-                    bool isTargetTrack = false;
-                    if (__instance.gameData != null)
-                    {
-                        var gd = __instance.gameData;
-                        string nowTrackId = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackID, "NowTrackID", MemberFallbacks.GameData.TrackId, string.Empty);
-                        string nowTrackTitle = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackTitle, "NowTrackTitle", MemberFallbacks.GameData.Title, string.Empty);
-                        if (ModLog.IsVerbose)
-                        {
-                            string nowTrackAuthor = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackAurthor, "NowTrackAurthor", MemberFallbacks.GameData.Author, string.Empty);
-                            string targetKorePath = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.targetKorePath, "targetKorePath", MemberFallbacks.GameData.TargetKorePath, string.Empty);
-                            ModLog.Verbose($"  - 곡 ID:        {nowTrackId}");
-                            ModLog.Verbose($"  - 곡 제목:      {nowTrackTitle}");
-                            ModLog.Verbose($"  - 곡 아티스트:   {nowTrackAuthor}");
-                            ModLog.Verbose($"  - 타겟 차트 Key: {targetKorePath}");
-                        }
-
-                        // hwa/ 커스텀 png·bga·bgm 에셋을 사본(테스트 곡)에만 적용하기 위한 활성 트랙 갱신
-                        isTargetTrack = HwaAssetManager.SetActiveTrack(nowTrackId, nowTrackTitle);
-                        ModLog.Verbose($"  - 커스텀 에셋 사본 여부: {isTargetTrack}");
-                    }
+                    bool isTargetTrack = LogAndActivateTrackFromGameData(__instance.gameData);
                     if (ModConfig.Instance.AutoMode || SmokeTest.IsRunning)
                     {
                         __instance.autoMode = true;
@@ -340,28 +379,7 @@ namespace DEFLATE_custom_chart.Hooks
 
                     if (isTargetTrack)
                     {
-                        // hwa/ Custom BGM (.ogg/.wav/.mp3) 사전 로드된 클립 0ms 즉시 할당 (원곡 소리 튐 차단)
-                        EnsureInGameCustomBgm(__instance, "Start");
-
-                        // hwa/ Custom BGA (.mp4) 사전 주입 (사본 전용, 인게임에서는 audioCom과 겹치지 않도록 음소거)
-                        if (__instance.videoPlayer != null)
-                        {
-                            HwaAssetManager.ApplyCustomBga(__instance.videoPlayer, false, muteAudio: true);
-                        }
-                        if (__instance.videoPlayer_playdata != null)
-                        {
-                            HwaAssetManager.MuteVideoPlayer(__instance.videoPlayer_playdata);
-                        }
-
-                        // hwa/ Custom PNG 커버 자켓 사전 주입 (사본 전용)
-                        if (__instance.coverArtController != null)
-                        {
-                            var img = __instance.coverArtController.GetComponentInChildren<UnityEngine.UI.Image>(true);
-                            if (img != null)
-                            {
-                                HwaAssetManager.ApplyCustomCover(img);
-                            }
-                        }
+                        ApplyCustomAssetsOnStart(__instance);
                     }
 
                     ModLog.Verbose("--------------------------------------------------");

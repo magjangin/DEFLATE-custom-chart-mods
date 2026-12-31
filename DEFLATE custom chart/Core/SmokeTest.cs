@@ -215,10 +215,16 @@ namespace DEFLATE_custom_chart.Core
             {
                 var ui = all[i];
                 if (ui == null || !ui.isActiveAndEnabled) continue;
-                MainTrackList owner = null;
-                try { owner = ui.mainTrackList; } catch { }
-                // 필드를 못 읽으면(null) 켜진 UI를 그대로 쓰고, 읽었는데 다른 목록이면 건너뛴다.
-                if (owner == null || owner.Pointer == list.Pointer) return ui;
+                try
+                {
+                    var owner = ui.mainTrackList;
+                    // 필드를 못 읽으면(null) 켜진 UI를 그대로 쓰고, 읽었는데 다른 목록이면 건너뛴다.
+                    if (owner == null || owner.Pointer == list.Pointer) return ui;
+                }
+                catch
+                {
+                    // 파괴 중이거나 Pointer 접근이 실패한 UI는 건너뛴다.
+                }
             }
             return null;
         }
@@ -293,6 +299,80 @@ namespace DEFLATE_custom_chart.Core
             return gone;
         }
 
+        private static int FindFirstCustomTrackIndex(MainTrackList list, Func<MainTrackListBlock, bool> isCustomBlock, out string error)
+        {
+            error = null;
+            try
+            {
+                for (int i = 0; i < list.tracks.Length; i++)
+                {
+                    var block = list.tracks[i];
+                    if (block != null && isCustomBlock(block)) return i;
+                }
+                return -1;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return -2;
+            }
+        }
+
+        private static bool TryProbeSongListUi(MainTrackList list, int customTrackIndex, out FavControl songListUi, out int position, out int itemCount, out string error)
+        {
+            songListUi = null;
+            position = -1;
+            itemCount = 0;
+            error = null;
+            try
+            {
+                songListUi = FindSongListUi(list);
+                position = songListUi != null ? FindCustomItemPosition(songListUi, customTrackIndex, out itemCount) : -1;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        private static bool TryInvokeSelectItem(FavControl songListUi, int customTrackIndex, out int position, out int itemCount, out string error)
+        {
+            position = -1;
+            itemCount = 0;
+            error = null;
+            try
+            {
+                position = FindCustomItemPosition(songListUi, customTrackIndex, out itemCount);
+                if (position >= 0) songListUi.SelectItem(position);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        private static bool TryConfirmPlay(FavControl songListUi, MainTrackList list, out string error)
+        {
+            error = null;
+            try
+            {
+                _playConfirmed = true;
+                MelonLogger.Msg($"[SmokeTest] 플레이 확정(FavControl.GotoGameplayScene, 플레이 버튼 경로) 호출 | {DescribeSelectionState(songListUi, list)}");
+                songListUi.GotoGameplayScene();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _playConfirmed = false;
+                error = ex.Message;
+                return false;
+            }
+        }
+
         private static IEnumerator SelectAndPlay(MainTrackList list, Func<MainTrackListBlock, bool> isCustomBlock, int generation)
         {
             MelonLogger.Msg($"[SmokeTest] 시작(#{generation}): 곡 목록에서 첫 커스텀 곡을 찾습니다.");
@@ -300,21 +380,12 @@ namespace DEFLATE_custom_chart.Core
             while (wait.MoveNext()) yield return wait.Current;
             if (Superseded(generation, list)) yield break;
 
-            int index = -1;
-            try
+            int index = FindFirstCustomTrackIndex(list, isCustomBlock, out string findError);
+            if (findError != null)
             {
-                for (int i = 0; i < list.tracks.Length; i++)
-                {
-                    var block = list.tracks[i];
-                    if (block != null && isCustomBlock(block)) { index = i; break; }
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Warning($"[SmokeTest] FAIL: 커스텀 곡 탐색 중 예외: {ex.Message}");
+                MelonLogger.Warning($"[SmokeTest] FAIL: 커스텀 곡 탐색 중 예외: {findError}");
                 yield break;
             }
-
             if (index < 0)
             {
                 MelonLogger.Warning("[SmokeTest] FAIL: 곡 목록에 주입된 커스텀 곡이 없습니다 (곡 목록 주입 단계 실패).");
@@ -331,14 +402,9 @@ namespace DEFLATE_custom_chart.Core
             float uiDeadline = Time.realtimeSinceStartup + ListUiWaitSeconds;
             while (true)
             {
-                try
+                if (!TryProbeSongListUi(list, index, out songListUi, out position, out itemCount, out string probeError))
                 {
-                    songListUi = FindSongListUi(list);
-                    position = songListUi != null ? FindCustomItemPosition(songListUi, index, out itemCount) : -1;
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 목록 UI(FavControl) 탐색 중 예외: {ex.Message}");
+                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 목록 UI(FavControl) 탐색 중 예외: {probeError}");
                     yield break;
                 }
                 if (position >= 0 || Time.realtimeSinceStartup >= uiDeadline) break;
@@ -380,14 +446,9 @@ namespace DEFLATE_custom_chart.Core
             bool selected = false;
             for (int attempt = 1; attempt <= MaxSelectAttempts && !selected; attempt++)
             {
-                try
+                if (!TryInvokeSelectItem(songListUi, index, out position, out itemCount, out string selectError))
                 {
-                    position = FindCustomItemPosition(songListUi, index, out itemCount);
-                    if (position >= 0) songListUi.SelectItem(position);
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 선택(FavControl.SelectItem({position})) 예외: {ex.Message}");
+                    MelonLogger.Warning($"[SmokeTest] FAIL: 곡 선택(FavControl.SelectItem({position})) 예외: {selectError}");
                     yield break;
                 }
                 if (position < 0)
@@ -414,16 +475,9 @@ namespace DEFLATE_custom_chart.Core
 
             // 사람이 누르는 플레이 버튼과 같은 경로: FavControl.GotoGameplayScene → DelayedSceneTransition → GameData.SaveGameData → SceneManger.GoToScene(로딩 씬).
             // 예전의 MainTrackList.GotoSceneData 직접 호출은 로딩 씬을 건너뛰어 사용자 경로와 달랐다(rationale §3-⑥ '한계').
-            try
+            if (!TryConfirmPlay(songListUi, list, out string playError))
             {
-                _playConfirmed = true;
-                MelonLogger.Msg($"[SmokeTest] 플레이 확정(FavControl.GotoGameplayScene, 플레이 버튼 경로) 호출 | {DescribeSelectionState(songListUi, list)}");
-                songListUi.GotoGameplayScene();
-            }
-            catch (Exception ex)
-            {
-                _playConfirmed = false;
-                MelonLogger.Warning($"[SmokeTest] FAIL: GotoGameplayScene 예외: {ex.Message}");
+                MelonLogger.Warning($"[SmokeTest] FAIL: GotoGameplayScene 예외: {playError}");
                 yield break;
             }
 
@@ -437,6 +491,43 @@ namespace DEFLATE_custom_chart.Core
             string state;
             try { state = DescribeSelectionState(songListUi, list); } catch { state = "?"; }
             MelonLogger.Warning($"[SmokeTest] FAIL: 플레이 버튼 경로(GotoGameplayScene)를 불렀지만 {PlayStartTimeoutSeconds:F0}초 안에 인게임이 시작되지 않았습니다 | {state}");
+        }
+
+        private static bool EvaluateInGameProbe(RhythmGameController controller, float t1, out string detail)
+        {
+            var audio = controller.audioCom;
+            var customClip = HwaAssetManager.CustomBgmClip;
+            bool customActive = HwaAssetManager.IsTargetTrackActive;
+            bool bgmIsCustom = audio != null && customClip != null && audio.clip == customClip;
+            bool bgmPlaying = audio != null && audio.isPlaying && !audio.mute;
+            float t2 = audio != null ? audio.time : -1f;
+            bool bgmAdvancing = t1 >= 0f && t2 - t1 >= BgmProgressSeconds * 0.5f;
+            int currentDiff = HwaAssetManager.ReadGameDataDifficulty(controller.gameData, 1);
+            var activeChart = HwaAssetManager.GetLoadedBmsChart(currentDiff) ?? HwaAssetManager.LoadedBmsChart;
+            bool hasChart = activeChart != null;
+            int chartNotes = hasChart && activeChart.Notes != null ? activeChart.Notes.Count : 0;
+            // 노트 하나는 정확히 한 레인(또는 드롭)에만 들어가야 한다(하이햇/킥·스네어 양쪽 복제 회귀 검사).
+            int totalInjectedNotes = _injectedLaneEvents + _injectedDropEvents;
+            bool notesOk = !hasChart || (totalInjectedNotes > 0 && totalInjectedNotes == chartNotes);
+            int allNoteCount = -1;
+            try { allNoteCount = controller.AllNoteCount; } catch { }
+            var vp = controller.videoPlayer;
+            string videoUrl = vp != null ? vp.url : null;
+            bool bgaOk = string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl)
+                || string.Equals(videoUrl, HwaAssetManager.BgaFileUrl, StringComparison.Ordinal);
+            int activeNotes = controller.activeNotes != null ? controller.activeNotes.Count : -1;
+
+            bool contextOk = HwaAssetManager.IsInGameplayContext && !HwaAssetManager.IsInSongSelectContext;
+            string videoAudio = vp != null ? vp.audioOutputMode.ToString() : "없음";
+
+            string clipName = audio != null && audio.clip != null ? audio.clip.name : "null";
+            detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{clipName}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
+                + $" | BMS 노트 주입 {_injectedLaneEvents}개/{_injectedLanes}레인 (차트 {chartNotes}개{(notesOk ? "" : " ≠ 중복/누락!")}) · 라인바 {_injectedLineBars}개 · 드롭 {_injectedDropEvents}개 | 게임 AllNoteCount {allNoteCount} | 활성 노트 {activeNotes}"
+                + $" | BGA={(bgaOk ? "OK" : $"불일치('{videoUrl}')")} 영상오디오={videoAudio}"
+                + $" | 컨텍스트={(contextOk ? "인게임" : "곡선택 잔류!")}"
+                + DescribeHookFailures();
+
+            return customActive && bgmIsCustom && bgmPlaying && bgmAdvancing && notesOk && bgaOk && contextOk;
         }
 
         private static IEnumerator ProbeInGame(RhythmGameController controller)
@@ -464,40 +555,7 @@ namespace DEFLATE_custom_chart.Core
                     yield break;
                 }
 
-                var audio = controller.audioCom;
-                var customClip = HwaAssetManager.CustomBgmClip;
-                bool customActive = HwaAssetManager.IsTargetTrackActive;
-                bool bgmIsCustom = audio != null && customClip != null && audio.clip == customClip;
-                bool bgmPlaying = audio != null && audio.isPlaying && !audio.mute;
-                float t2 = audio != null ? audio.time : -1f;
-                bool bgmAdvancing = t1 >= 0f && t2 - t1 >= BgmProgressSeconds * 0.5f;
-                int currentDiff = HwaAssetManager.ReadGameDataDifficulty(controller.gameData, 1);
-                var activeChart = HwaAssetManager.GetLoadedBmsChart(currentDiff) ?? HwaAssetManager.LoadedBmsChart;
-                bool hasChart = activeChart != null;
-                int chartNotes = hasChart && activeChart.Notes != null ? activeChart.Notes.Count : 0;
-                // 노트 하나는 정확히 한 레인(또는 드롭)에만 들어가야 한다(하이햇/킥·스네어 양쪽 복제 회귀 검사).
-                int totalInjectedNotes = _injectedLaneEvents + _injectedDropEvents;
-                bool notesOk = !hasChart || (totalInjectedNotes > 0 && totalInjectedNotes == chartNotes);
-                int allNoteCount = -1;
-                try { allNoteCount = controller.AllNoteCount; } catch { }
-                var vp = controller.videoPlayer;
-                string videoUrl = vp != null ? vp.url : null;
-                bool bgaOk = string.IsNullOrEmpty(HwaAssetManager.BgaFileUrl)
-                    || string.Equals(videoUrl, HwaAssetManager.BgaFileUrl, StringComparison.Ordinal);
-                int activeNotes = controller.activeNotes != null ? controller.activeNotes.Count : -1;
-
-                bool contextOk = HwaAssetManager.IsInGameplayContext && !HwaAssetManager.IsInSongSelectContext;
-                string videoAudio = vp != null ? vp.audioOutputMode.ToString() : "없음";
-
-                bool pass = customActive && bgmIsCustom && bgmPlaying && bgmAdvancing && notesOk && bgaOk && contextOk;
-
-                string clipName = audio != null && audio.clip != null ? audio.clip.name : "null";
-                string detail = $"커스텀 곡 활성={customActive} | BGM 커스텀={bgmIsCustom}('{clipName}') 재생중={bgmPlaying} t={t1:F1}→{t2:F1}s{(bgmAdvancing ? "" : " 멈춤!")}"
-                    + $" | BMS 노트 주입 {_injectedLaneEvents}개/{_injectedLanes}레인 (차트 {chartNotes}개{(notesOk ? "" : " ≠ 중복/누락!")}) · 라인바 {_injectedLineBars}개 · 드롭 {_injectedDropEvents}개 | 게임 AllNoteCount {allNoteCount} | 활성 노트 {activeNotes}"
-                    + $" | BGA={(bgaOk ? "OK" : $"불일치('{videoUrl}')")} 영상오디오={videoAudio}"
-                    + $" | 컨텍스트={(contextOk ? "인게임" : "곡선택 잔류!")}"
-                    + DescribeHookFailures();
-
+                bool pass = EvaluateInGameProbe(controller, t1, out string detail);
                 if (pass) MelonLogger.Msg($"[SmokeTest] PASS — {detail}");
                 else MelonLogger.Warning($"[SmokeTest] FAIL — {detail}");
             }

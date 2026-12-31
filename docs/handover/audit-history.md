@@ -2246,3 +2246,8 @@
 
 - **한 일:** 파서·롱노트·설정·에셋 스캔·인게임 주입·곡 복제·`SafePatcher`의 긴 메서드를 단계별 헬퍼로 분리하고, 중복 헬퍼 통합(`GroupNotes`, `MatchGameLane`, `PlayClipOnSource`, `DisposeBgmRequest`, `SetLoadingText`), 정리 경로 예외 격리 및 BGM 실패 콜백 디버그 로그, 커버 텍스처 생존 가드, `HandleBgmObjects` 단일 패스화, `appmanifest` 공유 읽기 전환 및 `ResolveSongFilePath` 예외 격리를 반영했다.
 - **확인:** `SignatureDumper` 재덤프 후 `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 375/375 통과, `tools` Python 단위 테스트 53건 OK, `check_docs.py` 242개 링크 유효. 인게임 실행은 생략.
+
+## 134. 125차 심층 감사 기록 (2026-12-31, v1.4.11) — 2차 10회차 풀코스 감사·리팩토링
+
+- **한 일:** `SmokeTest`(`SelectAndPlay`·`ProbeInGame`), `CustomSongLibrary.Scan`, `InGameRhythmHooks`(`Start`·`ClearHostTrack`), `SignatureDumper.AnalyzeType`의 긴 메서드를 분리하고, `ValueConversionHelper.TryConvertNonNullToTargetType` 및 `AssetManagerHooks.GetPvVideoPlayer` 중복 헬퍼를 통합했다. 또한 `DestroyObjectSafely`/`DisposeWebRequestSafely`/`HasSameUnityPointer`와 `FindSongListUi` `owner.Pointer` 예외 격리, `Il2CppReflectionHelper` 읽기·쓰기 실패 디버그 로그, `SignatureDumper` 공유 읽기·네임스페이스 경로 정제·`params IsDefined` 무할당화·`WriteSummaryText` 단일 패스·타임스탬프 불변 문화권, `TextDecoder.ReadAllBytesShared` `CanSeek` 가드·`CodePages` 등록 락을 반영했다.
+- **확인:** `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건`, Release 빌드(`-warnaserror`) 및 `SignatureDumper` 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 383/383 통과(+8), `tools` Python 단위 테스트 53건 OK, `check_docs.py` 242개 링크 유효. 인게임 실행은 생략.

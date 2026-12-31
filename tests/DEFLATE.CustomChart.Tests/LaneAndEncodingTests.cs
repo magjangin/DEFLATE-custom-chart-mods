@@ -386,5 +386,86 @@ namespace DEFLATE_custom_chart.Tests
                 System.IO.File.Delete(textPath);
             }
         }
+
+        [Fact]
+        public void ReadAllBytesShared는_다른_프로세스가_쓰기로_열어둔_파일도_읽는다()
+        {
+            string path = System.IO.Path.GetTempFileName();
+            try
+            {
+                byte[] payload = Encoding.UTF8.GetBytes("shared-write-payload");
+                using (var writer = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.ReadWrite, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete))
+                {
+                    writer.Write(payload, 0, payload.Length);
+                    writer.Flush();
+
+                    byte[] read = TextDecoder.ReadAllBytesShared(path);
+                    Assert.Equal(payload, read);
+                }
+            }
+            finally
+            {
+                System.IO.File.Delete(path);
+            }
+        }
+
+        [Fact]
+        public void Decode_오버로드는_병렬_호출에서도_인코딩과_결과가_안정적이다()
+        {
+            byte[] utf8 = Encoding.UTF8.GetBytes("#TITLE 병렬테스트");
+            byte[] sjis = Encoding.GetEncoding(932).GetBytes("#TITLE 並列曲名");
+            byte[] cp949 = Encoding.GetEncoding(949).GetBytes("제목=병렬");
+
+            System.Threading.Tasks.Parallel.For(0, 24, i =>
+            {
+                int mode = i % 3;
+                if (mode == 0)
+                {
+                    Assert.Equal("#TITLE 병렬테스트", TextDecoder.Decode(utf8, TextDecoder.Preference.Chart, out string enc));
+                    Assert.Equal("utf-8", enc);
+                }
+                else if (mode == 1)
+                {
+                    Assert.Equal("#TITLE 並列曲名", TextDecoder.Decode(sjis, TextDecoder.Preference.Chart, out string enc));
+                    Assert.Equal("shift_jis", enc);
+                }
+                else
+                {
+                    Assert.Equal("제목=병렬", TextDecoder.Decode(cp949, TextDecoder.Preference.Korean, out string enc));
+                    Assert.Equal("ks_c_5601-1987", enc);
+                }
+            });
+        }
+
+        [Fact]
+        public void SongAssetRules_AppleDouble_및_시스템_폴더를_대소문자와_경로구분자_무관하게_제외한다()
+        {
+            Assert.True(SongAssetRules.IsIgnoredFileName("._cover.png"));
+            Assert.True(SongAssetRules.IsIgnoredFileName(@"hwa\album\._song.bms"));
+            Assert.True(SongAssetRules.IsIgnoredFileName("hwa/album/.ds_store"));
+            Assert.False(SongAssetRules.IsIgnoredFileName("hwa/album/cover.png"));
+
+            Assert.True(SongAssetRules.IsIgnoredDirectoryName(@"hwa\__macosx\"));
+            Assert.True(SongAssetRules.IsIgnoredDirectoryName("hwa/.git"));
+            Assert.True(SongAssetRules.IsIgnoredDirectoryName(@"hwa\$recycle.bin"));
+            Assert.True(SongAssetRules.IsIgnoredDirectoryName("hwa/System Volume Information/"));
+            Assert.False(SongAssetRules.IsIgnoredDirectoryName("hwa/MyAlbum"));
+        }
+
+        [Fact]
+        public void BuildFileUri는_확장경로_UNC_퍼센트리터럴_구분자전용_경계를_안전하게_처리한다()
+        {
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri(""));
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri("   "));
+            Assert.Equal(string.Empty, SongAssetRules.BuildFileUri(@"\\\///"));
+
+            string extUri = SongAssetRules.BuildFileUri(@"\\?\C:\a%41b\song.mp4");
+            Assert.Contains("a%2541b", extUri);
+            Assert.DoesNotContain("//?/", extUri);
+
+            string uncUri = SongAssetRules.BuildFileUri(@"\\?\UNC\server\share\dir\a b.mp4");
+            Assert.StartsWith("file://server/share/", uncUri);
+            Assert.Contains("a%20b.mp4", uncUri);
+        }
     }
 }
