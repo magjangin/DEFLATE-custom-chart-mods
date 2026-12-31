@@ -545,17 +545,36 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>01 채널 한 줄에서 주어진 번호가 처음 나오는 틱. 없으면 -1.</summary>
         private static double FirstObjectTick(string line, int measure, HashSet<string> keys, double[] measureStartTicks, int noteWidth)
         {
-            string data = line.Substring(7).Trim();
+            ReadOnlySpan<char> data = line.AsSpan(7).Trim();
             if (data.Length == 0 || data.Length % noteWidth != 0 || measure + 1 >= measureStartTicks.Length) return -1.0;
             int objectCount = data.Length / noteWidth;
             for (int i = 0; i < objectCount; i++)
             {
-                if (IsAllZeros(data, i * noteWidth, noteWidth)) continue;
-                if (!keys.Contains(ToUpperInvariantIfNeeded(data.Substring(i * noteWidth, noteWidth)))) continue;
+                ReadOnlySpan<char> token = data.Slice(i * noteWidth, noteWidth);
+                if (IsAllZerosSpan(token)) continue;
+                if (!MatchesAnyKey(token, keys)) continue;
                 double start = measureStartTicks[measure];
                 return start + (measureStartTicks[measure + 1] - start) * i / objectCount;
             }
             return -1.0;
+        }
+
+        private static bool IsAllZerosSpan(ReadOnlySpan<char> token)
+        {
+            for (int i = 0; i < token.Length; i++)
+            {
+                if (token[i] != '0') return false;
+            }
+            return true;
+        }
+
+        private static bool MatchesAnyKey(ReadOnlySpan<char> token, HashSet<string> keys)
+        {
+            foreach (var key in keys)
+            {
+                if (token.Equals(key.AsSpan(), StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
         }
 
         private static HashSet<string> FindBgmWavKeys(Dictionary<string, string> wavTable, string bgmStem)
