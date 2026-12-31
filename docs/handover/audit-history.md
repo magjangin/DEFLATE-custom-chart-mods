@@ -2241,3 +2241,8 @@
 - **한 일:** MelonLoader 0.7.5(2026-12-21 정식판)를 확인된 버전으로 등록했다. 키음 이름으로 롱노트 짝을 찾는 함수를 표시(`MarkHoldKeysounds`)와 레인별 짝 찾기(`PairHoldsInLane`·`IsFreeTailAfter`)로 나눴다. 플레이 동작은 그대로다.
 - **CI:** 작업 흐름에 읽기 권한만 주고, 같은 가지의 옛 실행은 멈추고, 15분을 넘기면 끊는다.
 - **확인:** 무작위로 만들거나 일부러 망가뜨린 채보 3,000개에서 고치기 전과 결과가 모두 같다. 게시 전 MelonLoader 0.7.5로 게임에서 `tools/smoke/run.py` PASS(552노트, 드롭 0, 훅 실패 0).
+
+## 133. 124차 심층 감사 기록 (2026-12-31, v1.4.10) — 10회차 풀코스 감사·리팩토링
+
+- **한 일:** 파서·롱노트·설정·에셋 스캔·인게임 주입·곡 복제·`SafePatcher`의 긴 메서드를 단계별 헬퍼로 분리하고, 중복 헬퍼 통합(`GroupNotes`, `MatchGameLane`, `PlayClipOnSource`, `DisposeBgmRequest`, `SetLoadingText`), 정리 경로 예외 격리 및 BGM 실패 콜백 디버그 로그, 커버 텍스처 생존 가드, `HandleBgmObjects` 단일 패스화, `appmanifest` 공유 읽기 전환 및 `ResolveSongFilePath` 예외 격리를 반영했다.
+- **확인:** `SignatureDumper` 재덤프 후 `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 375/375 통과, `tools` Python 단위 테스트 53건 OK, `check_docs.py` 242개 링크 유효. 인게임 실행은 생략.

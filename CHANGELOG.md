@@ -2,7 +2,7 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
-## [Unreleased]
+## [1.4.10] - 2026-12-31
 
 플레이 동작은 그대로이며, 10회차 풀코스 감사·리팩토링(1~9회차) 변경 사항입니다.
 
