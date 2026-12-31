@@ -136,46 +136,8 @@ namespace DEFLATE_custom_chart.Core
             _isBgmLoading = true;
             int currentGen = ++_loadGeneration;
             bool loaded = false;
-            UnityWebRequest www = null;
-
-            try
+            if (!TryStartBgmRequest(out UnityWebRequest www, out UnityWebRequestAsyncOperation requestOp))
             {
-                string uri = BuildFileUri(BgmFilePath);
-                AudioType audioType = GetAudioType(BgmFilePath);
-                www = UnityWebRequestMultimedia.GetAudioClip(uri, audioType);
-                if (www == null)
-                {
-                    throw new InvalidOperationException("UnityWebRequestMultimedia.GetAudioClip returned null");
-                }
-
-                var dh = www.downloadHandler as DownloadHandlerAudioClip;
-                if (dh != null)
-                {
-                    dh.streamAudio = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Error($"[커스텀 곡] BGM UnityWebRequest 생성 실패 ('{Meta.Title}'): {ex.Message}");
-                DisposeWebRequestSafely(www);
-                if (currentGen == _loadGeneration) _isBgmLoading = false;
-                InvokeFailedSafely(onFailed);
-                yield break;
-            }
-
-            UnityWebRequestAsyncOperation requestOp;
-            try
-            {
-                requestOp = www.SendWebRequest();
-                if (requestOp == null)
-                {
-                    throw new InvalidOperationException("UnityWebRequest.SendWebRequest returned null");
-                }
-            }
-            catch (Exception ex)
-            {
-                MelonLogger.Error($"[커스텀 곡] BGM 비동기 요청 시작 실패 ('{Meta.Title}'): {ex.Message}");
-                DisposeWebRequestSafely(www);
                 if (currentGen == _loadGeneration) _isBgmLoading = false;
                 InvokeFailedSafely(onFailed);
                 yield break;
@@ -263,6 +225,33 @@ namespace DEFLATE_custom_chart.Core
             }
 
             if (!loaded && !onLoadedInvoked) InvokeFailedSafely(onFailed);
+        }
+
+        /// <summary>BGM 파일을 스트리밍으로 읽는 요청을 만들어 보낸다. 실패하면 요청을 정리하고 false.</summary>
+        private bool TryStartBgmRequest(out UnityWebRequest request, out UnityWebRequestAsyncOperation operation)
+        {
+            request = null;
+            operation = null;
+            try
+            {
+                request = UnityWebRequestMultimedia.GetAudioClip(BuildFileUri(BgmFilePath), GetAudioType(BgmFilePath))
+                    ?? throw new InvalidOperationException("UnityWebRequestMultimedia.GetAudioClip returned null");
+                if (request.downloadHandler as DownloadHandlerAudioClip is { } audioHandler)
+                {
+                    audioHandler.streamAudio = true;
+                }
+
+                operation = request.SendWebRequest()
+                    ?? throw new InvalidOperationException("UnityWebRequest.SendWebRequest returned null");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"[커스텀 곡] BGM 요청을 시작하지 못했습니다 ('{Meta.Title}'): {ex.Message}");
+                DisposeWebRequestSafely(request);
+                request = null;
+                return false;
+            }
         }
 
         private void ApplyLoadedBgm(AudioSource targetAudioSource, bool forcePlay, Action<AudioClip> onLoaded, bool fromCache)

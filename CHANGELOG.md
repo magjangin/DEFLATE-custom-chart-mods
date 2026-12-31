@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.13] - 2026-12-31
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 리팩토링
+- `BmsControlFlow.cs`의 100줄 넘는 분기 처리 함수를 `BranchState` 클래스로 나눴습니다. `#RANDOM`·`#IF`·`#SWITCH`를 읽는 결과는 그대로입니다(이전 버전과 제어 구문 6,000개, 실제·무작위 채보 1,500여 개를 견줘 차이 0). 여덟 모드가 namespace만 다른 같은 파일을 씁니다.
+- `CustomSongEntry.LoadBgmCoroutine`에서 음원 요청을 만들어 보내는 부분을 `TryStartBgmRequest`로 나눴습니다. 실패하면 로그가 두 종류에서 하나로 줄어듭니다.
+
+### 테스트 & 품질
+- CI를 `windows-latest`에서 돌립니다. 지금까지 기록된 최근 CI 실패 다섯 건 중 세 건이 윈도우 경로·파일 잠금 시험이 리눅스에서만 어긋난 것이었습니다. 모드는 윈도우에서만 돕니다.
+- `tests/DEFLATE.CustomChart.Tests` 391개 통과.
+
 ## [1.4.12] - 2026-12-31
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.

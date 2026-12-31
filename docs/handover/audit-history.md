@@ -2256,3 +2256,8 @@
 
 - **한 일:** `BmsParser`(`Parse`·`HandleBgmObjects`), `CustomSongEntry.ScanFiles`, `SignatureDumper.Writers.WriteTypeDeclaration`, `ChartDiagnostics.DumpOnce`, `AssetManagerHooks.MainTrackList_Start_Patch`의 긴 메서드를 분리하고, `Il2CppReflectionHelper`(`TryInvokeDirect`·`ShouldTryCandidate`), `SongAssetRules` 확장/UNC 상수, `BmsParser.DefaultSampleRate`를 통합했다. 재스캔 리소스 해제·`IsCustomBlock`·`DestroySafely`·인게임 프로브 예외 격리, `SafePatcher.IsPatchMethod` 및 `SignatureDumper.PopulateTypeMembers` 멤버별 격리, `WriteSummaryText` 단일 패스·`AppendJsonStringArray` 직출력·`FirstObjectTick` 스팬 비교를 적용했다. 특히 Linux CI 호환을 위해 `0ea7cb5`의 확장 경로 가드를 유지하면서 비-Windows 환경의 UNC(`//...`)·Windows 드라이브(`X:/...`) 경로도 `Path.GetFullPath`를 건너뛰도록 보강했다.
 - **확인:** `bump_version.py --check` 통과, `check_docs.py` 242개 링크 유효, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건`, Release 모드 빌드(`-warnaserror`) 및 `SignatureDumper`(`net8.0`) 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 391/391 통과(+8), `tools` Python 단위 테스트 53건 OK. 인게임 실행은 생략.
+
+## 136. 127차 심층 감사 기록 (2026-12-31, v1.4.13) — 이전 확인판 대조·리팩토링·CI 러너 교체
+
+- **한 일:** 이전 확인판(v1.4.10)과 새 판 DLL을 나란히 불러 해석기·설정·인코딩·곡 정보·WAV 길이를 무작위와 실제 파일 1,500여 개씩 견줬다(차이 0). `BmsControlFlow`의 긴 함수를 `BranchState`로, `LoadBgmCoroutine`의 요청 생성부를 `TryStartBgmRequest`로 나눴다. CI 러너를 `ubuntu-latest`에서 `windows-latest`로 바꿨다(리눅스에서만 어긋나던 경로·파일 잠금 시험 때문에 세 번 실패).
+- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 391/391 통과.
