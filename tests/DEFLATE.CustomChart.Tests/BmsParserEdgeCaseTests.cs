@@ -603,5 +603,39 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("16", note.Channel);
             Assert.Equal(1, chart.BgmObjectCount);
         }
+
+        [Fact]
+        public void BGM_오브젝트가_0초_뒤에_놓이면_제외하고_지연_경고를_남긴다()
+        {
+            var parser = new BmsParser { BgmFileName = "music.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 music.wav", "#00121:02", "#00216:01"));
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal("16", note.Channel);
+            Assert.Equal(1, chart.BgmObjectCount);
+            Assert.Contains(chart.Warnings, w => w.Contains("2.000초") && w.Contains("music.ogg"));
+        }
+
+        [Fact]
+        public void BGM_키워드가_있는_복수_오브젝트는_모두_제외하고_가장_이른_시각으로_판정한다()
+        {
+            var parser = new BmsParser { BgmFileName = "bgm.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 bgm.wav", "#00021:0202", "#00121:02", "#00216:01"));
+            var note = Assert.Single(chart.Notes);
+            Assert.Equal("16", note.Channel);
+            Assert.Equal(3, chart.BgmObjectCount);
+            Assert.DoesNotContain(chart.Warnings, w => w.Contains("BGM("));
+        }
+
+        [Theory]
+        [InlineData("#WAV001 kick.wav", 3)]
+        [InlineData("#WAV01 kick.wav", 2)]
+        [InlineData("#BPM001 150.5", 3)]
+        [InlineData("#STOP001 96", 3)]
+        [InlineData("#WAVXYZ", 2)]
+        [InlineData("#BPMMAX 200", 2)]
+        public void DetectNoteValueWidth는_리팩토링_후에도_확장_지시어를_정확히_구분한다(string line, int expectedWidth)
+        {
+            Assert.Equal(expectedWidth, new BmsParser().DetectNoteValueWidth(line));
+        }
     }
 }

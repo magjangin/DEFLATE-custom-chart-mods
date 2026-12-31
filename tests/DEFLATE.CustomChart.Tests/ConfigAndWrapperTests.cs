@@ -531,5 +531,14 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(0.8f, res.Values.NoteSwaySpeed, 3);
             Assert.Equal(15.5f, res.Values.NoteSwayAmplitude, 3);
         }
+
+        [Fact]
+        public void ModConfigParser는_null_줄을_건너뛰고_조정된_수치를_기록한다()
+        {
+            var res = ModConfigParser.ParseLines(new[] { null, "LogLevel=5", "AutoPlay=1", null });
+            Assert.True(res.Values.AutoPlay);
+            Assert.Equal(2, res.Values.LogLevel);
+            Assert.Equal(new[] { ("LogLevel", "5", "2") }, res.AdjustedValues);
+        }
     }
 }
