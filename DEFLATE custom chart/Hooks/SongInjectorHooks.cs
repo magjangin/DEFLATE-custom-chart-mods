@@ -324,8 +324,12 @@ namespace DEFLATE_custom_chart.Hooks
             catch (Exception ex)
             {
                 MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본 생성 중 예외: {ex.Message}");
-                // 반쯤 만들어진 사본이 곡 목록 UI에 남지 않도록 지운다.
-                if (cloneGO != null) UnityEngine.Object.Destroy(cloneGO);
+                // 반쯤 만들어진 사본이 곡 목록 UI에 남지 않도록 지운다. 정리 예외가 나머지 곡 주입을 막지 않게 격리한다.
+                if (cloneGO != null)
+                {
+                    try { UnityEngine.Object.Destroy(cloneGO); }
+                    catch (Exception destroyEx) { ModLog.Debug($"[곡 목록 주입] 실패 사본 정리 생략: {destroyEx.Message}"); }
+                }
                 return null;
             }
         }

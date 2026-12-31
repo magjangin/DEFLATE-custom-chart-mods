@@ -47,7 +47,8 @@ namespace DEFLATE_custom_chart.Core
             {
                 if (tex != null && CoverSprite == null)
                 {
-                    UnityEngine.Object.Destroy(tex);
+                    try { UnityEngine.Object.Destroy(tex); }
+                    catch (Exception destroyEx) { ModLog.Debug($"[커스텀 곡] 실패 커버 텍스처 정리 생략: {destroyEx.Message}"); }
                 }
                 MelonLogger.Error($"[커스텀 곡] PNG 커버 로드 오류 ('{FolderName}'): {ex.Message}");
             }
