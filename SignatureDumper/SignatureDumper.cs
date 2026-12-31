@@ -331,7 +331,7 @@ namespace SignatureDumper
             string prefix = "";
             if (p.IsOut) prefix = "out ";
             else if (p.ParameterType.IsByRef) prefix = "ref ";
-            else if (p.GetCustomAttributes(typeof(ParamArrayAttribute), false).Any()) prefix = "params ";
+            else if (p.IsDefined(typeof(ParamArrayAttribute), false)) prefix = "params ";
 
             string typeName = GetTypeName(p.ParameterType.IsByRef ? p.ParameterType.GetElementType() : p.ParameterType);
             string def = "";

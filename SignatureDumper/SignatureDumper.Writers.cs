@@ -227,6 +227,24 @@ namespace SignatureDumper
 
         private void WriteSummaryText(string filePath, string asmName, List<TypeSignatureInfo> infos)
         {
+            int classCount = 0, structCount = 0, enumCount = 0, interfaceCount = 0, delegateCount = 0;
+            int totalMethods = 0, totalFields = 0, totalProperties = 0;
+            for (int i = 0; i < infos.Count; i++)
+            {
+                var item = infos[i];
+                switch (item.Kind)
+                {
+                    case "class": classCount++; break;
+                    case "struct": structCount++; break;
+                    case "enum": enumCount++; break;
+                    case "interface": interfaceCount++; break;
+                    case "delegate": delegateCount++; break;
+                }
+                totalMethods += item.Methods.Count;
+                totalFields += item.Fields.Count;
+                totalProperties += item.Properties.Count;
+            }
+
             using (var writer = new StreamWriter(filePath, false, Encoding.UTF8))
             {
                 writer.WriteLine("==========================================================================");
@@ -234,14 +252,14 @@ namespace SignatureDumper
                 writer.WriteLine("==========================================================================");
                 writer.WriteLine($"Generated At    : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
                 writer.WriteLine($"Total Types     : {infos.Count}");
-                writer.WriteLine($"Classes         : {infos.Count(i => i.Kind == "class")}");
-                writer.WriteLine($"Structs         : {infos.Count(i => i.Kind == "struct")}");
-                writer.WriteLine($"Enums           : {infos.Count(i => i.Kind == "enum")}");
-                writer.WriteLine($"Interfaces      : {infos.Count(i => i.Kind == "interface")}");
-                writer.WriteLine($"Delegates       : {infos.Count(i => i.Kind == "delegate")}");
-                writer.WriteLine($"Total Methods   : {infos.Sum(i => i.Methods.Count)}");
-                writer.WriteLine($"Total Fields    : {infos.Sum(i => i.Fields.Count)}");
-                writer.WriteLine($"Total Properties: {infos.Sum(i => i.Properties.Count)}");
+                writer.WriteLine($"Classes         : {classCount}");
+                writer.WriteLine($"Structs         : {structCount}");
+                writer.WriteLine($"Enums           : {enumCount}");
+                writer.WriteLine($"Interfaces      : {interfaceCount}");
+                writer.WriteLine($"Delegates       : {delegateCount}");
+                writer.WriteLine($"Total Methods   : {totalMethods}");
+                writer.WriteLine($"Total Fields    : {totalFields}");
+                writer.WriteLine($"Total Properties: {totalProperties}");
                 writer.WriteLine("--------------------------------------------------------------------------\n");
 
                 writer.WriteLine("NAMESPACES SUMMARY:");
