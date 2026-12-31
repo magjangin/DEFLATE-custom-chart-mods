@@ -204,7 +204,7 @@ namespace SignatureDumper
             {
                 writer.WriteLine($"// ==========================================================================");
                 writer.WriteLine($"// Assembly Signature Dump for: {asmName}");
-                writer.WriteLine($"// Generated on: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                writer.WriteLine($"// Generated on: {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
                 writer.WriteLine($"// Total Types: {infos.Count}");
                 writer.WriteLine($"// ==========================================================================\n");
 
@@ -250,7 +250,7 @@ namespace SignatureDumper
                 writer.WriteLine("==========================================================================");
                 writer.WriteLine($"  ASSEMBLY SIGNATURE DUMP SUMMARY - {asmName}");
                 writer.WriteLine("==========================================================================");
-                writer.WriteLine($"Generated At    : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                writer.WriteLine($"Generated At    : {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
                 writer.WriteLine($"Total Types     : {infos.Count}");
                 writer.WriteLine($"Classes         : {classCount}");
                 writer.WriteLine($"Structs         : {structCount}");

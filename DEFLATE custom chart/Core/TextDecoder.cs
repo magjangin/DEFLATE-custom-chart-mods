@@ -33,6 +33,7 @@ namespace DEFLATE_custom_chart.Core
         private static readonly UTF32Encoding Utf32Be = new UTF32Encoding(true, false);
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
         private static readonly ConcurrentDictionary<int, Encoding> StrictEncodingCache = new ConcurrentDictionary<int, Encoding>();
+        private static readonly object CodePagesLock = new object();
         private static volatile bool _providerRegistered;
 
         /// <summary>
@@ -64,10 +65,18 @@ namespace DEFLATE_custom_chart.Core
         public static byte[] ReadAllBytesShared(string path)
         {
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            using (var buffer = new MemoryStream((int)Math.Min(stream.Length, int.MaxValue)))
             {
-                stream.CopyTo(buffer);
-                return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+                int initialCapacity = 0;
+                if (stream.CanSeek)
+                {
+                    long len = stream.Length;
+                    if (len > 0) initialCapacity = (int)Math.Min(len, int.MaxValue);
+                }
+                using (var buffer = new MemoryStream(initialCapacity))
+                {
+                    stream.CopyTo(buffer);
+                    return buffer.Length == buffer.Capacity ? buffer.GetBuffer() : buffer.ToArray();
+                }
             }
         }
 
@@ -357,16 +366,20 @@ namespace DEFLATE_custom_chart.Core
         private static void EnsureCodePagesProvider()
         {
             if (_providerRegistered) return;
-            try
+            lock (CodePagesLock)
             {
-                // .NET 6 공유 프레임워크에 포함된 System.Text.Encoding.CodePages 제공자 (932/949/54936 사용에 필요)
-                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                if (_providerRegistered) return;
+                try
+                {
+                    // .NET 6 공유 프레임워크에 포함된 System.Text.Encoding.CodePages 제공자 (932/949/54936 사용에 필요)
+                    Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                }
+                catch (Exception)
+                {
+                    // 등록 실패 시 GetEncoding이 예외를 내고 Latin-1 폴백으로 내려간다.
+                }
+                _providerRegistered = true;
             }
-            catch (Exception)
-            {
-                // 등록 실패 시 GetEncoding이 예외를 내고 Latin-1 폴백으로 내려간다.
-            }
-            _providerRegistered = true;
         }
     }
 }
