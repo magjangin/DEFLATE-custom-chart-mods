@@ -149,11 +149,18 @@ namespace DEFLATE_custom_chart.Hooks
         private static readonly List<(KoreographyTrackBase Track, Il2CppSystem.Collections.Generic.List<KoreographyEvent> Events)> _clearedHostTracks =
             new List<(KoreographyTrackBase, Il2CppSystem.Collections.Generic.List<KoreographyEvent>)>();
 
+        private static bool HasSameUnityPointer(UnityEngine.Object a, UnityEngine.Object b)
+        {
+            if (a == null || b == null) return false;
+            try { return a.Pointer == b.Pointer; }
+            catch { return false; }
+        }
+
         private static bool IsHostTrackAlreadySaved(KoreographyTrackBase track)
         {
             foreach (var saved in _clearedHostTracks)
             {
-                if (saved.Track != null && saved.Track.Pointer == track.Pointer) return true;
+                if (HasSameUnityPointer(saved.Track, track)) return true;
             }
             return false;
         }
@@ -227,7 +234,7 @@ namespace DEFLATE_custom_chart.Hooks
             var customClip = HwaAssetManager.CustomBgmClip;
             if (customClip == null) return;
 
-            if (_patchedKoreo == null || _patchedKoreo.Pointer != koreo.Pointer)
+            if (!HasSameUnityPointer(_patchedKoreo, koreo))
             {
                 RestoreHostKoreography();
                 _patchedKoreo = koreo;

@@ -215,10 +215,16 @@ namespace DEFLATE_custom_chart.Core
             {
                 var ui = all[i];
                 if (ui == null || !ui.isActiveAndEnabled) continue;
-                MainTrackList owner = null;
-                try { owner = ui.mainTrackList; } catch { }
-                // 필드를 못 읽으면(null) 켜진 UI를 그대로 쓰고, 읽었는데 다른 목록이면 건너뛴다.
-                if (owner == null || owner.Pointer == list.Pointer) return ui;
+                try
+                {
+                    var owner = ui.mainTrackList;
+                    // 필드를 못 읽으면(null) 켜진 UI를 그대로 쓰고, 읽었는데 다른 목록이면 건너뛴다.
+                    if (owner == null || owner.Pointer == list.Pointer) return ui;
+                }
+                catch
+                {
+                    // 파괴 중이거나 Pointer 접근이 실패한 UI는 건너뛴다.
+                }
             }
             return null;
         }
