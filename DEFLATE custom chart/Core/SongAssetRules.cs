@@ -74,9 +74,19 @@ namespace DEFLATE_custom_chart.Core
         {
             if (string.IsNullOrWhiteSpace(filePath)) return string.Empty;
             if (string.IsNullOrWhiteSpace(filePath.Trim('\\', '/'))) return string.Empty;
+            string rawNormalized = filePath.Replace('\\', '/');
+            bool isExtendedOrUnc = rawNormalized.StartsWith("//?/", StringComparison.Ordinal) ||
+                                   rawNormalized.StartsWith("//./", StringComparison.Ordinal);
             string full;
-            try { full = Path.GetFullPath(filePath); }
-            catch { full = filePath; }
+            if (isExtendedOrUnc)
+            {
+                full = filePath;
+            }
+            else
+            {
+                try { full = Path.GetFullPath(filePath); }
+                catch { full = filePath; }
+            }
 
             string normalized = full.Replace('\\', '/');
             if (normalized.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase))
