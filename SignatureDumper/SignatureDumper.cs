@@ -225,7 +225,7 @@ namespace SignatureDumper
                 {
                     try
                     {
-                        var val = Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type));
+                        var val = Convert.ChangeType(Enum.Parse(type, name), Enum.GetUnderlyingType(type), System.Globalization.CultureInfo.InvariantCulture);
                         info.EnumMembers.Add($"{name} = {val}");
                     }
                     catch

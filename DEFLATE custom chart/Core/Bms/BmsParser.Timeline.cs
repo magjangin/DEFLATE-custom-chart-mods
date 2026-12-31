@@ -488,17 +488,17 @@ namespace DEFLATE_custom_chart.Core.Bms
             if (bgmKeys == null) return;
 
             double bgmStart = double.PositiveInfinity;
+            double minNoteBgmStart = double.PositiveInfinity;
             int count = 0;
             foreach (var note in chart.Notes)
             {
-                if (bgmKeys.Contains(note.NoteValue)) count++;
+                if (!bgmKeys.Contains(note.NoteValue)) continue;
+                count++;
+                minNoteBgmStart = Math.Min(minNoteBgmStart, note.TimeSeconds);
             }
             if (count == 1 || (count > 1 && SongAssetRules.HasBgmKeyword(bgmStem)))
             {
-                foreach (var note in chart.Notes)
-                {
-                    if (bgmKeys.Contains(note.NoteValue)) bgmStart = Math.Min(bgmStart, note.TimeSeconds);
-                }
+                bgmStart = minNoteBgmStart;
                 chart.Notes.RemoveAll(n => bgmKeys.Contains(n.NoteValue));
                 chart.BgmObjectCount = count;
             }

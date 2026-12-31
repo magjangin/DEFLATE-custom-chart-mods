@@ -116,7 +116,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             if (toRemove != null && toRemove.Count > 0)
             {
-                chart.Notes.RemoveAll(n => toRemove.Contains(n));
+                chart.Notes.RemoveAll(toRemove.Contains);
             }
 
             chart.HoldPairedCount += paired;
@@ -172,7 +172,7 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             if (toRemove != null && toRemove.Count > 0)
             {
-                chart.Notes.RemoveAll(n => toRemove.Contains(n));
+                chart.Notes.RemoveAll(toRemove.Contains);
             }
 
             chart.HoldPairedCount += paired;

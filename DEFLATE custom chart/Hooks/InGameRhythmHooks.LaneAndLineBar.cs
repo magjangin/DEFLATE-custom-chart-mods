@@ -256,7 +256,7 @@ namespace DEFLATE_custom_chart.Hooks
                 // 2. BMS 마디선/박자선 ➔ KoreographyEvent
                 var events = new Il2CppSystem.Collections.Generic.List<KoreographyEvent>(bmsChart.BarLines.Count);
                 int measureLines = 0;
-                int targetSampleRate = TimelineSampleRate(controller != null ? controller.playingKoreo : (lane.gameController != null ? lane.gameController.playingKoreo : null), bmsChart);
+                int targetSampleRate = TimelineSampleRate(controller != null ? controller.playingKoreo : null, bmsChart);
                 foreach (var bar in bmsChart.BarLines)
                 {
                     int samplePos = ResolveSamplePosition(bar.TimeSeconds, bar.SamplePosition, bmsChart.SampleRate, targetSampleRate);
