@@ -55,7 +55,7 @@ namespace DEFLATE_custom_chart.Core
                 DumpLane("hihat_4", c.lane_hihat_4);
                 DumpLane("drop", c.lane_drop);
 
-                int rate = c.playingKoreo != null && c.playingKoreo.SampleRate > 0 ? c.playingKoreo.SampleRate : 44100;
+                int rate = c.playingKoreo != null && c.playingKoreo.SampleRate > 0 ? c.playingKoreo.SampleRate : Bms.BmsParser.DefaultSampleRate;
                 DumpOriginalLaneSummaries(rate);
                 DumpSimultaneousStats(rate);
             }

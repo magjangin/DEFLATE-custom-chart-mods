@@ -16,6 +16,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         // 4분음표 1박 틱 수 (라인바 박자선 간격)
         public const int TicksPerBeat = TicksPerMeasure / 4;
 
+        // 기본 기준 샘플레이트 (게임/차트에 유효한 값이 없을 때의 폴백)
+        public const int DefaultSampleRate = 44100;
+
         // 비정상 #XXX02 마디 배율로 GenerateBarLines가 무한 루프/OOM에 빠지는 것을 막는 상한
         private const float MaxMeasureLengthMultiplier = 64f;
 
