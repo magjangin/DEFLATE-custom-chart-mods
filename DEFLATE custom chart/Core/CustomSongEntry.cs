@@ -156,29 +156,9 @@ namespace DEFLATE_custom_chart.Core
                 // macOS AppleDouble(._cover.png 등)·.DS_Store는 확장자만 같은 메타데이터 — 정렬상 진짜보다 먼저 잡히므로 후보에서 뺀다.
                 if (SongAssetRules.IsIgnoredFileName(f)) continue;
 
-                bool isOgg = SongAssetRules.IsOggExtension(ext);
                 if (SongAssetRules.IsSupportedAudioExtension(ext))
                 {
-                    // 이미 .ogg가 확정되었으면 비-.ogg 키음 파일(.wav 등)은 즉시 건너뛰어 FileInfo/문자열 할당을 피한다.
-                    if (bestBgm != null && bestIsOgg && !isOgg) continue;
-
-                    bool hasKeyword = SongAssetRules.HasBgmKeyword(Path.GetFileNameWithoutExtension(f));
-                    if (bestBgm != null && isOgg == bestIsOgg && bestHasKeyword && !hasKeyword) continue;
-
-                    long size = -1;
-                    if (bestBgm != null && isOgg == bestIsOgg && hasKeyword == bestHasKeyword)
-                    {
-                        if (bestSize < 0) bestSize = SafeFileLength(bestBgm);
-                        size = SafeFileLength(f);
-                    }
-
-                    if (SongAssetRules.IsBetterBgmCandidate(bestBgm != null, bestIsOgg, bestHasKeyword, bestSize, isOgg, hasKeyword, size))
-                    {
-                        bestBgm = f;
-                        bestIsOgg = isOgg;
-                        bestHasKeyword = hasKeyword;
-                        bestSize = size;
-                    }
+                    ConsiderBgmCandidate(f, ext, ref bestBgm, ref bestIsOgg, ref bestHasKeyword, ref bestSize);
                     continue;
                 }
 
@@ -207,19 +187,66 @@ namespace DEFLATE_custom_chart.Core
                     // (정렬상 info.txt보다 앞서는 readme.txt 등이 먼저 잡히는 것 방지).
                     InfoFilePath = f;
                 }
-                else if (string.Equals(ext, ".bms", StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(ext, ".bme", StringComparison.OrdinalIgnoreCase) ||
-                         string.Equals(ext, ".bml", StringComparison.OrdinalIgnoreCase))
+                else if (IsBmsExtension(ext))
                 {
-                    int detectedDiff = SongInfoParser.DetectChartDifficultyFromFileName(f);
-                    if (detectedDiff == 0 && EasyBmsFilePath == null) EasyBmsFilePath = f;
-                    else if (detectedDiff == 1 && NormalBmsFilePath == null) NormalBmsFilePath = f;
-                    else if (detectedDiff == 2 && HardBmsFilePath == null) HardBmsFilePath = f;
-                    else if (detectedDiff < 0 && genericBms == null) genericBms = f;
+                    ClassifyChartFile(f, ref genericBms);
                 }
             }
             BmsFilePath = genericBms ?? NormalBmsFilePath ?? HardBmsFilePath ?? EasyBmsFilePath;
             BgmFilePath = bestBgm;
+        }
+
+        private static bool IsBmsExtension(string ext) =>
+            string.Equals(ext, ".bms", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".bme", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ext, ".bml", StringComparison.OrdinalIgnoreCase);
+
+        private void ClassifyChartFile(string filePath, ref string genericBms)
+        {
+            int detectedDiff = SongInfoParser.DetectChartDifficultyFromFileName(filePath);
+            if (detectedDiff == 0 && EasyBmsFilePath == null) EasyBmsFilePath = filePath;
+            else if (detectedDiff == 1 && NormalBmsFilePath == null) NormalBmsFilePath = filePath;
+            else if (detectedDiff == 2 && HardBmsFilePath == null) HardBmsFilePath = filePath;
+            else if (detectedDiff < 0 && genericBms == null) genericBms = filePath;
+        }
+
+        private static void ConsiderBgmCandidate(
+            string filePath,
+            string ext,
+            ref string bestBgm,
+            ref bool bestIsOgg,
+            ref bool bestHasKeyword,
+            ref long bestSize)
+        {
+            bool isOgg = SongAssetRules.IsOggExtension(ext);
+            // 이미 .ogg가 확정되었으면 비-.ogg 키음 파일(.wav 등)은 즉시 건너뛰어 FileInfo/문자열 할당을 피한다.
+            if (bestBgm != null && bestIsOgg && !isOgg) return;
+
+            bool hasKeyword = SongAssetRules.HasBgmKeyword(Path.GetFileNameWithoutExtension(filePath));
+            if (bestBgm != null && isOgg == bestIsOgg && bestHasKeyword && !hasKeyword) return;
+
+            long size = -1;
+            if (bestBgm != null && isOgg == bestIsOgg && hasKeyword == bestHasKeyword)
+            {
+                if (bestSize < 0) bestSize = SafeFileLength(bestBgm);
+                size = SafeFileLength(filePath);
+            }
+
+            if (SongAssetRules.IsBetterBgmCandidate(bestBgm != null, bestIsOgg, bestHasKeyword, bestSize, isOgg, hasKeyword, size))
+            {
+                bestBgm = filePath;
+                bestIsOgg = isOgg;
+                bestHasKeyword = hasKeyword;
+                bestSize = size;
+            }
+        }
+
+        private void ApplyInfoChartOverride(string chartPath, string label, Action<string> assign)
+        {
+            if (string.IsNullOrEmpty(chartPath)) return;
+            string resolved = ResolveSongFilePath(chartPath);
+            if (resolved != null) assign(resolved);
+            else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 {label} 차트 파일을 찾지 못했습니다: '{chartPath}'");
         }
 
         private string ResolveSongFilePath(string relativeOrFileName)
@@ -282,24 +309,9 @@ namespace DEFLATE_custom_chart.Core
                         MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt의 난이도를 읽지 못했습니다: '{line}' — 0~{SongInfoParser.MaxLevel} 사이 숫자로 적어 주세요.");
                     }
 
-                    if (!string.IsNullOrEmpty(info.EasyChart))
-                    {
-                        string p = ResolveSongFilePath(info.EasyChart);
-                        if (p != null) EasyBmsFilePath = p;
-                        else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 Easy 차트 파일을 찾지 못했습니다: '{info.EasyChart}'");
-                    }
-                    if (!string.IsNullOrEmpty(info.NormalChart))
-                    {
-                        string p = ResolveSongFilePath(info.NormalChart);
-                        if (p != null) NormalBmsFilePath = p;
-                        else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 Normal 차트 파일을 찾지 못했습니다: '{info.NormalChart}'");
-                    }
-                    if (!string.IsNullOrEmpty(info.HardChart))
-                    {
-                        string p = ResolveSongFilePath(info.HardChart);
-                        if (p != null) HardBmsFilePath = p;
-                        else MelonLogger.Warning($"[커스텀 곡] '{FolderName}' info.txt에 지정된 Hard 차트 파일을 찾지 못했습니다: '{info.HardChart}'");
-                    }
+                    ApplyInfoChartOverride(info.EasyChart, "Easy", p => EasyBmsFilePath = p);
+                    ApplyInfoChartOverride(info.NormalChart, "Normal", p => NormalBmsFilePath = p);
+                    ApplyInfoChartOverride(info.HardChart, "Hard", p => HardBmsFilePath = p);
                 }
                 catch (Exception ex)
                 {
