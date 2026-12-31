@@ -540,5 +540,56 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(2, res.Values.LogLevel);
             Assert.Equal(new[] { ("LogLevel", "5", "2") }, res.AdjustedValues);
         }
+
+        [Fact]
+        public void TryConvertValue_통합변환은_null_Nullable_열거형_부동소수거부를_정확히_처리한다()
+        {
+            Assert.True(ValueConversionHelper.TryConvertValue<string>(null, out string s));
+            Assert.Null(s);
+            Assert.True(ValueConversionHelper.TryConvertValue<int?>(null, out int? ni));
+            Assert.Null(ni);
+            Assert.False(ValueConversionHelper.TryConvertValue<int>(null, out _));
+
+            Assert.True(ValueConversionHelper.TryConvertValue("hard", out SampleEnum eStr));
+            Assert.Equal(SampleEnum.Hard, eStr);
+            Assert.True(ValueConversionHelper.TryConvertValue(2, out SampleEnum eInt));
+            Assert.Equal(SampleEnum.Hard, eInt);
+            Assert.False(ValueConversionHelper.TryConvertValue(2.0f, out SampleEnum _));
+            Assert.False(ValueConversionHelper.TryConvertValue(2.0d, out SampleEnum _));
+            Assert.False(ValueConversionHelper.TryConvertValue(2.0m, out SampleEnum _));
+        }
+
+        [Fact]
+        public void TryAdaptValueForTargetType_null_타입과_값타입_null을_안전하게_거부한다()
+        {
+            Assert.False(ValueConversionHelper.TryAdaptValueForTargetType("x", null, out object a));
+            Assert.Null(a);
+            Assert.False(ValueConversionHelper.TryAdaptValueForTargetType(null, typeof(int), out object b));
+            Assert.Null(b);
+            Assert.True(ValueConversionHelper.TryAdaptValueForTargetType(null, typeof(int?), out object c));
+            Assert.Null(c);
+            Assert.True(ValueConversionHelper.TryAdaptValueForTargetType(null, typeof(string), out object d));
+            Assert.Null(d);
+        }
+
+        [Fact]
+        public void TryConvertValue_와_TryAdaptValueForTargetType_은_불변문화권_문자열을_생성한다()
+        {
+            Assert.True(ValueConversionHelper.TryConvertValue(1.5d, out string converted));
+            Assert.Equal("1.5", converted);
+            Assert.True(ValueConversionHelper.TryAdaptValueForTargetType(2.25f, typeof(string), out object adapted));
+            Assert.Equal("2.25", adapted);
+        }
+
+        [Fact]
+        public void TryAdaptValueForTargetType_Nullable_열거형_및_정수_변환을_지원한다()
+        {
+            Assert.True(ValueConversionHelper.TryAdaptValueForTargetType("HARD", typeof(SampleEnum?), out object ne));
+            Assert.Equal(SampleEnum.Hard, ne);
+            Assert.True(ValueConversionHelper.TryAdaptValueForTargetType("42", typeof(int?), out object nInt));
+            Assert.Equal(42, nInt);
+            Assert.False(ValueConversionHelper.TryAdaptValueForTargetType("invalid", typeof(SampleEnum?), out object bad));
+            Assert.Null(bad);
+        }
     }
 }
