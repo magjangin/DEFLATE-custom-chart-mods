@@ -31,7 +31,7 @@ namespace SignatureDumper
 
             foreach (var info in infos)
             {
-                string nsPath = info.Namespace == "<global>" || string.IsNullOrEmpty(info.Namespace) ? "Global" : info.Namespace.Replace('.', Path.DirectorySeparatorChar);
+                string nsPath = BuildSafeNamespacePath(info.Namespace);
                 string targetDir = Path.Combine(decompileDir, nsPath);
                 if (createdDirs.Add(targetDir))
                 {
@@ -75,7 +75,7 @@ namespace SignatureDumper
             var source = new FileInfo(sourcePath);
             string sha;
             using (var sha256 = SHA256.Create())
-            using (var stream = source.OpenRead())
+            using (var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 sha = BitConverter.ToString(sha256.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
             }
@@ -164,6 +164,17 @@ namespace SignatureDumper
             "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
         };
+
+        private string BuildSafeNamespacePath(string ns)
+        {
+            if (ns == "<global>" || string.IsNullOrEmpty(ns)) return "Global";
+            string[] parts = ns.Split('.');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                parts[i] = SanitizeFileName(parts[i]);
+            }
+            return Path.Combine(parts);
+        }
 
         private string SanitizeFileName(string fileName)
         {

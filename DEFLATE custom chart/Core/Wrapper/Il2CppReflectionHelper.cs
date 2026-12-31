@@ -370,7 +370,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[GetValueResilient] 캐시 프로퍼티 '{member.Property.Name}' 읽기 실패 ({ex.GetType().Name})");
+                }
             }
             if (member.Field != null)
             {
@@ -381,7 +384,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[GetValueResilient] 캐시 필드 '{member.Field.Name}' 읽기 실패 ({ex.GetType().Name})");
+                }
             }
             value = default;
             return false;
@@ -402,7 +408,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[GetValueResilient] 프로퍼티 '{targetType.Name}.{prop.Name}' 읽기 실패 ({ex.GetType().Name})");
+                }
             }
 
             FieldInfo field = FindFieldResilient(targetType, name);
@@ -417,7 +426,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[GetValueResilient] 필드 '{targetType.Name}.{field.Name}' 읽기 실패 ({ex.GetType().Name})");
+                }
             }
 
             value = default;
@@ -437,7 +449,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[SetValueResilient] 캐시 프로퍼티 '{member.Property.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                }
             }
             if (member.Field != null && !member.Field.IsInitOnly && !member.Field.IsLiteral)
             {
@@ -449,7 +464,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[SetValueResilient] 캐시 필드 '{member.Field.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                }
             }
             return false;
         }
@@ -470,7 +488,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[SetValueResilient] 프로퍼티 '{targetType.Name}.{prop.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                }
             }
 
             FieldInfo field = FindFieldResilient(targetType, name);
@@ -486,7 +507,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ModLog.Debug($"[SetValueResilient] 필드 '{targetType.Name}.{field.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                }
             }
 
             resolved = null;
