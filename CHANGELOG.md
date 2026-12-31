@@ -2,6 +2,23 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [Unreleased]
+
+플레이 동작은 그대로이며, 2차 10회차 풀코스 감사·리팩토링(p2 1~9회차) 변경 사항입니다.
+
+### 리팩토링
+- **긴 메서드 분리 (`Core/SmokeTest.cs`, `Core/CustomSongLibrary.cs`, `Hooks/InGameRhythmHooks.cs`, `SignatureDumper/SignatureDumper.cs`):** `SelectAndPlay`, `ProbeInGame`, `Scan`, `RhythmGameController.Start`, `ClearHostTrack`, `AnalyzeType`를 역할별 헬퍼로 나눴습니다.
+- **중복 헬퍼 통합 (`Core/Wrapper/ValueConversionHelper.cs`, `Hooks/AssetManagerHooks.cs`):** `TryConvertValue`/`TryAdaptValueForTargetType`의 공통 비-null 변환을 `TryConvertNonNullToTargetType`으로, `Bank_PV_Ctrl` 두 패치의 중복 조회를 `GetPvVideoPlayer`로 통합했습니다.
+
+### 수정 & 보강
+- **네이티브 정리·Pointer 비교·소유자 확인 예외 격리 (`Core/CustomSongEntry.Assets.cs`, `Hooks/InGameRhythmHooks.cs`, `Core/SmokeTest.cs`):** `DestroyObjectSafely`/`DisposeWebRequestSafely`/`HasSameUnityPointer`를 도입해 정리·비교 예외가 후속 정리나 루프를 막지 않게 하고, `FindSongListUi`의 `owner.Pointer` 비교를 `try/catch` 안으로 옮겼습니다.
+- **리플렉션 진단·덤퍼 내성 보강 (`Core/Wrapper/Il2CppReflectionHelper.cs`, `SignatureDumper/SignatureDumper.Writers.cs`):** 침묵하던 리플렉션 읽기/쓰기 `catch`에 `ModLog.Debug` 로그를 추가하고, `WriteDumpInfo` 공유 읽기(`FileShare.ReadWrite | FileShare.Delete`) 및 네임스페이스 경로 정제(`BuildSafeNamespacePath`)를 적용했습니다.
+- **성능 & 문화권 안전성 (`SignatureDumper/SignatureDumper.cs`, `SignatureDumper/SignatureDumper.Writers.cs`, `Core/TextDecoder.cs`):** `ParamArrayAttribute` 판별을 `IsDefined`로 무할당화하고 `WriteSummaryText` 집계를 단일 패스로 줄였으며, `ReadAllBytesShared`의 `CanSeek` 가드·`CodePages` 등록 락·덤퍼 타임스탬프 `InvariantCulture`를 보강했습니다.
+
+### 테스트 & 문서
+- `tests/DEFLATE.CustomChart.Tests`에 변환 통합·`ReadAllBytesShared` 쓰기 공유·병렬 `Decode`·AppleDouble/시스템 폴더·확장/UNC URI 경계 회귀 테스트 8건을 추가했습니다(총 **383개** 통과).
+- 4개 언어 `README*.md`의 단위 테스트 수를 `375` → `383`으로 동기화했습니다.
+
 ## [1.4.10] - 2026-12-31
 
 플레이 동작은 그대로이며, 10회차 풀코스 감사·리팩토링(1~9회차) 변경 사항입니다.
