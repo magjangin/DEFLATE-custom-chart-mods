@@ -162,38 +162,46 @@ namespace DEFLATE_custom_chart.Core
                     continue;
                 }
 
-                int currentBgaRank = SongAssetRules.BgaRank(f);
-                if (currentBgaRank > 0 && (BgaFilePath == null || currentBgaRank > bgaRank))
-                {
-                    BgaFilePath = f;
-                    BgaFileUrl = BuildFileUri(f);
-                    bgaRank = currentBgaRank;
-                }
-                else if (SongAssetRules.IsSupportedImageExtension(ext))
-                {
-                    // 커버 이름(cover/jacket/thumbnail/thumb)이 붙은 이미지를 먼저 쓰고, 없으면 처음 나온 PNG를 쓴다.
-                    // (예전에는 정렬상 첫 PNG만 잡아, BMS 배경 이미지 등이 커버로 뽑힐 수 있었음)
-                    int rank = SongAssetRules.CoverRank(f);
-                    if (rank > 0 && (CoverFilePath == null || rank > coverRank))
-                    {
-                        CoverFilePath = f;
-                        coverRank = rank;
-                    }
-                }
-                else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase) &&
-                    (InfoFilePath == null || string.Equals(Path.GetFileName(f), "info.txt", StringComparison.OrdinalIgnoreCase)))
-                {
-                    // info.txt가 있으면 그것을, 없으면 처음 나온 .txt를 메타데이터 파일로 쓴다
-                    // (정렬상 info.txt보다 앞서는 readme.txt 등이 먼저 잡히는 것 방지).
-                    InfoFilePath = f;
-                }
-                else if (IsBmsExtension(ext))
-                {
-                    ClassifyChartFile(f, ref genericBms);
-                }
+                ClassifyNonAudioFile(f, ext, ref bgaRank, ref coverRank, ref genericBms);
             }
             BmsFilePath = genericBms ?? NormalBmsFilePath ?? HardBmsFilePath ?? EasyBmsFilePath;
             BgmFilePath = bestBgm;
+        }
+
+        private void ClassifyNonAudioFile(string f, string ext, ref int bgaRank, ref int coverRank, ref string genericBms)
+        {
+            int currentBgaRank = SongAssetRules.BgaRank(f);
+            if (currentBgaRank > 0 && (BgaFilePath == null || currentBgaRank > bgaRank))
+            {
+                BgaFilePath = f;
+                BgaFileUrl = BuildFileUri(f);
+                bgaRank = currentBgaRank;
+                return;
+            }
+            if (SongAssetRules.IsSupportedImageExtension(ext))
+            {
+                // 커버 이름(cover/jacket/thumbnail/thumb)이 붙은 이미지를 먼저 쓰고, 없으면 처음 나온 PNG를 쓴다.
+                // (예전에는 정렬상 첫 PNG만 잡아, BMS 배경 이미지 등이 커버로 뽑힐 수 있었음)
+                int rank = SongAssetRules.CoverRank(f);
+                if (rank > 0 && (CoverFilePath == null || rank > coverRank))
+                {
+                    CoverFilePath = f;
+                    coverRank = rank;
+                }
+                return;
+            }
+            if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase) &&
+                (InfoFilePath == null || string.Equals(Path.GetFileName(f), "info.txt", StringComparison.OrdinalIgnoreCase)))
+            {
+                // info.txt가 있으면 그것을, 없으면 처음 나온 .txt를 메타데이터 파일로 쓴다
+                // (정렬상 info.txt보다 앞서는 readme.txt 등이 먼저 잡히는 것 방지).
+                InfoFilePath = f;
+                return;
+            }
+            if (IsBmsExtension(ext))
+            {
+                ClassifyChartFile(f, ref genericBms);
+            }
         }
 
         private static bool IsBmsExtension(string ext) =>

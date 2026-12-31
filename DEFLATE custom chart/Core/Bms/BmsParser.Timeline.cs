@@ -487,7 +487,17 @@ namespace DEFLATE_custom_chart.Core.Bms
             HashSet<string> bgmKeys = FindBgmWavKeys(chart.Header.WavTable, bgmStem);
             if (bgmKeys == null) return;
 
-            double bgmStart = double.PositiveInfinity;
+            double bgmStart = RemoveBgmNotesFromChart(chart, bgmKeys, bgmStem);
+            bgmStart = FindEarliestBgmChannelTime(chart, bgmChannelLines, bgmKeys, measureStartTicks, noteWidth, bgmStart);
+
+            if (bgmStart > BgmStartToleranceSeconds && double.IsFinite(bgmStart))
+            {
+                chart.Warnings.Add($"BGM({Path.GetFileName(BgmFileName.Trim().Replace('\\', '/'))})이 {bgmStart.ToString("F3", CultureInfo.InvariantCulture)}초에 놓여 있지만 게임은 곡을 0초부터 재생함 — 노트가 그만큼 늦게 나옴(BGM을 #000 마디 맨 앞에 두거나 노트를 앞당길 것)");
+            }
+        }
+
+        private static double RemoveBgmNotesFromChart(BmsChart chart, HashSet<string> bgmKeys, string bgmStem)
+        {
             double minNoteBgmStart = double.PositiveInfinity;
             int count = 0;
             foreach (var note in chart.Notes)
@@ -498,24 +508,29 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             if (count == 1 || (count > 1 && SongAssetRules.HasBgmKeyword(bgmStem)))
             {
-                bgmStart = minNoteBgmStart;
                 chart.Notes.RemoveAll(n => bgmKeys.Contains(n.NoteValue));
                 chart.BgmObjectCount = count;
+                return minNoteBgmStart;
             }
+            return double.PositiveInfinity;
+        }
 
-            if (bgmChannelLines != null)
+        private double FindEarliestBgmChannelTime(
+            BmsChart chart,
+            List<(int Measure, string Line)> bgmChannelLines,
+            HashSet<string> bgmKeys,
+            double[] measureStartTicks,
+            int noteWidth,
+            double initialStart)
+        {
+            double bgmStart = initialStart;
+            if (bgmChannelLines == null) return bgmStart;
+            foreach (var (measure, line) in bgmChannelLines)
             {
-                foreach (var (measure, line) in bgmChannelLines)
-                {
-                    double tick = FirstObjectTick(line, measure, bgmKeys, measureStartTicks, noteWidth);
-                    if (tick >= 0.0) bgmStart = Math.Min(bgmStart, CalculateTimeAtTick(tick, chart.BpmEvents));
-                }
+                double tick = FirstObjectTick(line, measure, bgmKeys, measureStartTicks, noteWidth);
+                if (tick >= 0.0) bgmStart = Math.Min(bgmStart, CalculateTimeAtTick(tick, chart.BpmEvents));
             }
-
-            if (bgmStart > BgmStartToleranceSeconds && double.IsFinite(bgmStart))
-            {
-                chart.Warnings.Add($"BGM({Path.GetFileName(BgmFileName.Trim().Replace('\\', '/'))})이 {bgmStart.ToString("F3", CultureInfo.InvariantCulture)}초에 놓여 있지만 게임은 곡을 0초부터 재생함 — 노트가 그만큼 늦게 나옴(BGM을 #000 마디 맨 앞에 두거나 노트를 앞당길 것)");
-            }
+            return bgmStart;
         }
 
         /// <summary>이보다 짧은 BGM 시작 지연은 알리지 않습니다(판정 오차보다 작음).</summary>

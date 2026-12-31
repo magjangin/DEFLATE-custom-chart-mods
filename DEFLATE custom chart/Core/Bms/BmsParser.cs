@@ -258,27 +258,9 @@ namespace DEFLATE_custom_chart.Core.Bms
             List<(int Measure, string Line)> bgmChannelLines = string.IsNullOrWhiteSpace(BgmFileName) ? null : new List<(int, string)>();
 
             // 1차 스캔: 헤더 및 마디/채널 데이터 수집
-            using (var reader = new StringReader(bmsContent))
-            {
-                string line;
-                while ((line = reader.ReadLine()) != null)
-                {
-                    line = line.Trim();
-                    if (string.IsNullOrEmpty(line) || line[0] != '#') continue;
+            ScanLines(bmsContent, chart, rawChannelData, measureLengths, noteWidth, diagnostics, bgmChannelLines, ref maxMeasure);
 
-                    if (bgmChannelLines != null && IsBgmChannelLine(line, out int bgmMeasure)) bgmChannelLines.Add((bgmMeasure, line));
-                    ParseLine(line, chart, rawChannelData, measureLengths, noteWidth, diagnostics, ref maxMeasure);
-                }
-            }
-
-            if (branches.UnpinnedBlocks > 0)
-            {
-                chart.Warnings.Add("#RANDOM/#SWITCH 분기가 있어 1번 분기(#IF 1, #CASE 1)만 읽었습니다 (무작위 선택은 지원하지 않음)");
-            }
-            if (branches.UnclosedBlocks > 0)
-            {
-                chart.Warnings.Add($"닫히지 않은 #IF 분기 {branches.UnclosedBlocks}개가 있어 파일 끝까지 활성 상태로 간주함");
-            }
+            AppendBranchWarnings(chart, branches);
 
             // 마디별 시작 틱 위치 계산 (마디 배율 #XXX02 적용)
             var measureStartTicks = CalculateMeasureStartTicks(measureLengths, maxMeasure);
@@ -295,6 +277,49 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             HandleBgmObjects(chart, bgmChannelLines, measureStartTicks, noteWidth);
 
+            FinalizeNotes(chart);
+
+            return chart;
+        }
+
+        private void ScanLines(
+            string bmsContent,
+            BmsChart chart,
+            List<RawMeasureChannel> rawChannelData,
+            Dictionary<int, float> measureLengths,
+            int noteWidth,
+            BmsDiagnostics diagnostics,
+            List<(int Measure, string Line)> bgmChannelLines,
+            ref int maxMeasure)
+        {
+            using (var reader = new StringReader(bmsContent))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    line = line.Trim();
+                    if (string.IsNullOrEmpty(line) || line[0] != '#') continue;
+
+                    if (bgmChannelLines != null && IsBgmChannelLine(line, out int bgmMeasure)) bgmChannelLines.Add((bgmMeasure, line));
+                    ParseLine(line, chart, rawChannelData, measureLengths, noteWidth, diagnostics, ref maxMeasure);
+                }
+            }
+        }
+
+        private static void AppendBranchWarnings(BmsChart chart, BmsControlFlow.Report branches)
+        {
+            if (branches.UnpinnedBlocks > 0)
+            {
+                chart.Warnings.Add("#RANDOM/#SWITCH 분기가 있어 1번 분기(#IF 1, #CASE 1)만 읽었습니다 (무작위 선택은 지원하지 않음)");
+            }
+            if (branches.UnclosedBlocks > 0)
+            {
+                chart.Warnings.Add($"닫히지 않은 #IF 분기 {branches.UnclosedBlocks}개가 있어 파일 끝까지 활성 상태로 간주함");
+            }
+        }
+
+        private void FinalizeNotes(BmsChart chart)
+        {
             // 이후 페어링 및 출력에서 정렬 재사용이 가능하도록 (Tick, Channel) 순으로 1회 인플레이스 정렬
             chart.Notes.Sort(CompareNotesByTickThenChannel);
 
@@ -319,8 +344,6 @@ namespace DEFLATE_custom_chart.Core.Bms
 
             // 인게임 O(1) 조회용 레인별 노트 인덱스 구축
             chart.RebuildLaneIndex();
-
-            return chart;
         }
 
         private static int CompareNotesByTickThenChannel(BmsNote a, BmsNote b)
