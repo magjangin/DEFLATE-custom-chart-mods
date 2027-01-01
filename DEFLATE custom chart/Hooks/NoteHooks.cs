@@ -352,33 +352,7 @@ namespace DEFLATE_custom_chart.Hooks
                     var cfg = ModConfig.Instance;
                     if (_tripped || !cfg.NoteSway || __instance == null || __instance.isProcessed) return;
 
-                    int frame = Time.frameCount;
-                    if (_cachedFrame != frame)
-                    {
-                        if (Time.timeScale <= 0f)
-                        {
-                            _cachedFrame = frame;
-                            _cachedPaused = true;
-                            return; // 일시정지 중 불필요한 연산 및 떨림 방지
-                        }
-
-                        var gc = __instance.gameController;
-                        var audioCom = gc != null ? gc.audioCom : null;
-                        if (audioCom == null) return;
-
-                        _cachedFrame = frame;
-                        _cachedPaused = false;
-                        _cachedSample = (float)audioCom.timeSamples;
-                        // 게임 시계(timeSamples)는 재생 중인 클립 단위이므로 클립 주파수를 우선한다(48kHz 커스텀 음악에서 감쇠 시간 오차 방지).
-                        var playingClip = audioCom.clip;
-                        _cachedSampleRate = playingClip != null && playingClip.frequency > 0
-                            ? playingClip.frequency
-                            : (gc.playingKoreo != null && gc.playingKoreo.SampleRate > 0 ? gc.playingKoreo.SampleRate : 44100);
-                    }
-                    else if (_cachedPaused)
-                    {
-                        return;
-                    }
+                    if (!RefreshFrameCache(__instance)) return;
 
                     float startSample = __instance.moveStartSample;
                     float endSample = __instance.moveEndSample;
@@ -389,20 +363,7 @@ namespace DEFLATE_custom_chart.Hooks
                     float currentSample = _cachedSample;
                     float progress = Clamp01((currentSample - startSample) / totalSample);
 
-                    float dampingFactor = 1.0f;
-                    if (cfg.NoteSwayDamping)
-                    {
-                        float dampingTime = cfg.NoteSwayDampingTime;
-                        if (dampingTime > 0f && _cachedSampleRate > 0)
-                        {
-                            float timeRemaining = (endSample - currentSample) / (float)_cachedSampleRate;
-                            if (timeRemaining >= 0f && timeRemaining <= dampingTime)
-                            {
-                                dampingFactor = Clamp01(timeRemaining / dampingTime);
-                            }
-                        }
-                    }
-
+                    float dampingFactor = DampingFactor(cfg, endSample - currentSample);
                     float swayOffset = MathF.Sin(progress * cfg.NoteSwayAngularFreq)
                         * cfg.NoteSwayAmplitude
                         * dampingFactor;
@@ -428,6 +389,46 @@ namespace DEFLATE_custom_chart.Hooks
                         MelonLogger.Warning($"[NoteSway] 연속 {MaxConsecutiveFailures}회 실패로 이번 곡 동안 노트 흔들림을 비활성화합니다 (다음 곡 시작 시 재시도).");
                     }
                 }
+            }
+
+            /// <summary>프레임마다 한 번만 재생 위치를 읽는다. 일시정지 중이거나 음원을 못 찾으면 false.</summary>
+            private static bool RefreshFrameCache(NoteObject note)
+            {
+                int frame = Time.frameCount;
+                if (_cachedFrame == frame) return !_cachedPaused;
+
+                if (Time.timeScale <= 0f)
+                {
+                    _cachedFrame = frame;
+                    _cachedPaused = true;
+                    return false; // 일시정지 중 불필요한 연산 및 떨림 방지
+                }
+
+                var gc = note.gameController;
+                var audioCom = gc != null ? gc.audioCom : null;
+                if (audioCom == null) return false;
+
+                _cachedFrame = frame;
+                _cachedPaused = false;
+                _cachedSample = (float)audioCom.timeSamples;
+                // 게임 시계(timeSamples)는 재생 중인 클립 단위이므로 클립 주파수를 우선한다(48kHz 커스텀 음악에서 감쇠 시간 오차 방지).
+                var playingClip = audioCom.clip;
+                _cachedSampleRate = playingClip != null && playingClip.frequency > 0
+                    ? playingClip.frequency
+                    : (gc.playingKoreo != null && gc.playingKoreo.SampleRate > 0 ? gc.playingKoreo.SampleRate : 44100);
+                return true;
+            }
+
+            /// <summary>판정선에 가까워질수록 흔들림을 줄이는 배율(0~1).</summary>
+            private static float DampingFactor(ModConfig cfg, float remainingSamples)
+            {
+                if (!cfg.NoteSwayDamping) return 1.0f;
+
+                float dampingTime = cfg.NoteSwayDampingTime;
+                if (dampingTime <= 0f || _cachedSampleRate <= 0) return 1.0f;
+
+                float timeRemaining = remainingSamples / (float)_cachedSampleRate;
+                return timeRemaining >= 0f && timeRemaining <= dampingTime ? Clamp01(timeRemaining / dampingTime) : 1.0f;
             }
         }
     }

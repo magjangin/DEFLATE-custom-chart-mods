@@ -90,54 +90,79 @@ namespace DEFLATE_custom_chart.Core
 
         private static bool Has(string key, string word) => key.IndexOf(word, StringComparison.Ordinal) >= 0;
 
+        private static bool HasAny(string key, string word1, string word2) => Has(key, word1) || Has(key, word2);
+
+        private static bool HasAny(string key, params string[] words)
+        {
+            foreach (string word in words)
+            {
+                if (Has(key, word)) return true;
+            }
+            return false;
+        }
+
+        // 원곡·자켓 크레딧은 곡의 제목·아티스트가 아니다. 같은 항목은 마지막 값을 쓰므로 뒤에 적으면 덮어썼다.
+        private static readonly string[] IgnoredCreditWords = { "원곡", "original", "자켓", "재킷", "jacket", "일러스트", "illust" };
+        private static readonly string[] SubtitleWords = { "subtitle", "sub title", "sub_title", "부제" };
+        private static readonly string[] ArtistWords = { "아티스트", "artist", "작곡", "composer" };
+        private static readonly string[] ChartWords = { "chart", "bms", "차트", "채보" };
+        private static readonly string[] ChartAuthorWords = { "매퍼", "mapper", "채보", "charter", "제작자", "maker" };
+        private static readonly string[] VideoWords = { "영상", "video", "movie" };
+        private static readonly string[] VideoAuthorWords = { "제작", "author", "maker", "artist", "아티스트" };
+
         private static void Apply(SongInfo info, string key, string val)
         {
-            if (Has(key, "subtitle") || Has(key, "sub title") || Has(key, "sub_title") || Has(key, "부제"))
+            if (HasAny(key, SubtitleWords))
             {
                 SetText(ref info.SubTitle, val);
                 return;
             }
 
-            if ((Has(key, "album") || Has(key, "앨범")) && (Has(key, "artist") || Has(key, "아티스트")))
+            bool isAlbum = HasAny(key, "album", "앨범");
+            if (isAlbum && HasAny(key, "artist", "아티스트"))
             {
                 return; // 앨범 아티스트(Various Artists 등)는 곡 아티스트가 아니다.
             }
 
-            // 원곡·자켓 크레딧도 곡의 제목·아티스트가 아니다. 같은 항목은 마지막 값을 쓰므로 뒤에 적으면 덮어썼다.
-            if (Has(key, "원곡") || Has(key, "original") || Has(key, "자켓") || Has(key, "재킷") || Has(key, "jacket") ||
-                Has(key, "일러스트") || Has(key, "illust"))
+            if (HasAny(key, IgnoredCreditWords))
             {
                 return;
             }
 
-            // "앨범 제목"·"album title"은 곡 제목이 아니라 앨범이다.
-            if ((Has(key, "album") || Has(key, "앨범")) && (Has(key, "title") || Has(key, "제목")))
+            bool isTitle = HasAny(key, "title", "제목");
+            if (isAlbum && isTitle)
             {
-                SetText(ref info.Album, val);
+                SetText(ref info.Album, val); // "앨범 제목"·"album title"은 곡 제목이 아니라 앨범이다.
                 return;
             }
 
-            bool isBgaKey = Has(key, "bga") || Has(key, "pv") ||
-                ((Has(key, "영상") || Has(key, "video") || Has(key, "movie")) &&
-                 (Has(key, "제작") || Has(key, "author") || Has(key, "maker") || Has(key, "artist") || Has(key, "아티스트")));
+            if (HasAny(key, ChartWords) && TrySetChartFile(info, key, val))
+            {
+                return;
+            }
 
-            bool isChartKeyword = Has(key, "chart") || Has(key, "bms") || Has(key, "차트") || Has(key, "채보");
-            bool isEasyChart = isChartKeyword && HasDifficultyKeyword(key, EasyDifficultyKeywords);
-            bool isNormalChart = isChartKeyword && HasDifficultyKeyword(key, NormalDifficultyKeywords);
-            bool isHardChart = isChartKeyword && HasDifficultyKeyword(key, HardDifficultyKeywords);
-
-            if (isEasyChart) SetText(ref info.EasyChart, val);
-            else if (isNormalChart) SetText(ref info.NormalChart, val);
-            else if (isHardChart) SetText(ref info.HardChart, val);
             // 예전에는 차트 경로만 따옴표를 벗겨 `제목 : "My Song"`이 따옴표째 곡 목록에 표시됐다(v1.1.34 통일).
-            else if (Has(key, "제목") || Has(key, "title")) SetText(ref info.Title, val);
-            else if (isBgaKey) SetText(ref info.BgaAuthor, val);
-            else if (Has(key, "아티스트") || Has(key, "artist") || Has(key, "작곡") || Has(key, "composer")) SetText(ref info.Artist, val);
-            else if (Has(key, "앨범") || Has(key, "album")) SetText(ref info.Album, val);
-            else if (Has(key, "매퍼") || Has(key, "mapper") || Has(key, "채보") || Has(key, "charter") || Has(key, "제작자") || Has(key, "maker")) SetText(ref info.ChartAuthor, val);
+            if (isTitle) SetText(ref info.Title, val);
+            else if (IsVideoAuthorKey(key)) SetText(ref info.BgaAuthor, val);
+            else if (HasAny(key, ArtistWords)) SetText(ref info.Artist, val);
+            else if (isAlbum) SetText(ref info.Album, val);
+            else if (HasAny(key, ChartAuthorWords)) SetText(ref info.ChartAuthor, val);
             else if (EasyKeys.Contains(key)) SetLevel(info, ref info.EasyLevel, key, val);
             else if (NormalKeys.Contains(key)) SetLevel(info, ref info.NormalLevel, key, val);
             else if (HardKeys.Contains(key)) SetLevel(info, ref info.HardLevel, key, val);
+        }
+
+        private static bool IsVideoAuthorKey(string key) =>
+            HasAny(key, "bga", "pv") || (HasAny(key, VideoWords) && HasAny(key, VideoAuthorWords));
+
+        /// <summary>차트 낱말과 난이도 낱말이 함께 있으면 그 난이도의 차트 파일 이름으로 받는다.</summary>
+        private static bool TrySetChartFile(SongInfo info, string key, string val)
+        {
+            if (HasDifficultyKeyword(key, EasyDifficultyKeywords)) SetText(ref info.EasyChart, val);
+            else if (HasDifficultyKeyword(key, NormalDifficultyKeywords)) SetText(ref info.NormalChart, val);
+            else if (HasDifficultyKeyword(key, HardDifficultyKeywords)) SetText(ref info.HardChart, val);
+            else return false;
+            return true;
         }
 
         private static void SetLevel(SongInfo info, ref int? target, string key, string val)

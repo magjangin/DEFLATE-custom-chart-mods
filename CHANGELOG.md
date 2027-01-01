@@ -2,6 +2,17 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.14] - 2027-01-01
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 리팩토링
+- 리팩토링 중심이며 플레이 동작은 그대로입니다. 곡 자산 읽기(`CustomSongEntry.Assets`), 곡 정보 해석(`SongInfoParser`), 글자 인코딩 판별(`TextDecoder`), 함수 찾기(`Il2CppReflectionHelper`), 레인·판정선 훅(`InGameRhythmHooks.LaneAndLineBar`), 노트 훅(`NoteHooks`)의 긴 함수를 단계별로 나눴습니다.
+
+### 테스트 & 품질
+- 무작위 채보·바이트·곡 정보 180,000건을 이전 버전과 견줘 결과가 같습니다.
+- `tests/DEFLATE.CustomChart.Tests` 391개, Python 도구 시험 53개 통과.
+
 ## [1.4.13] - 2026-12-31
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
