@@ -2,6 +2,20 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.15] - 2027-01-01
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 개선
+- 같은 곡 폴더를 다른 커스텀 차트 모드와 함께 쓸 수 있게, `info.txt`의 이름표를 일곱 모드가 같은 목록으로 읽습니다. 중국어·일본어로 적은 제목·부제·아티스트 줄을 새로 받고, 일본어 원곡·일러스트 표기는 아티스트로 잘못 읽지 않습니다.
+
+### 리팩토링
+- 커스텀 배경음 적용(`EnsureInGameCustomBgm`)과 훅 적용(`SafePatcher.PatchAll`)의 긴 함수를 단계별로 나누고, 멤버 찾기(`Il2CppReflectionHelper`)의 같은 반복 두 벌을 `TryCandidates`로 합쳤습니다.
+
+### 테스트 & 품질
+- 곡 정보·ACF 무작위 입력 80,000건을 이전 버전과 견줘, 새로 받는 이름표를 빼면 결과가 같습니다.
+- `tests/DEFLATE.CustomChart.Tests` 400개(9개 추가), Python 도구 시험 53개 통과.
+
 ## [1.4.14] - 2027-01-01
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.

@@ -22,29 +22,35 @@ namespace DEFLATE_custom_chart.Core
                 if (lineEnd < 0) lineEnd = len;
 
                 int i = pos;
-                while (i < lineEnd && (acfText[i] == ' ' || acfText[i] == '\t')) i++;
-                if (i < lineEnd && acfText[i] == '"')
+                if (TryReadQuoted(acfText, ref i, lineEnd, out int keyStart, out int keyLength) &&
+                    keyLength == key.Length &&
+                    string.Compare(acfText, keyStart, key, 0, key.Length, StringComparison.OrdinalIgnoreCase) == 0 &&
+                    i < lineEnd && IsBlank(acfText[i]) &&
+                    TryReadQuoted(acfText, ref i, lineEnd, out int valueStart, out int valueLength))
                 {
-                    int keyStart = i + 1;
-                    int keyEnd = acfText.IndexOf('"', keyStart, lineEnd - keyStart);
-                    if (keyEnd >= 0 && keyEnd - keyStart == key.Length &&
-                        string.Compare(acfText, keyStart, key, 0, key.Length, StringComparison.OrdinalIgnoreCase) == 0)
-                    {
-                        int v = keyEnd + 1;
-                        int wsStart = v;
-                        while (v < lineEnd && (acfText[v] == ' ' || acfText[v] == '\t')) v++;
-                        if (v > wsStart && v < lineEnd && acfText[v] == '"')
-                        {
-                            int valStart = v + 1;
-                            int valEnd = acfText.IndexOf('"', valStart, lineEnd - valStart);
-                            if (valEnd >= 0) return acfText.Substring(valStart, valEnd - valStart);
-                        }
-                    }
+                    return acfText.Substring(valueStart, valueLength);
                 }
 
                 pos = lineEnd + 1;
             }
             return null;
+        }
+
+        private static bool IsBlank(char c) => c == ' ' || c == '\t';
+
+        /// <summary>빈칸을 건너뛰고 따옴표로 묶인 글자 하나를 읽는다. 읽었으면 pos는 닫는 따옴표 다음이다.</summary>
+        private static bool TryReadQuoted(string text, ref int pos, int end, out int start, out int length)
+        {
+            start = 0;
+            length = 0;
+            while (pos < end && IsBlank(text[pos])) pos++;
+            if (pos >= end || text[pos] != '"') return false;
+            start = pos + 1;
+            int close = text.IndexOf('"', start, end - start);
+            if (close < 0) return false;
+            length = close - start;
+            pos = close + 1;
+            return true;
         }
 
         /// <summary>값이 알 수 없음(<c>?</c>)이거나 기준값과 대소문자 무관으로 같은지 판정합니다.</summary>
