@@ -2265,4 +2265,4 @@
 ## 137. 128차 심층 감사 기록 (2027-01-01, v1.4.14) — 긴 함수 분리와 전후 무작위 대조
 
 - **한 일:** `CustomSongEntry.Assets`·`SongInfoParser`·`TextDecoder`·`Il2CppReflectionHelper`·`InGameRhythmHooks.LaneAndLineBar`·`NoteHooks`의 긴 함수를 단계별로 나눴다. 고치기 전과 후의 소스에 같은 무작위 입력(채보·바이트·곡 정보 180,000건)을 넣어 출력을 견줬다(차이 0).
-- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 391/391, `tools` Python 시험 53건 통과.
+- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 391/391, `tools` Python 시험 53건 통과. 게시 전 `tools/smoke/run.py` 첫 회 PASS(노트 552개 주입, 드롭 0, 훅 54개 적용·실패 0).
