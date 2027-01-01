@@ -47,12 +47,26 @@ namespace DEFLATE_custom_chart.Core
             LastReport = report;
             if (harmony == null || assembly == null) return report;
 
-            Type[] allTypes;
-            List<Type> patchTypes;
+            if (!TryCollectTypes(assembly, out Type[] allTypes)) return report;
+            List<Type> patchTypes = FilterHarmonyPatchTypes(allTypes);
+
+            foreach (var type in patchTypes)
+            {
+                ApplyPatchClass(harmony, type, report);
+            }
+
+            WarnBrokenHelpers(allTypes);
+            LogSummary(report, patchTypes.Count);
+            return report;
+        }
+
+        /// <summary>일부 타입을 못 읽어도 읽힌 타입은 그대로 쓴다(못 읽은 자리는 null).</summary>
+        private static bool TryCollectTypes(Assembly assembly, out Type[] allTypes)
+        {
             try
             {
                 allTypes = AccessTools.GetTypesFromAssembly(assembly);
-                patchTypes = FilterHarmonyPatchTypes(allTypes);
+                return true;
             }
             catch (ReflectionTypeLoadException rtlex)
             {
@@ -65,50 +79,51 @@ namespace DEFLATE_custom_chart.Core
                     }
                 }
                 allTypes = rtlex.Types;
-                patchTypes = FilterHarmonyPatchTypes(allTypes);
+                return true;
             }
             catch (Exception ex)
             {
                 MelonLogger.Error($"[SafePatcher] 패치 클래스 목록 수집 실패: {ex.GetType().Name}: {ex.Message}");
-                return report;
+                allTypes = null;
+                return false;
             }
+        }
 
-            foreach (var type in patchTypes)
+        private static void ApplyPatchClass(HarmonyLib.Harmony harmony, Type type, Report report)
+        {
+            string name = DescribeType(type);
+            if (!TryPrejitPatchMethods(type, out string jitError))
             {
-                string name = DescribeType(type);
-
-                if (!TryPrejitPatchMethods(type, out string jitError))
-                {
-                    report.Failed.Add(name);
-                    MelonLogger.Error($"[SafePatcher] '{name}' 훅 본문이 현재 게임에 없는 멤버를 참조해 적용하지 않습니다: {jitError}");
-                    continue;
-                }
-
-                try
-                {
-                    var patched = harmony.CreateClassProcessor(type).Patch();
-                    if (patched == null || patched.Count == 0)
-                    {
-                        report.Skipped++;
-                        report.SkippedNames.Add(name);
-                    }
-                    else
-                    {
-                        report.Applied++;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    report.Failed.Add(name);
-                    Exception root = ex;
-                    while (root.InnerException != null) root = root.InnerException;
-                    MelonLogger.Error($"[SafePatcher] '{name}' 패치 실패 (나머지 훅은 계속 적용): {root.GetType().Name}: {root.Message}");
-                }
+                report.Failed.Add(name);
+                MelonLogger.Error($"[SafePatcher] '{name}' 훅 본문이 현재 게임에 없는 멤버를 참조해 적용하지 않습니다: {jitError}");
+                return;
             }
 
-            WarnBrokenHelpers(allTypes);
+            try
+            {
+                var patched = harmony.CreateClassProcessor(type).Patch();
+                if (patched == null || patched.Count == 0)
+                {
+                    report.Skipped++;
+                    report.SkippedNames.Add(name);
+                }
+                else
+                {
+                    report.Applied++;
+                }
+            }
+            catch (Exception ex)
+            {
+                report.Failed.Add(name);
+                Exception root = ex;
+                while (root.InnerException != null) root = root.InnerException;
+                MelonLogger.Error($"[SafePatcher] '{name}' 패치 실패 (나머지 훅은 계속 적용): {root.GetType().Name}: {root.Message}");
+            }
+        }
 
-            string summary = $"[SafePatcher] 훅 적용 요약: 성공 {report.Applied} / 건너뜀(Prepare=false) {report.Skipped} / 실패 {report.Failed.Count} (총 {patchTypes.Count})";
+        private static void LogSummary(Report report, int total)
+        {
+            string summary = $"[SafePatcher] 훅 적용 요약: 성공 {report.Applied} / 건너뜀(Prepare=false) {report.Skipped} / 실패 {report.Failed.Count} (총 {total})";
             if (report.Failed.Count > 0)
             {
                 MelonLogger.Warning(summary);
@@ -122,8 +137,6 @@ namespace DEFLATE_custom_chart.Core
             {
                 MelonLogger.Msg($"[SafePatcher] 건너뛴 훅: {string.Join(", ", report.SkippedNames)}");
             }
-
-            return report;
         }
 
         /// <summary>패치 클래스의 Prefix/Postfix/Finalizer/Transpiler(이름 또는 Harmony 속성 지정)를 미리 JIT합니다.</summary>

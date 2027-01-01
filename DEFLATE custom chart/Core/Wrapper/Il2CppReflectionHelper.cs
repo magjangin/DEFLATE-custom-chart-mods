@@ -256,45 +256,49 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
-            bool foundAnyCandidate = false;
-
-            if (!string.IsNullOrEmpty(directPropertyName))
+            if (TryCandidates(ResolvedWriteMemberCache, MissingMemberSentinel, target, targetType, directPropertyName, fallbackNames, value, TryWriteMember))
             {
-                if (TryWriteMember(target, targetType, directPropertyName, value, out var directResolved, out bool directFound))
-                {
-                    ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), directResolved);
-                    return true;
-                }
-                foundAnyCandidate |= directFound;
-            }
-
-            if (fallbackNames != null)
-            {
-                for (int i = 0; i < fallbackNames.Length; i++)
-                {
-                    string name = fallbackNames[i];
-                    if (!ShouldTryCandidate(name, directPropertyName)) continue;
-                    if (TryWriteMember(target, targetType, name, value, out var fallbackResolved, out bool fallbackFound))
-                    {
-                        if (!string.IsNullOrEmpty(directPropertyName))
-                        {
-                            ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), fallbackResolved);
-                        }
-                        return true;
-                    }
-                    foundAnyCandidate |= fallbackFound;
-                }
-            }
-
-            if (!foundAnyCandidate && !string.IsNullOrEmpty(directPropertyName))
-            {
-                ResolvedWriteMemberCache.TryAdd((targetType, directPropertyName), MissingMemberSentinel);
+                return true;
             }
 
             WarnOnce($"setfail:{targetType.FullName}:{directPropertyName}",
                 $"[SetValueResilient] '{targetType.Name}' 객체에서 '{directPropertyName}' 프로퍼티/필드를 찾지 못해 값 주입에 실패했습니다.");
             return false;
         }
+
+        /// <summary>후보 이름 하나로 쓰기·호출을 해 본다. 멤버가 있었지만 실패한 것(found)과 아예 없는 것을 구분해 돌려준다.</summary>
+        private delegate bool CandidateAttempt<TMember>(object target, Type targetType, string name, object value, out TMember resolved, out bool found);
+
+        /// <summary>
+        /// 원래 이름, 백업 이름 순으로 해 보고 통한 멤버를 원래 이름으로 기억한다. 어느 후보도 없었으면 없다는 것도 기억해 다시 찾지 않는다
+        /// (있는데 실패한 경우는 다음에 다시 해 본다).
+        /// </summary>
+        private static bool TryCandidates<TMember>(
+            ConcurrentDictionary<(Type, string), TMember> cache, TMember missing,
+            object target, Type targetType, string primaryName, string[] fallbackNames, object value,
+            CandidateAttempt<TMember> attempt) where TMember : class
+        {
+            bool hasPrimary = !string.IsNullOrEmpty(primaryName);
+            bool foundAny = false;
+            int fallbackCount = fallbackNames?.Length ?? 0;
+            for (int i = -1; i < fallbackCount; i++)
+            {
+                string name = i < 0 ? primaryName : fallbackNames[i];
+                if (i < 0 ? !hasPrimary : !ShouldTryCandidate(name, primaryName)) continue;
+                if (attempt(target, targetType, name, value, out TMember resolved, out bool found))
+                {
+                    if (hasPrimary) cache.TryAdd((targetType, primaryName), resolved);
+                    return true;
+                }
+                foundAny |= found;
+            }
+
+            if (!foundAny && hasPrimary && missing != null) cache.TryAdd((targetType, primaryName), missing);
+            return false;
+        }
+
+        private static bool TryInvokeCandidate(object target, Type targetType, string name, object value, out MethodInfo resolved, out bool found)
+            => TryInvokeParameterlessMethod(target, targetType, name, out resolved, out found);
 
         /// <summary>
         /// 매개변수 없는 메서드를 직접 호출 우선으로 실행하고, 실패 시 상속 체인까지 백업 리플렉션으로 탐색해 호출합니다.
@@ -322,39 +326,9 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
-            bool foundAnyCandidate = false;
-
-            if (!string.IsNullOrEmpty(methodName))
+            if (TryCandidates(ResolvedMethodCache, MissingMethodSentinel, target, targetType, methodName, fallbackNames, null, TryInvokeCandidate))
             {
-                if (TryInvokeParameterlessMethod(target, targetType, methodName, out var directResolved, out bool directFound))
-                {
-                    ResolvedMethodCache.TryAdd((targetType, methodName), directResolved);
-                    return true;
-                }
-                foundAnyCandidate |= directFound;
-            }
-
-            if (fallbackNames != null)
-            {
-                for (int i = 0; i < fallbackNames.Length; i++)
-                {
-                    string name = fallbackNames[i];
-                    if (!ShouldTryCandidate(name, methodName)) continue;
-                    if (TryInvokeParameterlessMethod(target, targetType, name, out var fallbackResolved, out bool fallbackFound))
-                    {
-                        if (!string.IsNullOrEmpty(methodName))
-                        {
-                            ResolvedMethodCache.TryAdd((targetType, methodName), fallbackResolved);
-                        }
-                        return true;
-                    }
-                    foundAnyCandidate |= fallbackFound;
-                }
-            }
-
-            if (!foundAnyCandidate && !string.IsNullOrEmpty(methodName) && MissingMethodSentinel != null)
-            {
-                ResolvedMethodCache.TryAdd((targetType, methodName), MissingMethodSentinel);
+                return true;
             }
 
             WarnOnce($"invokefail:{targetType.FullName}:{methodName}",

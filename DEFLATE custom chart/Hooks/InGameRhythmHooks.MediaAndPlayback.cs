@@ -24,33 +24,13 @@ namespace DEFLATE_custom_chart.Hooks
             if (!HwaAssetManager.IsTargetTrackActive || string.IsNullOrEmpty(HwaAssetManager.BgmFilePath)) return;
 
             var customClip = HwaAssetManager.CustomBgmClip;
-            var currentClip = audioCom.clip;
             if (customClip != null)
             {
-                if (currentClip == customClip && !audioCom.mute)
-                {
-                    return;
-                }
-
-                // 숙주 곡 오디오가 재생 중이면 즉시 정지시킨 뒤 커스텀 클립으로 교체한다.
-                if (audioCom.isPlaying && currentClip != customClip)
-                {
-                    audioCom.Stop();
-                }
-
-                audioCom.clip = customClip;
-                audioCom.mute = false;
-                ModLog.Verbose($"  - [{contextTag}] Custom BGM 사전 클립 0ms 즉시 할당 완료: '{customClip.name}'");
+                AssignLoadedCustomBgm(audioCom, customClip, contextTag);
                 return;
             }
 
-            // 커스텀 BGM이 아직 로딩 중이면 숙주 곡 클립이 재생되지 않도록 정지·비움·음소거한다.
-            if (audioCom.isPlaying)
-            {
-                audioCom.Stop();
-            }
-            audioCom.clip = null;
-            audioCom.mute = true;
+            SilenceHostAudio(audioCom);
             if (_inGameBgmLoadPending) return;
             _inGameBgmLoadPending = true;
 
@@ -65,41 +45,80 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     if (playGen != _inGamePlayGeneration) return;
                     _inGameBgmLoadPending = false;
-                    try
-                    {
-                        var targetAudio = instance != null ? instance.audioCom : null;
-                        if (targetAudio != null)
-                        {
-                            targetAudio.mute = false;
-                            if (HwaAssetManager.IsInGameplayContext && ReferenceEquals(HwaAssetManager.Active, requestedEntry))
-                            {
-                                ApplyCustomClipToKoreography(instance.playingKoreo);
-                            }
-                        }
-                    }
-                    catch (Exception cbEx)
-                    {
-                        ModLog.Debug($"[{contextTag}] BGM 로드 완료 후 콜백 생략: {cbEx.Message}");
-                    }
+                    OnInGameBgmLoaded(instance, requestedEntry, contextTag);
                 },
                 () =>
                 {
                     if (playGen != _inGamePlayGeneration) return;
                     _inGameBgmLoadPending = false;
-                    try
-                    {
-                        var targetAudio = instance != null ? instance.audioCom : null;
-                        if (targetAudio != null)
-                        {
-                            targetAudio.mute = false;
-                        }
-                    }
-                    catch (Exception cbEx)
-                    {
-                        ModLog.Debug($"[{contextTag}] BGM 실패 콜백 음소거 해제 생략: {cbEx.Message}");
-                    }
-                    MelonLogger.Warning($"  - [{contextTag}] Custom BGM 비동기 로드 실패로 audioCom 음소거를 해제합니다.");
+                    OnInGameBgmFailed(instance, contextTag);
                 }));
+        }
+
+        private static void AssignLoadedCustomBgm(AudioSource audioCom, AudioClip customClip, string contextTag)
+        {
+            var currentClip = audioCom.clip;
+            if (currentClip == customClip && !audioCom.mute)
+            {
+                return;
+            }
+
+            // 숙주 곡 오디오가 재생 중이면 즉시 정지시킨 뒤 커스텀 클립으로 교체한다.
+            if (audioCom.isPlaying && currentClip != customClip)
+            {
+                audioCom.Stop();
+            }
+
+            audioCom.clip = customClip;
+            audioCom.mute = false;
+            ModLog.Verbose($"  - [{contextTag}] Custom BGM 사전 클립 0ms 즉시 할당 완료: '{customClip.name}'");
+        }
+
+        /// <summary>커스텀 BGM이 아직 로딩 중이면 숙주 곡 클립이 재생되지 않도록 정지·비움·음소거한다.</summary>
+        private static void SilenceHostAudio(AudioSource audioCom)
+        {
+            if (audioCom.isPlaying)
+            {
+                audioCom.Stop();
+            }
+            audioCom.clip = null;
+            audioCom.mute = true;
+        }
+
+        private static void OnInGameBgmLoaded(RhythmGameController instance, CustomSongEntry requestedEntry, string contextTag)
+        {
+            try
+            {
+                var targetAudio = instance != null ? instance.audioCom : null;
+                if (targetAudio == null) return;
+
+                targetAudio.mute = false;
+                if (HwaAssetManager.IsInGameplayContext && ReferenceEquals(HwaAssetManager.Active, requestedEntry))
+                {
+                    ApplyCustomClipToKoreography(instance.playingKoreo);
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.Debug($"[{contextTag}] BGM 로드 완료 후 콜백 생략: {ex.Message}");
+            }
+        }
+
+        private static void OnInGameBgmFailed(RhythmGameController instance, string contextTag)
+        {
+            try
+            {
+                var targetAudio = instance != null ? instance.audioCom : null;
+                if (targetAudio != null)
+                {
+                    targetAudio.mute = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                ModLog.Debug($"[{contextTag}] BGM 실패 콜백 음소거 해제 생략: {ex.Message}");
+            }
+            MelonLogger.Warning($"  - [{contextTag}] Custom BGM 비동기 로드 실패로 audioCom 음소거를 해제합니다.");
         }
 
         [HarmonyPatch(typeof(RhythmGameController), "UpdateSongDurationScrollbar")]

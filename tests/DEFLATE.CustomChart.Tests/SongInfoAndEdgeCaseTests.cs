@@ -486,6 +486,29 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal("[Another]", info.SubTitle);
         }
 
+        [Theory]
+        [InlineData("曲名", "作曲")]
+        [InlineData("歌名", "曲师")]
+        [InlineData("标题", "艺术家")]
+        [InlineData("標題", "藝術家")]
+        [InlineData("タイトル", "アーティスト")]
+        public void 중국어와_일본어_이름표도_제목과_아티스트로_읽는다(string titleKey, string artistKey)
+        {
+            var info = SongInfoParser.Parse(new[] { titleKey + " : A", artistKey + "：B" });
+            Assert.Equal("A", info.Title);
+            Assert.Equal("B", info.Artist);
+        }
+
+        [Theory]
+        [InlineData("副标题")]
+        [InlineData("副標題")]
+        [InlineData("サブタイトル")]
+        [InlineData("原曲名")]
+        public void 중국어와_일본어_부제와_원곡은_제목을_덮어쓰지_않는다(string otherKey)
+        {
+            Assert.Equal("A", SongInfoParser.Parse(new[] { "曲名 : A", otherKey + " : C" }).Title);
+        }
+
         [Fact]
         public void 차트_파일명_난이도_판별은_백슬래시_디렉터리명을_무시한다()
         {

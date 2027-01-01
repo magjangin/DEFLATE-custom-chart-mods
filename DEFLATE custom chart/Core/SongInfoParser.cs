@@ -102,9 +102,11 @@ namespace DEFLATE_custom_chart.Core
         }
 
         // 원곡·자켓 크레딧은 곡의 제목·아티스트가 아니다. 같은 항목은 마지막 값을 쓰므로 뒤에 적으면 덮어썼다.
-        private static readonly string[] IgnoredCreditWords = { "원곡", "original", "자켓", "재킷", "jacket", "일러스트", "illust" };
-        private static readonly string[] SubtitleWords = { "subtitle", "sub title", "sub_title", "부제" };
-        private static readonly string[] ArtistWords = { "아티스트", "artist", "작곡", "composer" };
+        private static readonly string[] IgnoredCreditWords = { "원곡", "original", "原曲", "자켓", "재킷", "jacket", "일러스트", "illust", "イラスト" };
+        private static readonly string[] SubtitleWords = { "subtitle", "sub title", "sub_title", "부제", "副标题", "副標題", "サブタイトル" };
+        // 같은 곡 폴더를 다른 커스텀 모드와 함께 쓰므로 중국어·일본어 이름표도 같은 목록으로 받는다.
+        private static readonly string[] TitleWords = { "title", "제목", "曲名", "歌名", "曲目", "标题", "標題", "タイトル" };
+        private static readonly string[] ArtistWords = { "아티스트", "artist", "작곡", "composer", "作曲", "曲师", "曲師", "艺术家", "藝術家", "アーティスト" };
         private static readonly string[] ChartWords = { "chart", "bms", "차트", "채보" };
         private static readonly string[] ChartAuthorWords = { "매퍼", "mapper", "채보", "charter", "제작자", "maker" };
         private static readonly string[] VideoWords = { "영상", "video", "movie" };
@@ -129,7 +131,7 @@ namespace DEFLATE_custom_chart.Core
                 return;
             }
 
-            bool isTitle = HasAny(key, "title", "제목");
+            bool isTitle = HasAny(key, TitleWords);
             if (isAlbum && isTitle)
             {
                 SetText(ref info.Album, val); // "앨범 제목"·"album title"은 곡 제목이 아니라 앨범이다.
