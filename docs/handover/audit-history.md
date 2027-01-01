@@ -2261,3 +2261,8 @@
 
 - **한 일:** 이전 확인판(v1.4.10)과 새 판 DLL을 나란히 불러 해석기·설정·인코딩·곡 정보·WAV 길이를 무작위와 실제 파일 1,500여 개씩 견줬다(차이 0). `BmsControlFlow`의 긴 함수를 `BranchState`로, `LoadBgmCoroutine`의 요청 생성부를 `TryStartBgmRequest`로 나눴다. CI 러너를 `ubuntu-latest`에서 `windows-latest`로 바꿨다(리눅스에서만 어긋나던 경로·파일 잠금 시험 때문에 세 번 실패).
 - **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 391/391 통과.
+
+## 137. 128차 심층 감사 기록 (2027-01-01, v1.4.14) — 긴 함수 분리와 전후 무작위 대조
+
+- **한 일:** `CustomSongEntry.Assets`·`SongInfoParser`·`TextDecoder`·`Il2CppReflectionHelper`·`InGameRhythmHooks.LaneAndLineBar`·`NoteHooks`의 긴 함수를 단계별로 나눴다. 고치기 전과 후의 소스에 같은 무작위 입력(채보·바이트·곡 정보 180,000건)을 넣어 출력을 견줬다(차이 0).
+- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 391/391, `tools` Python 시험 53건 통과.

@@ -169,32 +169,7 @@ namespace DEFLATE_custom_chart.Core
                 return string.Empty;
             }
 
-            // BOM (UTF-32 LE는 FF FE 00 00으로 시작하므로 UTF-16 LE(FF FE)보다 먼저 확인해야 한다)
-            if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
-            {
-                encodingName = "utf-32le (BOM)";
-                return Encoding.UTF32.GetString(bytes, 4, bytes.Length - 4);
-            }
-            if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
-            {
-                encodingName = "utf-32be (BOM)";
-                return Utf32Be.GetString(bytes, 4, bytes.Length - 4);
-            }
-            if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
-            {
-                encodingName = "utf-8 (BOM)";
-                return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
-            }
-            if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
-            {
-                encodingName = "utf-16le (BOM)";
-                return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-            }
-            if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
-            {
-                encodingName = "utf-16be (BOM)";
-                return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-            }
+            if (TryDecodeBom(bytes, out string bomText, out encodingName)) return bomText;
 
             // 엄격 UTF-8 (ASCII 전용 파일도 여기서 끝난다)
             if (TryDecodeStrictUtf8(bytes, out string utf8))
@@ -211,22 +186,8 @@ namespace DEFLATE_custom_chart.Core
                 return utf8;
             }
 
-            // Shift-JIS와 CP949는 서로의 바이트를 '오류 없이' 엉뚱한 글자로 읽는 일이 흔하다. 예전에는 파일 종류별 우선순위로 먼저 되는 쪽을
-            // 골라, Shift-JIS로 저장한 일본어 info.txt가 거의 항상 '궠궘귞'처럼 깨졌다. 둘 다 읽히면 더 자연스러운 쪽을 고른다(v1.1.81).
             int[] candidates = preference == Preference.Chart ? ChartCodePages : KoreanCodePages;
-            bool japaneseOk = TryDecode(932, bytes, out string japanese, out string japaneseName);
-            bool koreanOk = TryDecode(949, bytes, out string korean, out string koreanName);
-            if (japaneseOk || koreanOk)
-            {
-                bool pickJapanese = japaneseOk;
-                if (japaneseOk && koreanOk)
-                {
-                    double oddJapanese = OddRatioAsShiftJis(bytes), oddKorean = OddRatioAsCp949(bytes);
-                    pickJapanese = oddJapanese == oddKorean ? candidates[0] == 932 : oddJapanese < oddKorean;
-                }
-                encodingName = pickJapanese ? japaneseName : koreanName;
-                return pickJapanese ? japanese : korean;
-            }
+            if (TryDecodeJapaneseOrKorean(bytes, preferJapanese: candidates[0] == 932, out string legacy, out encodingName)) return legacy;
 
             if (TryDecode(candidates[candidates.Length - 1], bytes, out string chinese, out string chineseName))
             {
@@ -237,6 +198,45 @@ namespace DEFLATE_custom_chart.Core
             // 최후: Latin-1은 모든 바이트를 문자로 대응시키므로 실패하지 않는다(ASCII 부분은 그대로 보존).
             encodingName = "iso-8859-1 (fallback)";
             return Encoding.Latin1.GetString(bytes);
+        }
+
+        /// <summary>BOM이 있으면 그대로 따른다. UTF-32 LE는 FF FE 00 00으로 시작하므로 UTF-16 LE(FF FE)보다 먼저 확인해야 한다.</summary>
+        private static bool TryDecodeBom(byte[] bytes, out string text, out string encodingName)
+        {
+            (Encoding encoding, int length, string name) =
+                StartsWith(bytes, 0xFF, 0xFE, 0x00, 0x00) ? (Encoding.UTF32, 4, "utf-32le (BOM)")
+                : StartsWith(bytes, 0x00, 0x00, 0xFE, 0xFF) ? (Utf32Be, 4, "utf-32be (BOM)")
+                : StartsWith(bytes, 0xEF, 0xBB, 0xBF) ? (Encoding.UTF8, 3, "utf-8 (BOM)")
+                : StartsWith(bytes, 0xFF, 0xFE) ? (Encoding.Unicode, 2, "utf-16le (BOM)")
+                : StartsWith(bytes, 0xFE, 0xFF) ? (Encoding.BigEndianUnicode, 2, "utf-16be (BOM)")
+                : ((Encoding)null, 0, null);
+
+            encodingName = name;
+            text = encoding?.GetString(bytes, length, bytes.Length - length);
+            return encoding != null;
+        }
+
+        private static bool StartsWith(byte[] bytes, params byte[] mark) =>
+            bytes.Length >= mark.Length && bytes.AsSpan(0, mark.Length).SequenceEqual(mark);
+
+        /// <summary>
+        /// Shift-JIS와 CP949는 서로의 바이트를 '오류 없이' 엉뚱한 글자로 읽는 일이 흔하다. 예전에는 파일 종류별 우선순위로 먼저 되는 쪽을
+        /// 골라, Shift-JIS로 저장한 일본어 info.txt가 거의 항상 '궠궘귞'처럼 깨졌다. 둘 다 읽히면 더 자연스러운 쪽을 고른다(v1.1.81).
+        /// </summary>
+        private static bool TryDecodeJapaneseOrKorean(byte[] bytes, bool preferJapanese, out string text, out string encodingName)
+        {
+            bool japaneseOk = TryDecode(932, bytes, out string japanese, out string japaneseName);
+            bool koreanOk = TryDecode(949, bytes, out string korean, out string koreanName);
+            bool pickJapanese = japaneseOk;
+            if (japaneseOk && koreanOk)
+            {
+                double oddJapanese = OddRatioAsShiftJis(bytes), oddKorean = OddRatioAsCp949(bytes);
+                pickJapanese = oddJapanese == oddKorean ? preferJapanese : oddJapanese < oddKorean;
+            }
+
+            text = pickJapanese ? japanese : korean;
+            encodingName = pickJapanese ? japaneseName : koreanName;
+            return japaneseOk || koreanOk;
         }
 
         /// <summary>

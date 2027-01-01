@@ -135,7 +135,6 @@ namespace DEFLATE_custom_chart.Core
 
             _isBgmLoading = true;
             int currentGen = ++_loadGeneration;
-            bool loaded = false;
             if (!TryStartBgmRequest(out UnityWebRequest www, out UnityWebRequestAsyncOperation requestOp))
             {
                 if (currentGen == _loadGeneration) _isBgmLoading = false;
@@ -153,37 +152,43 @@ namespace DEFLATE_custom_chart.Core
                 yield break;
             }
 
+            if (!AdoptLoadedBgm(www, currentGen, targetAudioSource, forcePlay, onLoaded)) InvokeFailedSafely(onFailed);
+        }
+
+        /// <summary>
+        /// 끝난 요청의 클립을 이 곡의 BGM으로 삼는다. 콜백(<paramref name="onLoaded"/>)까지 전달됐거나 클립을 계속 쓰면 true,
+        /// 호출부가 실패를 알려야 하면 false.
+        /// </summary>
+        private bool AdoptLoadedBgm(UnityWebRequest www, int generation, AudioSource targetAudioSource, bool forcePlay, Action<AudioClip> onLoaded)
+        {
+            bool loaded = false;
             bool onLoadedInvoked = false;
             AudioClip newClip = null;
             try
             {
-                if (www.result == UnityWebRequest.Result.Success)
+                if (www.result != UnityWebRequest.Result.Success)
                 {
-                    newClip = DownloadHandlerAudioClip.GetContent(www);
-                    if (newClip != null)
-                    {
-                        newClip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
-                        newClip.name = Path.GetFileNameWithoutExtension(BgmFilePath);
-
-                        DisposeBgmRequest();
-
-                        _bgmRequest = www;
-                        BgmClip = newClip;
-                        loaded = true;
-
-                        Action<AudioClip> trackedOnLoaded = onLoaded != null
-                            ? clip => { onLoadedInvoked = true; onLoaded(clip); }
-                            : null;
-                        ApplyLoadedBgm(targetAudioSource, forcePlay, trackedOnLoaded, fromCache: false);
-                    }
-                    else
-                    {
-                        MelonLogger.Error($"[커스텀 곡] BGM 클립 변환 실패 ('{Meta.Title}'): 요청은 성공했지만 AudioClip이 비어 있습니다.");
-                    }
+                    MelonLogger.Error($"[커스텀 곡] BGM 비동기 로드 실패 ('{Meta.Title}'): {www.error}");
+                }
+                else if ((newClip = DownloadHandlerAudioClip.GetContent(www)) == null)
+                {
+                    MelonLogger.Error($"[커스텀 곡] BGM 클립 변환 실패 ('{Meta.Title}'): 요청은 성공했지만 AudioClip이 비어 있습니다.");
                 }
                 else
                 {
-                    MelonLogger.Error($"[커스텀 곡] BGM 비동기 로드 실패 ('{Meta.Title}'): {www.error}");
+                    newClip.hideFlags |= HideFlags.DontUnloadUnusedAsset;
+                    newClip.name = Path.GetFileNameWithoutExtension(BgmFilePath);
+
+                    DisposeBgmRequest();
+
+                    _bgmRequest = www;
+                    BgmClip = newClip;
+                    loaded = true;
+
+                    Action<AudioClip> trackedOnLoaded = onLoaded != null
+                        ? clip => { onLoadedInvoked = true; onLoaded(clip); }
+                        : null;
+                    ApplyLoadedBgm(targetAudioSource, forcePlay, trackedOnLoaded, fromCache: false);
                 }
             }
             catch (Exception ex)
@@ -196,35 +201,42 @@ namespace DEFLATE_custom_chart.Core
             }
             finally
             {
-                // 성공하면 스트리밍 클립이 요청의 버퍼를 쓰므로 클립과 수명을 같이한다. 실패한 요청만 즉시 해제.
-                if (!loaded || currentGen != _loadGeneration)
+                if (!loaded || generation != _loadGeneration)
                 {
-                    bool requestOwnedHere = ReferenceEquals(_bgmRequest, www);
-                    if (ReferenceEquals(BgmClip, newClip) && newClip != null)
-                    {
-                        BgmClip = null;
-                    }
-                    if (!onLoadedInvoked && newClip != null)
-                    {
-                        DestroyObjectSafely(newClip, "실패 BGM 클립");
-                    }
-                    if (requestOwnedHere)
-                    {
-                        _bgmRequest = null;
-                    }
-                    if (!loaded || requestOwnedHere)
-                    {
-                        DisposeWebRequestSafely(www);
-                    }
+                    DiscardBgmRequest(www, newClip, keepClip: onLoadedInvoked, loaded);
                     loaded = false;
                 }
-                if (currentGen == _loadGeneration)
+                if (generation == _loadGeneration)
                 {
                     _isBgmLoading = false;
                 }
             }
 
-            if (!loaded && !onLoadedInvoked) InvokeFailedSafely(onFailed);
+            return loaded || onLoadedInvoked;
+        }
+
+        /// <summary>
+        /// 쓰지 않게 된 요청과 클립을 정리한다. 성공한 스트리밍 클립은 요청의 버퍼를 쓰므로 클립과 수명을 같이한다.
+        /// </summary>
+        private void DiscardBgmRequest(UnityWebRequest www, AudioClip newClip, bool keepClip, bool loaded)
+        {
+            bool requestOwnedHere = ReferenceEquals(_bgmRequest, www);
+            if (ReferenceEquals(BgmClip, newClip) && newClip != null)
+            {
+                BgmClip = null;
+            }
+            if (!keepClip && newClip != null)
+            {
+                DestroyObjectSafely(newClip, "실패 BGM 클립");
+            }
+            if (requestOwnedHere)
+            {
+                _bgmRequest = null;
+            }
+            if (!loaded || requestOwnedHere)
+            {
+                DisposeWebRequestSafely(www);
+            }
         }
 
         /// <summary>BGM 파일을 스트리밍으로 읽는 요청을 만들어 보낸다. 실패하면 요청을 정리하고 false.</summary>

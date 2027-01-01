@@ -191,37 +191,37 @@ namespace DEFLATE_custom_chart.Core.Wrapper
                 }
             }
 
+            return ReadFromCandidates(target, targetType, directPropertyName, fallbackNames, readCacheKey, defaultValue);
+        }
+
+        /// <summary>원래 이름 → 대체 이름 순으로 읽어 보고, 통한 멤버(또는 '없음')를 다음 번을 위해 기억한다.</summary>
+        private static T ReadFromCandidates<T>(
+            object target,
+            Type targetType,
+            string directPropertyName,
+            string[] fallbackNames,
+            (Type, string, Type) readCacheKey,
+            T defaultValue)
+        {
+            bool canCache = !string.IsNullOrEmpty(directPropertyName);
             bool foundAnyCandidate = false;
+            int fallbackCount = fallbackNames != null ? fallbackNames.Length : 0;
 
-            if (!string.IsNullOrEmpty(directPropertyName))
+            for (int i = -1; i < fallbackCount; i++)
             {
-                if (TryReadMember(target, targetType, directPropertyName, out T directVal, out var directResolved, out bool directFound))
+                bool isDirect = i < 0;
+                string name = isDirect ? directPropertyName : fallbackNames[i];
+                if (isDirect ? !canCache : !ShouldTryCandidate(name, directPropertyName)) continue;
+
+                if (TryReadMember(target, targetType, name, out T value, out var resolved, out bool found))
                 {
-                    ResolvedReadMemberCache.TryAdd(readCacheKey, directResolved);
-                    return directVal != null ? directVal : defaultValue;
+                    if (canCache) ResolvedReadMemberCache.TryAdd(readCacheKey, resolved);
+                    return value != null ? value : defaultValue;
                 }
-                foundAnyCandidate |= directFound;
+                foundAnyCandidate |= found;
             }
 
-            if (fallbackNames != null)
-            {
-                for (int i = 0; i < fallbackNames.Length; i++)
-                {
-                    string name = fallbackNames[i];
-                    if (!ShouldTryCandidate(name, directPropertyName)) continue;
-                    if (TryReadMember(target, targetType, name, out T fallbackVal, out var fallbackResolved, out bool fallbackFound))
-                    {
-                        if (!string.IsNullOrEmpty(directPropertyName))
-                        {
-                            ResolvedReadMemberCache.TryAdd(readCacheKey, fallbackResolved);
-                        }
-                        return fallbackVal != null ? fallbackVal : defaultValue;
-                    }
-                    foundAnyCandidate |= fallbackFound;
-                }
-            }
-
-            if (!foundAnyCandidate && !string.IsNullOrEmpty(directPropertyName))
+            if (!foundAnyCandidate && canCache)
             {
                 ResolvedReadMemberCache.TryAdd(readCacheKey, MissingMemberSentinel);
             }
