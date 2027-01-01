@@ -2271,4 +2271,4 @@
 
 - **한 일:** `info.txt` 이름표를 형제 모드 일곱 개가 같은 목록으로 읽게 맞췄다(중국어·일본어 제목·부제·아티스트, 시험 9건). `EnsureInGameCustomBgm`을 `AssignLoadedCustomBgm`·`SilenceHostAudio`·`OnInGameBgmLoaded`·`OnInGameBgmFailed`로, `SafePatcher.PatchAll`을 `TryCollectTypes`·`ApplyPatchClass`·`LogSummary`로 나누고 `Il2CppReflectionHelper`의 중복을 `TryCandidates<TMember>`로 합쳤다. 이전 판과 곡 정보·ACF 80,000건을 견줘, 새 이름표를 빼면 차이 0.
 - **주의:** 배포 없이 빌드만 하려면 `-p:SkipDeploy=true`를 쓴다. 다른 이름의 속성은 조용히 무시되고 게임 `Mods\`에 배포된다.
-- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과.
+- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과. 게시 전 `tools/smoke/run.py` 첫 회 PASS(노트 552개 주입, 드롭 0).
