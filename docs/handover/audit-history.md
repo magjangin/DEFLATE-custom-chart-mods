@@ -2276,4 +2276,4 @@
 ## 139. 130차 심층 감사 기록 (2027-01-02, v1.4.16) — 긴 함수 분리와 덤프 도구 대조
 
 - **한 일:** `SmokeTest.SelectAndPlay`(118줄)를 `FindSongListUi`·`WaitUntilUiSettled`·`SelectUntilHeld`·`ConfirmPlay`로 나누고 함께 보는 값을 `SelectionRun`에 담았다. 단계가 실패하면 `run.Fail`이 `Stopped`를 세워 다음 단계로 가지 않는다. `CreateTrackBlock`의 ID 확보는 `AssignNewId`, 로딩 화면 표지는 `SetLoadingCover`, 로그는 `LogLoadingEntry`로 뺐다. `SignatureDumper`는 `Collect<T>`가 멤버 다섯 종류의 같은 반복을 맡는다.
-- **확인:** 덤프 도구 전후 출력 819개 파일 같음(기록 시각만 다름), `check_hook_targets.py` 66개 문제 0건, `bump_version.py --check`, `check_docs.py`, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과. @@DEFLATE@@
+- **확인:** 덤프 도구 전후 출력 819개 파일 같음(기록 시각만 다름), `check_hook_targets.py` 66개 문제 0건, `bump_version.py --check`, `check_docs.py`, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과. 커스텀 곡을 자동으로 연주해 통과(노트 552개 주입, 빠진 노트 0개).
