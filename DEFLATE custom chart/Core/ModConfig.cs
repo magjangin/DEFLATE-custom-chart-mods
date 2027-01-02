@@ -163,68 +163,55 @@ namespace DEFLATE_custom_chart.Core
             return parsed.SeenKeys;
         }
 
+        private static void WarnList<T>(List<T> items, string messagePrefix, Func<T, string> format, int maxShown = int.MaxValue, string overflowUnit = "개")
+        {
+            if (items.Count == 0) return;
+            int shown = Math.Min(items.Count, maxShown);
+            var parts = new List<string>(shown);
+            for (int i = 0; i < shown; i++)
+            {
+                parts.Add(format(items[i]));
+            }
+            string more = items.Count > shown ? $" 외 {items.Count - shown}{overflowUnit}" : string.Empty;
+            MelonLogger.Warning($"[ModConfig] {messagePrefix}: {string.Join(", ", parts)}{more}");
+        }
+
         /// <summary>
         /// 철자가 틀린 키(예: <c>NoteSwy=1</c>)는 예전에는 조용히 무시돼, 사용자는 설정이 왜 안 먹는지 알 수 없었다.
         /// 모르는 키를 한 번에 알리고, 편집 거리 2 이내의 비슷한 키가 있으면 함께 제안한다.
         /// </summary>
         private static void WarnUnknownKeys(List<string> unknownKeys)
         {
-            if (unknownKeys.Count == 0) return;
-            var parts = new List<string>(unknownKeys.Count);
-            foreach (var key in unknownKeys)
+            WarnList(unknownKeys, "config.txt에 알 수 없는 설정 키가 있어 무시했습니다", key =>
             {
                 string suggestion = ModConfigParser.SuggestKey(key);
-                parts.Add(suggestion != null ? $"'{key}'('{suggestion}'?)" : $"'{key}'");
-            }
-            MelonLogger.Warning($"[ModConfig] config.txt에 알 수 없는 설정 키가 있어 무시했습니다: {string.Join(", ", parts)}");
+                return suggestion != null ? $"'{key}'('{suggestion}'?)" : $"'{key}'";
+            });
         }
 
         private static void WarnInvalidValues(List<(string Key, string RawValue)> invalidValues)
         {
-            if (invalidValues.Count == 0) return;
-            var parts = new List<string>(invalidValues.Count);
-            foreach (var item in invalidValues)
-            {
-                parts.Add($"{item.Key}='{item.RawValue}'");
-            }
-            MelonLogger.Warning($"[ModConfig] config.txt에 잘못된 설정 값이 있어 기본값을 사용합니다: {string.Join(", ", parts)}");
+            WarnList(invalidValues, "config.txt에 잘못된 설정 값이 있어 기본값을 사용합니다",
+                item => $"{item.Key}='{item.RawValue}'");
         }
 
         /// <summary>형식은 맞지만 허용 범위를 벗어나 조정된 값을 알린다(예: LogLevel=5 → 2). 예전에는 조용히 잘랐다.</summary>
         private static void WarnAdjustedValues(List<(string Key, string RawValue, string AppliedValue)> adjustedValues)
         {
-            if (adjustedValues.Count == 0) return;
-            var parts = new List<string>(adjustedValues.Count);
-            foreach (var item in adjustedValues)
-            {
-                parts.Add($"{item.Key}={item.RawValue} → {item.AppliedValue}");
-            }
-            MelonLogger.Warning($"[ModConfig] config.txt 설정 값이 허용 범위를 벗어나 조정했습니다: {string.Join(", ", parts)}");
+            WarnList(adjustedValues, "config.txt 설정 값이 허용 범위를 벗어나 조정했습니다",
+                item => $"{item.Key}={item.RawValue} → {item.AppliedValue}");
         }
 
         private static void WarnUnreadableLines(List<string> unreadableLines)
         {
-            if (unreadableLines.Count == 0) return;
-            const int MaxShown = 5;
-            var parts = new List<string>(Math.Min(unreadableLines.Count, MaxShown));
-            foreach (var line in unreadableLines)
-            {
-                if (parts.Count == MaxShown) break;
-                parts.Add($"'{(line.Length > 40 ? line.Substring(0, 40) + "…" : line)}'");
-            }
-            string more = unreadableLines.Count > MaxShown ? $" 외 {unreadableLines.Count - MaxShown}줄" : string.Empty;
-            MelonLogger.Warning($"[ModConfig] config.txt에서 '키=값' 형식이 아니라 읽지 못한 줄이 있습니다(설명은 앞에 #을 붙이세요): {string.Join(", ", parts)}{more}");
+            WarnList(unreadableLines, "config.txt에서 '키=값' 형식이 아니라 읽지 못한 줄이 있습니다(설명은 앞에 #을 붙이세요)",
+                line => $"'{(line.Length > 40 ? line.Substring(0, 40) + "…" : line)}'", maxShown: 5, overflowUnit: "줄");
         }
 
         private static void WarnConflictingKeys(List<(string Key, string UsedValue)> conflictingKeys)
         {
-            if (conflictingKeys.Count == 0) return;
-            var parts = new List<string>(conflictingKeys.Count);
-            foreach (var item in conflictingKeys)
-            {
-                parts.Add($"{item.Key}={item.UsedValue}");
-            }
-            MelonLogger.Warning($"[ModConfig] config.txt에 같은 설정이 서로 다른 값으로 여러 번 있어 마지막 값을 씁니다: {string.Join(", ", parts)}");
+            WarnList(conflictingKeys, "config.txt에 같은 설정이 서로 다른 값으로 여러 번 있어 마지막 값을 씁니다",
+                item => $"{item.Key}={item.UsedValue}");
         }
 
         public static void Save()
