@@ -8,6 +8,8 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <!-- 게임 설치 폴더 (끝에 \ 포함). 다른 경로면 dotnet build -p:GameDir=... 로 덮어쓰기 -->
     <GameDir Condition="'$(GameDir)' == ''">H:\steam\steamapps\common\DEFLATE\</GameDir>
+    <!-- 빌드한 폴더의 경로(Windows 계정 이름이 들어갈 수 있다)를 DLL에 남기지 않는다 -->
+    <PathMap>$(MSBuildProjectDirectory)\=mod\</PathMap>
   </PropertyGroup>
 
   <ItemGroup>
