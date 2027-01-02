@@ -2288,4 +2288,4 @@
 
 - **한 일:** 같은 무작위 채보를 일곱 모드의 해석기에 넣고 파이썬으로 따로 계산한 시각과 견줬다(정상 채보 3,000곡 차이 0). 일부러 어지럽힌 채보에서만 차이가 나왔다: ① `#WAV`와 `#BPM`·`#STOP`의 번호 글자 수가 다르면 변속·정지가 빠졌다 → `DetectNoteValueWidth`를 `DetectIdWidths`로 바꿔 노트 폭과 표 폭(`BmsHeader.TableKeyWidth`)을 따로 정한다. ② 머리줄을 전각 공백·줄바꿈 없는 공백으로 띄우면 못 읽었다 → `WhitespaceChars`에 추가.
 - **남긴 것:** 홀수 길이 데이터 줄을 건너뛰는 것과 길이 0 마디 처리는 전에 정한 동작이라 그대로 두었다.
-- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 405/405, `tools` Python 시험 통과.
+- **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 405/405, `tools` Python 시험 통과. 게시 전 게임에서 `tools/smoke/run.py` PASS(552노트 = 게임 552, 드롭 0, 훅 실패 0). 번호 폭을 섞은 채보는 게임에서 돌려 보지 않았다.
