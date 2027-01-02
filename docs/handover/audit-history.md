@@ -2289,3 +2289,20 @@
 - **한 일:** 같은 무작위 채보를 일곱 모드의 해석기에 넣고 파이썬으로 따로 계산한 시각과 견줬다(정상 채보 3,000곡 차이 0). 일부러 어지럽힌 채보에서만 차이가 나왔다: ① `#WAV`와 `#BPM`·`#STOP`의 번호 글자 수가 다르면 변속·정지가 빠졌다 → `DetectNoteValueWidth`를 `DetectIdWidths`로 바꿔 노트 폭과 표 폭(`BmsHeader.TableKeyWidth`)을 따로 정한다. ② 머리줄을 전각 공백·줄바꿈 없는 공백으로 띄우면 못 읽었다 → `WhitespaceChars`에 추가.
 - **남긴 것:** 홀수 길이 데이터 줄을 건너뛰는 것과 길이 0 마디 처리는 전에 정한 동작이라 그대로 두었다.
 - **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 405/405, `tools` Python 시험 통과. 게시 전 게임에서 `tools/smoke/run.py` PASS(552노트 = 게임 552, 드롭 0, 훅 실패 0). 번호 폭을 섞은 채보는 게임에서 돌려 보지 않았다.
+
+## 142. 133차 심층 감사 기록 (2027-01-02, v1.4.19) — 10회차 풀코스(리팩토링·예외 격리·성능·도구 수정)
+
+- **한 일 (9커밋 + 10회차 점검만):**
+  - r1: `Core/Wrapper/Il2CppReflectionHelper.cs` 프로퍼티·필드 읽기/쓰기 중복 블록을 `TryReadProperty`/`TryReadField`/`TryWriteProperty`/`TryWriteField`로 통합.
+  - r2: `Core/HwaAssetManager.cs` `HasLiveTexture(Sprite)` 헬퍼를 추가해 `CustomSongEntry.Assets.cs`·`HwaAssetManager.cs`·`CustomTrackWrapper.cs`·`LoadingSceneHooks.cs`의 파괴된 Unity 커버 텍스처 접근을 일관 격리.
+  - r3: `Core/Bms/BmsParser.Timeline.cs`(599줄)에서 BGM 처리 메서드 9개를 `Core/Bms/BmsParser.Bgm.cs` `partial` 파일로 분할하고 `BmsParser.IsAllZeros`가 `IsAllZerosSpan`을 재사용하도록 통합.
+  - r4: `Hooks/InGameRhythmHooks.LaneAndLineBar.cs`의 `ReplaceLaneEventsFromTrack`/`AtSample` 및 `ReplaceLineBarEventsFromTrack`/`AtSample` 중복 `Postfix` 본문을 `ReplaceLaneEvents`/`ReplaceLineBarEvents`로 통합(`HookArgs`·`try/catch`·패치 시그니처 불변).
+  - r5: `Core/TextDecoder.cs` `StartsWith`의 `params byte[]` 힙 할당을 무할당 오버로드로 제거하고 `Core/ChartDiagnostics.cs` `CountNear`를 정렬 투포인터 O(N+M)(`long` 비교)으로 최적화.
+  - r6: `HwaAssetManager.PlayClipOnSource` 파괴된 `AudioSource` 예외 격리 및 `SignatureDumper`(`SignatureDumper.cs`·`Program.cs`) 디렉터리 열거 예외 격리.
+  - r7: `tools/check_hook_targets.py` `return_type_of` 반환 타입 부분 일치 버그 수정 및 `dump_freshness` `file_sha256` `OSError` 가드 추가.
+  - r8: C# 회귀 테스트 3건(5종 BOM·영상 제작자 키 경계·BGM `00` 채널/백슬래시 경로), Python 회귀 테스트 2건(`return_type_of`·`dump_freshness` `OSError`) 추가.
+  - r9: 4개 언어 `README*.md` 테스트 수치를 `408/55`로 동기화.
+  - r10: 점검만, 수정 없음(모든 `.cs`/`.py` 파일 600줄 미만, TODO/FIXME/잔여 파일 0건, 66훅 `64 OK / 2 SKIP / 문제 0건`, `dump=FRESH`).
+- **청소:** `main`에 머지 완료된 로컬 브랜치 2개(`refactor/audit-10rounds-1231-p3`, `refactor/full-course-0101-p4`)를 `git branch -d`로 정리.
+- **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목(실기 검증 전 유지), `BmsControlFlow.cs`(8개 형제 모드 공용), `#BASE 62` 미지원, 의도된 이름 바인딩 5곳.
+- **확인:** 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시). `bump_version.py --check`(1.4.19), `check_docs.py`(242 링크), `check_hook_targets.py`(66훅 `64 OK / 2 SKIP / 문제 0건`), Release 빌드(`-warnaserror -p:SkipDeploy=true`)·`SignatureDumper`(`net8.0`) 경고 0/오류 0, C# **408/408**, Python **55/55**.

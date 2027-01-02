@@ -2,6 +2,31 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.19] - 2027-01-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 리팩토링 (10회차 풀코스)
+- `Core/Wrapper/Il2CppReflectionHelper.cs`: `TryReadResolvedMember`/`TryReadMember`와 `TryWriteResolvedMember`/`TryWriteMember`의 중복 프로퍼티·필드 읽기/쓰기 try/catch 블록을 `TryReadProperty`/`TryReadField`/`TryWriteProperty`/`TryWriteField` 헬퍼로 통합했습니다.
+- `Core/Bms/BmsParser.Timeline.cs` (599줄): BGM 채널·오브젝트 처리 메서드 9개를 `Core/Bms/BmsParser.Bgm.cs` `partial` 파일로 분할하고, `BmsParser.IsAllZeros`가 `IsAllZerosSpan`을 재사용하도록 중복을 제거했습니다.
+- `Hooks/InGameRhythmHooks.LaneAndLineBar.cs`: `ReplaceLaneEventsFromTrack`/`AtSample` 및 `ReplaceLineBarEventsFromTrack`/`AtSample`의 중복 `Postfix` 본문을 `ReplaceLaneEvents`/`ReplaceLineBarEvents` 헬퍼로 통합했습니다(`[HarmonyPatch]`·시그니처·`HookArgs`·`try/catch` 경계 불변).
+
+### 수정 · 예외 격리 · 성능 최적화
+- `Core/HwaAssetManager.cs` 등 4파일: `HasLiveTexture(Sprite)` 헬퍼로 파괴된 Unity 커버 텍스처 접근 예외를 일관 격리하고, `PlayClipOnSource`의 파괴된 `AudioSource` 예외가 `onLoaded` 콜백을 건너뛰지 않도록 격리했습니다.
+- `Core/TextDecoder.cs`: `StartsWith`의 `params byte[]` 힙 할당(파일당 최대 5회)을 2/3/4바이트 무할당 오버로드로 제거했습니다.
+- `Core/ChartDiagnostics.cs`: 정렬된 샘플 목록에 대한 `CountNear`를 O(N log M) 이진 탐색에서 O(N + M) 투포인터 스캔(`long` 오버플로 방어)으로 바꿨습니다.
+- `SignatureDumper/SignatureDumper.cs`·`Program.cs`: `*_Data` 폴더 및 `Decompiled/` 파일 열거에 예외 격리를 추가했습니다.
+- `tools/check_hook_targets.py`: `return_type_of`에서 메서드 이름이 반환 타입의 부분 문자열일 때 반환 타입이 훼손되던 버그를 수정하고, `dump_freshness`의 `file_sha256`에 `OSError` 가드를 추가했습니다.
+
+### 테스트 & 문서
+- `tests/DEFLATE.CustomChart.Tests`(+3: 5종 BOM/짧은 바이트 경계, 영상 제작자 키 경계, BGM 00채널/백슬래시 경로) → **408/408** 통과.
+- `tools/test_check_hook_targets.py`(+2: `return_type_of` 부분 일치, `dump_freshness` `OSError`) → Python **55/55** 통과.
+- 4개 언어 `README*.md` 테스트 수치(408/55)와 `AGENTS.md` 보호 구역(Do-Not-Touch)을 동기화했습니다.
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시).
+- `DEFLATE custom chart` Release(`-warnaserror -p:SkipDeploy=true`)·`SignatureDumper`(`net8.0`) 경고 0/오류 0, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건` (`dump=FRESH`), `check_docs.py` 242개 링크 유효, `bump_version.py --check` 통과.
+
 ## [1.4.18] - 2027-01-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
