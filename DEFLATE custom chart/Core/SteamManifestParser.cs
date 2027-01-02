@@ -22,6 +22,7 @@ namespace DEFLATE_custom_chart.Core
                 if (lineEnd < 0) lineEnd = len;
 
                 int i = pos;
+                if (i == 0 && i < lineEnd && acfText[i] == '\uFEFF') i++;
                 if (TryReadQuoted(acfText, ref i, lineEnd, out int keyStart, out int keyLength) &&
                     keyLength == key.Length &&
                     string.Compare(acfText, keyStart, key, 0, key.Length, StringComparison.OrdinalIgnoreCase) == 0 &&

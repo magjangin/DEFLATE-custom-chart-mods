@@ -97,7 +97,7 @@ namespace DEFLATE_custom_chart.Core
             _originalTitleCollisions.Clear();
             Active = null;
 
-            if (!Directory.Exists(HwaDirectoryPath)) return;
+            if (string.IsNullOrEmpty(MelonEnvironment.GameRootDirectory) || !Directory.Exists(HwaDirectoryPath)) return;
 
             int failedFolders = 0;
 

@@ -328,5 +328,43 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Single(chart.Notes);
             Assert.DoesNotContain(chart.Warnings, w => w.Contains("BGM("));
         }
+
+        [Fact]
+        public void LN채널과_일반단타_혼재차트에서_GroupNotes_필터_적용후에도_페어링이_정확하다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#WAV01 hihat.wav",
+                "#00011:01010101",
+                "#00012:01010101",
+                "#00056:0100",
+                "#00156:0100",
+                "#00113:0101");
+
+            Assert.Equal(11, chart.Notes.Count);
+            Assert.Equal(1, chart.HoldPairedCount);
+            var ln = Assert.Single(chart.Notes, n => n.IsLongNote);
+            Assert.Equal("56", ln.Channel);
+            Assert.Equal(0.0, ln.TimeSeconds, 6);
+            Assert.Equal(2.0, ln.LongNoteEndTimeSeconds, 6);
+        }
+
+        [Fact]
+        public void LNOBJ와_LN채널_혼재차트에서_5x_헤드가_고아테일로_삭제되지_않는다()
+        {
+            var chart = Parse(
+                "#BPM 120",
+                "#LNOBJ 02",
+                "#WAV01 hihat.wav",
+                "#WAV02 ln_end.wav",
+                "#00056:0200",
+                "#00156:0100",
+                "#00216:0102");
+
+            Assert.Equal(2, chart.Notes.Count);
+            Assert.Equal(2, chart.HoldPairedCount);
+            Assert.Equal(0, chart.HoldOrphanTailCount);
+            Assert.All(chart.Notes, n => Assert.True(n.IsLongNote));
+        }
     }
 }
