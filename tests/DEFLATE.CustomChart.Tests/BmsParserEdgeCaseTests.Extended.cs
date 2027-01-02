@@ -319,5 +319,14 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Single(chart.Notes);
             Assert.DoesNotContain(chart.Warnings, w => w.Contains("BGM("));
         }
+
+        [Fact]
+        public void BGM_01채널_전부_00인_줄과_백슬래시_경로는_오탐없이_처리된다()
+        {
+            var parser = new BmsParser { BgmFileName = @"C:\hwa\song\music.ogg" };
+            var chart = parser.Parse(string.Join("\n", "#BPM 120", "#WAV01 hihat_1.wav", "#WAV02 music.wav", "#00101:000000", "#00216:01"));
+            Assert.Single(chart.Notes);
+            Assert.DoesNotContain(chart.Warnings, w => w.Contains("BGM("));
+        }
     }
 }
