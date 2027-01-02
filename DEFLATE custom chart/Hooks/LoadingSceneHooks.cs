@@ -3,6 +3,7 @@ using System.Globalization;
 using MelonLoader;
 using HarmonyLib;
 using Il2Cppdizzylab.castor;
+using UnityEngine;
 using UnityEngine.UI;
 using DEFLATE_custom_chart.Core;
 using DEFLATE_custom_chart.Core.Wrapper;
@@ -17,6 +18,15 @@ namespace DEFLATE_custom_chart.Hooks
             if (text != null) text.text = value;
         }
 
+        private static void SetLoadingCover(LoadingGamePlay instance, Func<Image> directGetter, string propertyName, string[] fallbacks, Sprite cover)
+        {
+            var image = Il2CppReflectionHelper.GetValueResilient(instance, directGetter, propertyName, fallbacks, null);
+            if (image != null && image.sprite != cover) image.sprite = cover;
+        }
+
+        private static GameData ReadGameData(LoadingGamePlay instance)
+            => Il2CppReflectionHelper.GetValueResilient<GameData>(instance, () => instance.gameData, "gameData", MemberFallbacks.LoadingUi.GameData, null);
+
         private static GameData ApplyLoadingUiMetadata(LoadingGamePlay instance)
         {
             try
@@ -24,12 +34,7 @@ namespace DEFLATE_custom_chart.Hooks
                 // 로딩 씬마다 3번(Start / InitializeAndPlayAnimations / HandleEmptyFields) 불리므로, 순정 곡이면
                 // gameData IL2CPP 읽기(실패 시 폴백 후보 순회)까지 가지 않고 바로 끝낸다(v1.1.32 순서 조정).
                 if (instance == null || !HwaAssetManager.IsTargetTrackActive) return null;
-                var gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
-                    instance,
-                    () => instance.gameData,
-                    "gameData",
-                    MemberFallbacks.LoadingUi.GameData,
-                    null);
+                var gd = ReadGameData(instance);
                 if (gd == null) return null;
 
                 var meta = HwaAssetManager.CurrentMeta;
@@ -57,21 +62,8 @@ namespace DEFLATE_custom_chart.Hooks
 
                 if (customCover != null && customCover.texture != null)
                 {
-                    var coverImg = Il2CppReflectionHelper.GetValueResilient<Image>(
-                        instance,
-                        () => instance.NowTrackCover,
-                        "NowTrackCover",
-                        MemberFallbacks.LoadingUi.Cover,
-                        null);
-                    if (coverImg != null && coverImg.sprite != customCover) coverImg.sprite = customCover;
-
-                    var coverBgImg = Il2CppReflectionHelper.GetValueResilient<Image>(
-                        instance,
-                        () => instance.NowTrackCover_bg,
-                        "NowTrackCover_bg",
-                        MemberFallbacks.LoadingUi.CoverBg,
-                        null);
-                    if (coverBgImg != null && coverBgImg.sprite != customCover) coverBgImg.sprite = customCover;
+                    SetLoadingCover(instance, () => instance.NowTrackCover, "NowTrackCover", MemberFallbacks.LoadingUi.Cover, customCover);
+                    SetLoadingCover(instance, () => instance.NowTrackCover_bg, "NowTrackCover_bg", MemberFallbacks.LoadingUi.CoverBg, customCover);
                 }
 
                 ModLog.Verbose($"[로딩 씬 커스텀 UI 주입] 제목: '{meta.Title}' | 아티스트: '{meta.Artist}' | 매퍼: '{meta.ChartAuthor}' | BGA: '{meta.BgaAuthor}' | 난이도: {diffIdx}(★{targetStar}) | 앨범: '{meta.Album}'");
@@ -82,6 +74,24 @@ namespace DEFLATE_custom_chart.Hooks
                 MelonLogger.Warning($"[로딩 씬 UI 주입] ApplyLoadingUiMetadata 처리 중 예외: {ex.Message}");
                 return null;
             }
+        }
+
+        private static void LogLoadingEntry(GameData gd)
+        {
+            if (gd == null) return;
+            var meta = HwaAssetManager.CurrentMeta;
+            string title = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackTitle, "NowTrackTitle", MemberFallbacks.GameData.Title, string.Empty);
+            string author = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackAurthor, "NowTrackAurthor", MemberFallbacks.GameData.Author, string.Empty);
+            string id = Il2CppReflectionHelper.GetValueResilient(gd, () => gd.NowTrackID, "NowTrackID", MemberFallbacks.GameData.TrackId, string.Empty);
+
+            ModLog.Verbose("==================================================");
+            ModLog.Verbose($"[로딩 씬 진입 감지] TargetActive: {HwaAssetManager.IsTargetTrackActive}");
+            ModLog.Verbose($"  - 곡 제목:      '{title}'");
+            ModLog.Verbose($"  - 곡 아티스트:   '{author}'");
+            ModLog.Verbose($"  - 채보 매퍼:    '{meta.ChartAuthor}'");
+            ModLog.Verbose($"  - PV/BGA 제작자: '{meta.BgaAuthor}'");
+            ModLog.Verbose($"  - 곡 ID:        '{id}'");
+            ModLog.Verbose("==================================================");
         }
 
         [HarmonyPatch(typeof(LoadingGamePlay), nameof(LoadingGamePlay.Start))]
@@ -107,46 +117,7 @@ namespace DEFLATE_custom_chart.Hooks
                         MelonCoroutines.Start(HwaAssetManager.LoadCustomBgmCoroutine(null, false));
                     }
 
-                    if (!ModLog.IsVerbose || __instance == null) return;
-                    if (gd == null)
-                    {
-                        gd = Il2CppReflectionHelper.GetValueResilient<GameData>(
-                            __instance,
-                            () => __instance.gameData,
-                            "gameData",
-                            MemberFallbacks.LoadingUi.GameData,
-                            null);
-                    }
-                    if (gd == null) return;
-
-                    var meta = HwaAssetManager.CurrentMeta;
-                    string trackTitle = Il2CppReflectionHelper.GetValueResilient(
-                        gd,
-                        () => gd.NowTrackTitle,
-                        "NowTrackTitle",
-                        MemberFallbacks.GameData.Title,
-                        string.Empty);
-                    string trackAuthor = Il2CppReflectionHelper.GetValueResilient(
-                        gd,
-                        () => gd.NowTrackAurthor,
-                        "NowTrackAurthor",
-                        MemberFallbacks.GameData.Author,
-                        string.Empty);
-                    string trackId = Il2CppReflectionHelper.GetValueResilient(
-                        gd,
-                        () => gd.NowTrackID,
-                        "NowTrackID",
-                        MemberFallbacks.GameData.TrackId,
-                        string.Empty);
-
-                    ModLog.Verbose("==================================================");
-                    ModLog.Verbose($"[로딩 씬 진입 감지] TargetActive: {HwaAssetManager.IsTargetTrackActive}");
-                    ModLog.Verbose($"  - 곡 제목:      '{trackTitle}'");
-                    ModLog.Verbose($"  - 곡 아티스트:   '{trackAuthor}'");
-                    ModLog.Verbose($"  - 채보 매퍼:    '{meta.ChartAuthor}'");
-                    ModLog.Verbose($"  - PV/BGA 제작자: '{meta.BgaAuthor}'");
-                    ModLog.Verbose($"  - 곡 ID:        '{trackId}'");
-                    ModLog.Verbose("==================================================");
+                    if (ModLog.IsVerbose && __instance != null) LogLoadingEntry(gd ?? ReadGameData(__instance));
                 }
                 catch (Exception ex)
                 {

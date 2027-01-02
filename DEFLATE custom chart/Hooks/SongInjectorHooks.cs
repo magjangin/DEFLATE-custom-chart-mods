@@ -278,43 +278,16 @@ namespace DEFLATE_custom_chart.Hooks
                     return null;
                 }
 
-                // 2) RegenerateID 호출 시도 (메서드명 변경 시 안전 가드 + 상속 체인 백업 리플렉션)
-                Il2CppReflectionHelper.InvokeMethodResilient(
-                    cloneBlock,
-                    () => cloneBlock.RegenerateID(),
-                    "RegenerateID",
-                    MemberFallbacks.TrackBlock.RegenerateIdMethod);
-
-                // 3) 새로 생성된 ID만 1회 읽기 (실패 시 CUSTOM_<Guid> 폴백 ID 할당)
-                string newId = Il2CppReflectionHelper.GetValueResilient(cloneBlock, () => cloneBlock.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, string.Empty);
-                if (string.IsNullOrEmpty(newId) ||
-                    string.Equals(newId, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
-                {
-                    string fallbackId = "CUSTOM_" + Guid.NewGuid().ToString("N");
-                    MelonLogger.Warning($"[곡 목록 주입] RegenerateID 미작동 감지. 폴백 고유 ID를 직접 할당합니다: '{fallbackId}'");
-                    Il2CppReflectionHelper.SetValueResilient(
-                        cloneBlock,
-                        () => cloneBlock.uniqueID = fallbackId,
-                        "uniqueID",
-                        MemberFallbacks.TrackBlock.UniqueId,
-                        fallbackId);
-                    newId = Il2CppReflectionHelper.GetValueResilient(
-                        cloneBlock,
-                        () => cloneBlock.uniqueID,
-                        "uniqueID",
-                        MemberFallbacks.TrackBlock.UniqueId,
-                        fallbackId);
-                }
-
-                if (string.IsNullOrEmpty(newId) ||
-                    string.Equals(newId, sourceWrapper.UniqueID, StringComparison.OrdinalIgnoreCase))
+                // 2) 숙주 곡과 다른 고유 ID 확보
+                string newId = AssignNewId(cloneBlock, sourceWrapper.UniqueID);
+                if (newId == null)
                 {
                     MelonLogger.Error($"[곡 목록 주입] '{entry.Meta?.Title ?? entry.FolderName}' 사본의 ID 확보 실패로 주입을 취소합니다.");
                     DestroySafely(cloneGO);
                     return null;
                 }
 
-                // 4) C# 메모리에서 원본 래퍼를 복제(IL2CPP 호출 0회)한 뒤 메타데이터·커버를 채워 ApplyTo 1회만 수행한다.
+                // 3) C# 메모리에서 원본 래퍼를 복제(IL2CPP 호출 0회)한 뒤 메타데이터·커버를 채워 ApplyTo 1회만 수행한다.
                 var meta = entry.Meta;
                 var customCover = entry.LoadCoverSprite();
 
@@ -331,7 +304,7 @@ namespace DEFLATE_custom_chart.Hooks
                 }
                 cloneWrapper.ApplyTo(cloneBlock);
 
-                // 5) 커스텀 에셋 타겟 정보 및 O(1) 조회 인덱스 등록
+                // 4) 커스텀 에셋 타겟 정보 및 O(1) 조회 인덱스 등록
                 CustomSongLibrary.RegisterInjectedTrack(entry, cloneWrapper.UniqueID, cloneWrapper.AudioKey, cloneWrapper.VideoKey);
 
                 ModLog.Verbose($"  [사본 생성] 앨범 '{meta.Album}' / '{meta.Title}' (ID: {cloneWrapper.UniqueID}) ← 폴더 '{entry.FolderName}'");
@@ -344,6 +317,24 @@ namespace DEFLATE_custom_chart.Hooks
                 DestroySafely(cloneGO);
                 return null;
             }
+        }
+
+        /// <summary>사본에 숙주 곡과 다른 ID를 준다. 게임의 RegenerateID가 듣지 않으면 CUSTOM_&lt;Guid&gt;를 직접 넣고, 그래도 안 되면 null.</summary>
+        private static string AssignNewId(MainTrackListBlock block, string sourceId)
+        {
+            string ReadId(string fallback) => Il2CppReflectionHelper.GetValueResilient(block, () => block.uniqueID, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, fallback);
+            bool IsNew(string id) => !string.IsNullOrEmpty(id) && !string.Equals(id, sourceId, StringComparison.OrdinalIgnoreCase);
+
+            // 메서드명 변경 시 안전 가드 + 상속 체인 백업 리플렉션
+            Il2CppReflectionHelper.InvokeMethodResilient(block, () => block.RegenerateID(), "RegenerateID", MemberFallbacks.TrackBlock.RegenerateIdMethod);
+            string newId = ReadId(string.Empty);
+            if (IsNew(newId)) return newId;
+
+            string fallbackId = "CUSTOM_" + Guid.NewGuid().ToString("N");
+            MelonLogger.Warning($"[곡 목록 주입] RegenerateID 미작동 감지. 폴백 고유 ID를 직접 할당합니다: '{fallbackId}'");
+            Il2CppReflectionHelper.SetValueResilient(block, () => block.uniqueID = fallbackId, "uniqueID", MemberFallbacks.TrackBlock.UniqueId, fallbackId);
+            newId = ReadId(fallbackId);
+            return IsNew(newId) ? newId : null;
         }
     }
 }
