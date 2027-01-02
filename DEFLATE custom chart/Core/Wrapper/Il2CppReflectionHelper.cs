@@ -337,33 +337,13 @@ namespace DEFLATE_custom_chart.Core.Wrapper
 
         private static bool TryReadResolvedMember<T>(object target, ResolvedMember member, out T value)
         {
-            if (member.Property != null)
+            if (member.Property != null && TryReadProperty(target, member.Property, null, out value))
             {
-                try
-                {
-                    if (ValueConversionHelper.TryConvertValue(member.Property.GetValue(target), out value))
-                    {
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[GetValueResilient] 캐시 프로퍼티 '{member.Property.Name}' 읽기 실패 ({ex.GetType().Name})");
-                }
+                return true;
             }
-            if (member.Field != null)
+            if (member.Field != null && TryReadField(target, member.Field, null, out value))
             {
-                try
-                {
-                    if (ValueConversionHelper.TryConvertValue(member.Field.GetValue(target), out value))
-                    {
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[GetValueResilient] 캐시 필드 '{member.Field.Name}' 읽기 실패 ({ex.GetType().Name})");
-                }
+                return true;
             }
             value = default;
             return false;
@@ -376,17 +356,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             if (prop != null && prop.CanRead)
             {
                 memberFound = true;
-                try
+                if (TryReadProperty(target, prop, targetType, out value))
                 {
-                    if (ValueConversionHelper.TryConvertValue(prop.GetValue(target), out value))
-                    {
-                        resolved = new ResolvedMember { Property = prop };
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[GetValueResilient] 프로퍼티 '{targetType.Name}.{prop.Name}' 읽기 실패 ({ex.GetType().Name})");
+                    resolved = new ResolvedMember { Property = prop };
+                    return true;
                 }
             }
 
@@ -394,17 +367,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             if (field != null)
             {
                 memberFound = true;
-                try
+                if (TryReadField(target, field, targetType, out value))
                 {
-                    if (ValueConversionHelper.TryConvertValue(field.GetValue(target), out value))
-                    {
-                        resolved = new ResolvedMember { Field = field };
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[GetValueResilient] 필드 '{targetType.Name}.{field.Name}' 읽기 실패 ({ex.GetType().Name})");
+                    resolved = new ResolvedMember { Field = field };
+                    return true;
                 }
             }
 
@@ -413,37 +379,51 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             return false;
         }
 
-        private static bool TryWriteResolvedMember(object target, ResolvedMember member, object value)
+        private static bool TryReadProperty<T>(object target, PropertyInfo prop, Type ownerType, out T value)
         {
-            if (member.Property != null && member.Property.CanWrite)
+            try
             {
-                try
+                if (ValueConversionHelper.TryConvertValue(prop.GetValue(target), out value))
                 {
-                    if (ValueConversionHelper.TryAdaptValueForTargetType(value, member.Property.PropertyType, out object adapted))
-                    {
-                        member.Property.SetValue(target, adapted);
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[SetValueResilient] 캐시 프로퍼티 '{member.Property.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                    return true;
                 }
             }
-            if (member.Field != null && !member.Field.IsInitOnly && !member.Field.IsLiteral)
+            catch (Exception ex)
             {
-                try
+                string label = ownerType != null ? $"프로퍼티 '{ownerType.Name}.{prop.Name}'" : $"캐시 프로퍼티 '{prop.Name}'";
+                ModLog.Debug($"[GetValueResilient] {label} 읽기 실패 ({ex.GetType().Name})");
+            }
+            value = default;
+            return false;
+        }
+
+        private static bool TryReadField<T>(object target, FieldInfo field, Type ownerType, out T value)
+        {
+            try
+            {
+                if (ValueConversionHelper.TryConvertValue(field.GetValue(target), out value))
                 {
-                    if (ValueConversionHelper.TryAdaptValueForTargetType(value, member.Field.FieldType, out object adapted))
-                    {
-                        member.Field.SetValue(target, adapted);
-                        return true;
-                    }
+                    return true;
                 }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[SetValueResilient] 캐시 필드 '{member.Field.Name}' 쓰기 실패 ({ex.GetType().Name})");
-                }
+            }
+            catch (Exception ex)
+            {
+                string label = ownerType != null ? $"필드 '{ownerType.Name}.{field.Name}'" : $"캐시 필드 '{field.Name}'";
+                ModLog.Debug($"[GetValueResilient] {label} 읽기 실패 ({ex.GetType().Name})");
+            }
+            value = default;
+            return false;
+        }
+
+        private static bool TryWriteResolvedMember(object target, ResolvedMember member, object value)
+        {
+            if (member.Property != null && member.Property.CanWrite && TryWriteProperty(target, member.Property, null, value))
+            {
+                return true;
+            }
+            if (member.Field != null && !member.Field.IsInitOnly && !member.Field.IsLiteral && TryWriteField(target, member.Field, null, value))
+            {
+                return true;
             }
             return false;
         }
@@ -455,18 +435,10 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             if (prop != null && prop.CanWrite)
             {
                 memberFound = true;
-                try
+                if (TryWriteProperty(target, prop, targetType, value))
                 {
-                    if (ValueConversionHelper.TryAdaptValueForTargetType(value, prop.PropertyType, out object adapted))
-                    {
-                        prop.SetValue(target, adapted);
-                        resolved = new ResolvedMember { Property = prop };
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[SetValueResilient] 프로퍼티 '{targetType.Name}.{prop.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                    resolved = new ResolvedMember { Property = prop };
+                    return true;
                 }
             }
 
@@ -474,22 +446,50 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             if (field != null && !field.IsInitOnly && !field.IsLiteral)
             {
                 memberFound = true;
-                try
+                if (TryWriteField(target, field, targetType, value))
                 {
-                    if (ValueConversionHelper.TryAdaptValueForTargetType(value, field.FieldType, out object adapted))
-                    {
-                        field.SetValue(target, adapted);
-                        resolved = new ResolvedMember { Field = field };
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    ModLog.Debug($"[SetValueResilient] 필드 '{targetType.Name}.{field.Name}' 쓰기 실패 ({ex.GetType().Name})");
+                    resolved = new ResolvedMember { Field = field };
+                    return true;
                 }
             }
 
             resolved = null;
+            return false;
+        }
+
+        private static bool TryWriteProperty(object target, PropertyInfo prop, Type ownerType, object value)
+        {
+            try
+            {
+                if (ValueConversionHelper.TryAdaptValueForTargetType(value, prop.PropertyType, out object adapted))
+                {
+                    prop.SetValue(target, adapted);
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                string label = ownerType != null ? $"프로퍼티 '{ownerType.Name}.{prop.Name}'" : $"캐시 프로퍼티 '{prop.Name}'";
+                ModLog.Debug($"[SetValueResilient] {label} 쓰기 실패 ({ex.GetType().Name})");
+            }
+            return false;
+        }
+
+        private static bool TryWriteField(object target, FieldInfo field, Type ownerType, object value)
+        {
+            try
+            {
+                if (ValueConversionHelper.TryAdaptValueForTargetType(value, field.FieldType, out object adapted))
+                {
+                    field.SetValue(target, adapted);
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                string label = ownerType != null ? $"필드 '{ownerType.Name}.{field.Name}'" : $"캐시 필드 '{field.Name}'";
+                ModLog.Debug($"[SetValueResilient] {label} 쓰기 실패 ({ex.GetType().Name})");
+            }
             return false;
         }
 
