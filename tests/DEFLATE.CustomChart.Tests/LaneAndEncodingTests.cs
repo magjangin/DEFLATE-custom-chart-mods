@@ -479,6 +479,15 @@ namespace DEFLATE_custom_chart.Tests
         }
 
         [Fact]
+        public void BuildFileUri는_삼중슬래시_루트경로를_UNC호스트로_오판하지_않는다()
+        {
+            string uri = SongAssetRules.BuildFileUri("///hwa/song.ogg");
+            Assert.DoesNotContain("file://hwa/", uri);
+            Assert.StartsWith("file:///", uri);
+            Assert.EndsWith("/hwa/song.ogg", uri);
+        }
+
+        [Fact]
         public void TextDecoder_AppendLines는_4바이트_미만_및_빈_파일에도_안전하게_추가한다()
         {
             string path = Path.Combine(Path.GetTempPath(), "deflate-short-" + Guid.NewGuid().ToString("N") + ".txt");

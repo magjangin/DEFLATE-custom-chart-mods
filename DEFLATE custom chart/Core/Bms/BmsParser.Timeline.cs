@@ -524,11 +524,12 @@ namespace DEFLATE_custom_chart.Core.Bms
             double initialStart)
         {
             double bgmStart = initialStart;
-            if (bgmChannelLines == null) return bgmStart;
+            if (bgmChannelLines == null || bgmChannelLines.Count == 0) return bgmStart;
+            double? constantBpm = IsConstantBpmTimeline(chart.BpmEvents, out double cBpm) ? cBpm : (double?)null;
             foreach (var (measure, line) in bgmChannelLines)
             {
                 double tick = FirstObjectTick(line, measure, bgmKeys, measureStartTicks, noteWidth);
-                if (tick >= 0.0) bgmStart = Math.Min(bgmStart, CalculateTimeAtTick(tick, chart.BpmEvents));
+                if (tick >= 0.0) bgmStart = Math.Min(bgmStart, CalculateTimeAtTickCore(tick, chart.BpmEvents, constantBpm));
             }
             return bgmStart;
         }
