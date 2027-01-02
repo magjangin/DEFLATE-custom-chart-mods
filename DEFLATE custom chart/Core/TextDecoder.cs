@@ -216,8 +216,14 @@ namespace DEFLATE_custom_chart.Core
             return encoding != null;
         }
 
-        private static bool StartsWith(byte[] bytes, params byte[] mark) =>
-            bytes.Length >= mark.Length && bytes.AsSpan(0, mark.Length).SequenceEqual(mark);
+        private static bool StartsWith(byte[] bytes, byte b0, byte b1) =>
+            bytes.Length >= 2 && bytes[0] == b0 && bytes[1] == b1;
+
+        private static bool StartsWith(byte[] bytes, byte b0, byte b1, byte b2) =>
+            bytes.Length >= 3 && bytes[0] == b0 && bytes[1] == b1 && bytes[2] == b2;
+
+        private static bool StartsWith(byte[] bytes, byte b0, byte b1, byte b2, byte b3) =>
+            bytes.Length >= 4 && bytes[0] == b0 && bytes[1] == b1 && bytes[2] == b2 && bytes[3] == b3;
 
         /// <summary>
         /// Shift-JIS와 CP949는 서로의 바이트를 '오류 없이' 엉뚱한 글자로 읽는 일이 흔하다. 예전에는 파일 종류별 우선순위로 먼저 되는 쪽을
