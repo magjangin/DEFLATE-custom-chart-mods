@@ -183,7 +183,7 @@ namespace DEFLATE_custom_chart.Core
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackLevel = levelStr, "NowTrackLevel", MemberFallbacks.GameData.Level, levelStr);
             }
 
-            if (customCover != null && customCover.texture != null)
+            if (HwaAssetManager.HasLiveTexture(customCover))
             {
                 Il2CppReflectionHelper.SetValueResilient(gd, () => gd.NowTrackCover = customCover, "NowTrackCover", MemberFallbacks.GameData.Cover, customCover);
             }
@@ -198,6 +198,14 @@ namespace DEFLATE_custom_chart.Core
         // PNG 자켓 에셋 로딩
         // =========================================================================
 
+        /// <summary>스프라이트와 연결된 텍스처가 아직 살아 있는지 예외 없이 확인합니다(파괴된 Unity 객체 접근 방어).</summary>
+        internal static bool HasLiveTexture(Sprite sprite)
+        {
+            if (sprite == null) return false;
+            try { return sprite.texture != null; }
+            catch { return false; }
+        }
+
         public static Sprite LoadCoverSprite()
         {
             return Active?.LoadCoverSprite();
@@ -207,7 +215,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (targetImage == null) return false;
             var sprite = LoadCoverSprite();
-            if (sprite == null || sprite.texture == null) return false;
+            if (!HasLiveTexture(sprite)) return false;
 
             if (targetImage.sprite == sprite) return true; // 중복 재할당 및 깜빡임 방지
             targetImage.sprite = sprite;
@@ -218,7 +226,7 @@ namespace DEFLATE_custom_chart.Core
         {
             if (root == null) return;
             var sprite = LoadCoverSprite();
-            if (sprite == null || sprite.texture == null) return;
+            if (!HasLiveTexture(sprite)) return;
 
             var images = root.GetComponentsInChildren<Image>(true);
             if (images == null || images.Length == 0) return;

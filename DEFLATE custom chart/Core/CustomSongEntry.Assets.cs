@@ -15,7 +15,7 @@ namespace DEFLATE_custom_chart.Core
 
         public Sprite LoadCoverSprite()
         {
-            if (CoverSprite != null && CoverSprite.texture != null) return CoverSprite;
+            if (HwaAssetManager.HasLiveTexture(CoverSprite)) return CoverSprite;
             CoverSprite = null;
             if (string.IsNullOrEmpty(CoverFilePath) || !File.Exists(CoverFilePath)) return null;
 

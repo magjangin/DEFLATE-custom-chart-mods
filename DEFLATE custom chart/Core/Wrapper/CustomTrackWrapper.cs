@@ -179,7 +179,7 @@ namespace DEFLATE_custom_chart.Core.Wrapper
             WriteBlockMember(targetBlock, targetObj, b => b.NM_TrackKore_Key = NM_KoreKey, "NM_TrackKore_Key", MemberFallbacks.TrackBlock.NmKoreKey, NM_KoreKey);
             WriteBlockMember(targetBlock, targetObj, b => b.HD_TrackKore_Key = HD_KoreKey, "HD_TrackKore_Key", MemberFallbacks.TrackBlock.HdKoreKey, HD_KoreKey);
 
-            if (CoverSprite != null && CoverSprite.texture != null)
+            if (HwaAssetManager.HasLiveTexture(CoverSprite))
             {
                 WriteBlockMember(targetBlock, targetObj, b => b.TrackCover = CoverSprite, "TrackCover", MemberFallbacks.TrackBlock.Cover, CoverSprite);
             }
