@@ -340,16 +340,23 @@ namespace DEFLATE_custom_chart.Core
         // BGM (.wav, .mp3, .ogg) 에셋 코루틴 로딩 및 적용
         // =========================================================================
 
-        /// <summary>지정된 <see cref="AudioSource"/>에 커스텀 클립이 아직 재생 중이 아니면 교체·재생합니다.</summary>
+        /// <summary>지정된 <see cref="AudioSource"/>에 커스텀 클립이 아직 재생 중이 아니면 교체·재생합니다(파괴된 AudioSource 예외 격리).</summary>
         internal static void PlayClipOnSource(AudioSource targetAudioSource, AudioClip clip, bool forcePlay)
         {
             if (targetAudioSource == null || clip == null) return;
-            if (targetAudioSource.clip == clip && targetAudioSource.isPlaying) return;
+            try
+            {
+                if (targetAudioSource.clip == clip && targetAudioSource.isPlaying) return;
 
-            targetAudioSource.Stop();
-            targetAudioSource.clip = clip;
-            targetAudioSource.time = 0f;
-            if (forcePlay) targetAudioSource.Play();
+                targetAudioSource.Stop();
+                targetAudioSource.clip = clip;
+                targetAudioSource.time = 0f;
+                if (forcePlay) targetAudioSource.Play();
+            }
+            catch (Exception ex)
+            {
+                ModLog.Debug($"[HwaAssetManager] AudioSource 재생 적용 생략 ({ex.GetType().Name}): {ex.Message}");
+            }
         }
 
         /// <param name="onFailed">선택된 커스텀 곡이 없거나 BGM 로드에 실패했을 때 호출됩니다.</param>

@@ -65,9 +65,16 @@ namespace SignatureDumper
 
             if (Directory.Exists(_options.GameDirectory))
             {
-                foreach (var dataDir in Directory.GetDirectories(_options.GameDirectory, "*_Data"))
+                try
                 {
-                    dirs.Add(Path.Combine(dataDir, "Managed"));
+                    foreach (var dataDir in Directory.GetDirectories(_options.GameDirectory, "*_Data"))
+                    {
+                        dirs.Add(Path.Combine(dataDir, "Managed"));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Warning: failed to scan *_Data directories: {ex.Message}");
                 }
             }
 
