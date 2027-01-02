@@ -118,14 +118,8 @@ namespace DEFLATE_custom_chart.Core.Bms
             return true;
         }
 
-        private static bool IsAllZeros(string data, int start, int length)
-        {
-            for (int i = 0; i < length; i++)
-            {
-                if (data[start + i] != '0') return false;
-            }
-            return true;
-        }
+        private static bool IsAllZeros(string data, int start, int length) =>
+            IsAllZerosSpan(data.AsSpan(start, length));
 
         private static bool TryParse3Digits(string line, int startIndex, out int value)
         {
