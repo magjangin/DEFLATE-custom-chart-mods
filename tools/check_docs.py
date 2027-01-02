@@ -29,7 +29,7 @@ INLINE_LINK_RE = re.compile(r"!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*<?([^)\s>]+)>?
 REFERENCE_DEF_RE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+.*)?$")
 # 스킴 링크만 건너뛴다. `Foo.cs:42`(줄 번호)를 스킴으로 오인하지 않도록 `://` 또는 알려진 스킴만 본다.
 SCHEME_RE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://|mailto:|tel:|data:)", re.IGNORECASE)
-FENCE_RE = re.compile(r"^\s{0,3}(```|~~~)")
+FENCE_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
 INLINE_CODE_RE = re.compile(r"(`+)(.+?)\1")
 LINE_SUFFIX_RE = re.compile(r":\d+(?:-\d+)?$")
 HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -55,19 +55,34 @@ def list_markdown_files(root=ROOT):
     return sorted(found)
 
 
+class _FenceTracker:
+    """CommonMark 펜스 코드 블록 상태 추적기 (여는 길이 이상의 같은 문자로만 닫힘)."""
+
+    def __init__(self):
+        self._char = None
+        self._length = 0
+
+    def consume(self, line):
+        """이 줄이 코드 펜스 경계이거나 펜스 내부이면 True를 돌려준다."""
+        m = FENCE_RE.match(line)
+        if m:
+            marker, rest = m.group(1), m.group(2)
+            if self._char is None:
+                # 백틱 펜스의 info string에는 백틱이 올 수 없다(인라인 코드 줄 오인 방지).
+                if marker[0] != "`" or "`" not in rest:
+                    self._char, self._length = marker[0], len(marker)
+                    return True
+            elif marker[0] == self._char and len(marker) >= self._length and not rest.strip():
+                self._char, self._length = None, 0
+                return True
+        return self._char is not None
+
+
 def iter_links(text):
     """(줄 번호, 링크 대상)을 돌려준다. 코드 블록·인라인 코드는 건너뛴다."""
-    in_fence = False
-    fence_marker = None
+    fence = _FenceTracker()
     for lineno, line in enumerate(text.splitlines(), start=1):
-        fence = FENCE_RE.match(line)
-        if fence:
-            if not in_fence:
-                in_fence, fence_marker = True, fence.group(1)
-            elif fence.group(1) == fence_marker:
-                in_fence, fence_marker = False, None
-            continue
-        if in_fence:
+        if fence.consume(line):
             continue
         stripped = INLINE_CODE_RE.sub("", line)
         for m in INLINE_LINK_RE.finditer(stripped):
@@ -87,17 +102,9 @@ def heading_anchors(text):
     """문서의 모든 제목 앵커 집합 (중복 제목은 -1, -2 접미사)."""
     anchors = set()
     counts = {}
-    in_fence = False
-    fence_marker = None
+    fence = _FenceTracker()
     for line in text.splitlines():
-        fence = FENCE_RE.match(line)
-        if fence:
-            if not in_fence:
-                in_fence, fence_marker = True, fence.group(1)
-            elif fence.group(1) == fence_marker:
-                in_fence, fence_marker = False, None
-            continue
-        if in_fence:
+        if fence.consume(line):
             continue
         m = HEADING_RE.match(line)
         if not m:
