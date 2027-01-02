@@ -156,20 +156,16 @@ namespace SignatureDumper
             return Path.Combine(parts);
         }
 
+        private static bool IsInvalidFileNameChar(char c) =>
+            c < 0x20 || c is '<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*' || InvalidFileNameChars.Contains(c);
+
         private string SanitizeFileName(string fileName)
         {
             if (string.IsNullOrEmpty(fileName)) return "_";
             var sb = new StringBuilder(fileName.Length);
             foreach (char c in fileName)
             {
-                if (InvalidFileNameChars.Contains(c))
-                {
-                    sb.Append('_');
-                }
-                else
-                {
-                    sb.Append(c);
-                }
+                sb.Append(IsInvalidFileNameChar(c) ? '_' : c);
             }
             string cleaned = sb.ToString().TrimEnd('.', ' ');
             if (cleaned.Length == 0) return "_";
@@ -188,7 +184,7 @@ namespace SignatureDumper
                 writer.WriteLine($"// Total Types: {infos.Count}");
                 writer.WriteLine($"// ==========================================================================\n");
 
-                var groups = infos.GroupBy(i => i.Namespace).OrderBy(g => g.Key);
+                var groups = infos.GroupBy(i => i.Namespace).OrderBy(g => g.Key, StringComparer.Ordinal);
 
                 foreach (var group in groups)
                 {
@@ -249,7 +245,7 @@ namespace SignatureDumper
                     string ns = infos[i].Namespace;
                     nsCounts[ns] = nsCounts.TryGetValue(ns, out int c) ? c + 1 : 1;
                 }
-                foreach (var ns in nsCounts.OrderByDescending(g => g.Value))
+                foreach (var ns in nsCounts.OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal))
                 {
                     writer.WriteLine($"  - {ns.Key,-40} : {ns.Value} types");
                 }
