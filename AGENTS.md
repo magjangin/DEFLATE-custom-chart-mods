@@ -37,7 +37,7 @@ dotnet build -c Release -warnaserror -p:SkipDeploy=true
 dotnet build SignatureDumper/SignatureDumper.csproj -c Release
 dotnet run --project SignatureDumper -c Release --framework net8.0
 
-# 단위 테스트 (C# 408 / Python 55) · 훅 대조 · 게임 실행
+# 단위 테스트 (C# 413 / Python 57) · 훅 대조 · 게임 실행
 dotnet test tests/DEFLATE.CustomChart.Tests
 python -m unittest discover -s tools -p "test_*.py"
 python tools/check_hook_targets.py
