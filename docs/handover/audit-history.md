@@ -2306,3 +2306,20 @@
 - **청소:** `main`에 머지 완료된 로컬 브랜치 2개(`refactor/audit-10rounds-1231-p3`, `refactor/full-course-0101-p4`)를 `git branch -d`로 정리.
 - **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목(실기 검증 전 유지), `BmsControlFlow.cs`(8개 형제 모드 공용), `#BASE 62` 미지원, 의도된 이름 바인딩 5곳.
 - **확인:** 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시). `bump_version.py --check`(1.4.19), `check_docs.py`(242 링크), `check_hook_targets.py`(66훅 `64 OK / 2 SKIP / 문제 0건`), Release 빌드(`-warnaserror -p:SkipDeploy=true`)·`SignatureDumper`(`net8.0`) 경고 0/오류 0, C# **408/408**, Python **55/55**.
+
+## 143. 134차 심층 감사 기록 (2027-01-02, v1.4.20) — 10회차 풀코스 재실행(리팩토링·할당 최적화·결정론·도구 수정)
+
+- **한 일 (9커밋 + 9회차 점검만):**
+  - r1: `Core/ModConfig.cs` 경고 포매터 5종의 중복 조립 로직을 제네릭 `WarnList<T>` 헬퍼로 통합.
+  - r2: `Hooks/SongListHooks.cs` `MainTrackList_Start_Patch` 로깅을 `LogCustomTrackCatalog`로 분리하고 `DiffCtrl` 중복 외부 `try/catch` 정리.
+  - r3: `tools/check_docs.py` 펜스 코드 블록 상태 추적을 `_FenceTracker`로 통합하고 CommonMark 닫는 길이 규칙 적용.
+  - r4: `SignatureDumper/SignatureDumper.Writers.cs` `SanitizeFileName` 크로스플랫폼 문자 정제 보강 및 출력 정렬 결정론 확보(`StringComparer.Ordinal` + 타이브레이커).
+  - r5: `Core/Bms/BmsParser.LongNotes.cs` `GroupNotes`에 선택적 `Predicate<BmsNote> filter`를 추가해 `PairLongNotesFromLnChannels`/`PairLongNotes`의 불필요한 채널 리스트 할당 제거.
+  - r6: `Core/CustomSongLibrary.cs` `Scan()` 빈 루트 가드 및 `Core/SteamManifestParser.cs` 선두 UTF-8 BOM(`\uFEFF`) 방어.
+  - r7: `Core/Bms/BmsParser.cs` `DefaultSampleRate` 상수 통일 및 `Hooks/NoteHooks.cs` `NoteObject_Initialize_Patch` `ComputeSpeedMultiplier` 헬퍼 분리.
+  - r8: C# 회귀 테스트 5건(ACF BOM, `ModConfigParser` 왕복/충돌/조정, `ResolveLevel` 경계, LN 채널 필터, `#LNOBJ`+`5x` 공존) 및 Python 회귀 테스트 2건(중첩 펜스, 물결/백틱 info string) 추가.
+  - r9: 점검만, 수정 없음(모든 `.cs`/`.py`/`.ps1` 파일 600줄 미만, TODO/FIXME/HACK/XXX 0건, 잔여 `.bak`/`.tmp`/`.orig` 파일 0건).
+  - r10: 4개 언어 `README*.md` 테스트 수치를 `413/57`로 동기화.
+- **청소:** `main`에 머지 완료된 로컬 브랜치 `refactor/full-course-0102c-10r`을 `git branch -d`로 정리(`refactor/2026-12-31`은 미머지라 유지).
+- **고위험 보류(미수정):** `FavControl.PlayAudioWhenReady` `return false` 시 `__result`(`IEnumerator`)가 `null`인 항목, `BmsControlFlow.cs`(8개 형제 모드 공용), `#BASE 62` 미지원, 의도된 이름 바인딩 5곳.
+- **확인:** 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시). `bump_version.py --check`(1.4.20), `check_docs.py`(242 링크), `check_hook_targets.py`(66훅 `64 OK / 2 SKIP / 문제 0건`, `dump=FRESH`), Release 빌드(`-warnaserror -p:SkipDeploy=true`)·`SignatureDumper`(`net8.0`/`net472`) 경고 0/오류 0, C# **413/413**, Python **57/57**.

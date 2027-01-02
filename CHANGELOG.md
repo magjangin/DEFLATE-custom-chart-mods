@@ -2,6 +2,31 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.20] - 2027-01-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 리팩토링 (10회차 풀코스 재실행)
+- `Core/ModConfig.cs`: 경고 포매터 5종(`WarnUnknownKeys`, `WarnInvalidValues`, `WarnAdjustedValues`, `WarnUnreadableLines`, `WarnConflictingKeys`)의 중복 조립 로직을 제네릭 `WarnList<T>` 헬퍼로 통합했습니다(출력 문구 및 `MaxShown` 동작 불변).
+- `Hooks/SongListHooks.cs`: `MainTrackList_Start_Patch`의 커스텀 트랙 요약 로깅을 `LogCustomTrackCatalog`로 분리하고, `DiffCtrl_SelectNextDifficulty_Patch`/`SelectPreviousDifficulty_Patch`의 중복 외부 `try/catch`를 정리했습니다(`[HarmonyPatch]`·시그니처·의도된 이름 바인딩 불변).
+- `tools/check_docs.py`: `iter_links`/`heading_anchors`에 중복된 펜스 코드 블록 상태 추적을 `_FenceTracker`로 통합하고 CommonMark 닫는 펜스 길이 규칙(`len(marker) >= open_len`, 후행 공백만 허용, 백틱 info string 보호)을 적용했습니다.
+- `Core/Bms/BmsParser.cs`·`Hooks/NoteHooks.cs`: `ParseFile`/`Parse` 기본 샘플레이트 리터럴을 `DefaultSampleRate` 상수로 통일하고, `NoteObject_Initialize_Patch`의 속도 배율 계산을 `ComputeSpeedMultiplier` 헬퍼로 분리했습니다(계산식·`BlockSave`/`StartUpload`/`IsTrackUnlockedOrFree` 불변).
+
+### 수정 · 성능 최적화 · 안전성 보강
+- `Core/Bms/BmsParser.LongNotes.cs`: `GroupNotes`에 선택적 `Predicate<BmsNote> filter`를 추가해 `PairLongNotesFromLnChannels`·`PairLongNotes`가 무관한 채널 리스트를 불필요하게 할당·폐기하지 않도록 개선했습니다.
+- `Core/CustomSongLibrary.cs`: `Scan()` 단독 호출 시 `MelonEnvironment.GameRootDirectory`가 비어 있어도 `ArgumentNullException`이 나지 않도록 가드를 추가했습니다.
+- `Core/SteamManifestParser.cs`: `ReadAcfValue`가 첫 줄 선두 UTF-8 BOM(`\uFEFF`)을 건너뛰어 BOM 포함 `appmanifest_*.acf`의 첫 줄 키를 누락하지 않도록 보강했습니다.
+- `SignatureDumper/SignatureDumper.Writers.cs`: `SanitizeFileName`이 호스트 OS와 무관하게 Windows 금지 문자를 치환하도록 보강하고, `WriteCSharpSignatures`/`WriteSummaryText` 정렬에 `StringComparer.Ordinal` 및 동률 타이브레이커를 명시해 출력 결정론을 확보했습니다.
+
+### 테스트 & 문서
+- `tests/DEFLATE.CustomChart.Tests`(+5: ACF BOM, `ModConfigParser` 왕복·충돌·읽기 불가·조정 경고, `ResolveLevel` 경계, LN 채널/일반 단타 혼재 필터링, `#LNOBJ` + `5x` 공존) → **413/413** 통과.
+- `tools/test_check_docs.py`(+2: 중첩 펜스 닫는 길이 규칙, 물결 펜스·백틱 info string 경계) → Python **57/57** 통과.
+- 4개 언어 `README*.md` 및 `AGENTS.md` 테스트 수치를 `413/57`로 동기화했습니다.
+
+### 확인
+- 오프라인 빌드·단위 테스트 검증(이번 회차 실기 게임 실행 점검은 미실시).
+- `DEFLATE custom chart` Release(`-warnaserror -p:SkipDeploy=true`)·`SignatureDumper`(`net8.0`/`net472`) 경고 0/오류 0, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건` (`dump=FRESH`), `check_docs.py` 242개 링크 유효, `bump_version.py --check` 통과.
+
 ## [1.4.19] - 2027-01-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
