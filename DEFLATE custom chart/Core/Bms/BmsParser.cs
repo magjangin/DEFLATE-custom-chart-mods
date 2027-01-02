@@ -22,7 +22,8 @@ namespace DEFLATE_custom_chart.Core.Bms
         // 비정상 #XXX02 마디 배율로 GenerateBarLines가 무한 루프/OOM에 빠지는 것을 막는 상한
         private const float MaxMeasureLengthMultiplier = 64f;
 
-        private static readonly char[] WhitespaceChars = { ' ', '\t' };
+        // 전각 공백(일본어·한국어 입력)과 줄바꿈 없는 공백(웹에서 복사)도 이름과 값 사이의 빈칸이다
+        private static readonly char[] WhitespaceChars = { ' ', '\t', '\u3000', '\u00A0' };
 
         /// <summary>
         /// 이 곡의 BGM 파일 이름(경로도 됨). 지정하면 노트 채널에 놓인 BGM 오브젝트를 노트로 만들지 않고,
@@ -157,85 +158,76 @@ namespace DEFLATE_custom_chart.Core.Bms
             return Parse(content, targetSampleRate);
         }
 
-        /// <summary>
-        /// BMS 파일 전체 내용을 사전 스캔하여 노트 Value 폭(2글자 vs 3글자 확장)을 자동 감지합니다.
-        /// #WAV 외에도 무키음 차트의 3자리 #BPMxxx / #STOPxxx 정의가 있으면 3자리 확장 폭으로 인식합니다.
-        /// </summary>
-        public int DetectNoteValueWidth(string bmsContent)
-        {
-            if (string.IsNullOrEmpty(bmsContent)) return 2;
+        /// <summary>번호를 붙이는 지시어의 종류. 값이 올바른 정의만 번호 폭을 정하는 데 쓴다.</summary>
+        private enum SlotKind { None, Wav, Table }
 
+        /// <summary>
+        /// 파일 전체를 먼저 훑어 번호 글자 수(2 또는 3)를 정합니다.
+        /// 노트 폭은 <c>#WAV</c> 정의를 따르고, <c>#WAV</c>가 없는 무키음 차트만 3자리 <c>#BPMxxx</c>·<c>#STOPxxx</c>를 따릅니다.
+        /// 표(<c>#BPM</c>·<c>#STOP</c>) 폭은 따로 셉니다: <c>#WAV01</c> 차트에 <c>#BPM001</c>이 섞이면 전에는 노트까지 3자리로 읽어 모두 사라졌습니다.
+        /// </summary>
+        internal static (int Note, int Table) DetectIdWidths(string bmsContent)
+        {
+            if (string.IsNullOrEmpty(bmsContent)) return (2, 2);
+
+            int wavWidth = 0, tableWidth = 0;
             using (var reader = new StringReader(bmsContent))
             {
                 string line;
                 while ((line = reader.ReadLine()) != null)
                 {
-                    if (IsThreeCharNoteWidthDirective(line)) return 3;
+                    SlotKind kind = ReadSlotDefinition(line, out int keyLength);
+                    if (kind == SlotKind.Wav) wavWidth = Math.Max(wavWidth, keyLength);
+                    else if (kind == SlotKind.Table) tableWidth = Math.Max(tableWidth, keyLength);
                 }
             }
 
-            return 2; // 기본 2글자 ID
+            int noteWidth = Math.Max(2, wavWidth > 0 ? wavWidth : tableWidth);
+            return (noteWidth, Math.Max(noteWidth, tableWidth));
         }
 
-        private static bool IsThreeCharNoteWidthDirective(string line)
+        /// <summary><c>#WAVxx</c>·<c>#BPMxx</c>·<c>#STOPxx</c> 정의 줄이면 종류와 번호 글자 수(2·3)를 돌려줍니다. 값이 없거나 틀린 줄은 정의로 보지 않습니다.</summary>
+        private static SlotKind ReadSlotDefinition(string line, out int keyLength)
         {
+            keyLength = 0;
             int start = 0;
             while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
-            if (line.Length - start < 5 || line[start] != '#') return false;
+            if (line.Length - start < 5 || line[start] != '#') return SlotKind.None;
 
-            if (!TryMatchNoteWidthPrefix(line, start, out int prefixLen, out bool isBpmDirective, out bool isStopDirective))
-            {
-                return false;
-            }
+            int keyStart = start + MatchSlotPrefix(line, start, out bool isWav, out bool isStop);
+            if (keyStart == start) return SlotKind.None;
 
-            int keyStart = start + prefixLen;
-            int spaceIdx = line.IndexOfAny(WhitespaceChars, keyStart);
-            if (spaceIdx < 0) return false; // 값 없는 줄(#WAVXYZ/#BPMFOO/#STOPPER 등)은 3자리 정의로 보지 않는다
-            if (spaceIdx - keyStart != 3 || !IsAllAsciiAlphaNum(line, keyStart, 3)) return false;
+            int keyEnd = line.IndexOfAny(WhitespaceChars, keyStart);
+            if (keyEnd < 0) return SlotKind.None; // 값 없는 줄(#WAVXYZ/#BPMFOO/#STOPPER 등)은 정의로 보지 않는다
+            keyLength = keyEnd - keyStart;
+            if (keyLength is not (2 or 3) || !IsAllAsciiAlphaNum(line, keyStart, keyLength)) return SlotKind.None;
 
-            int valStart = spaceIdx;
-            while (valStart < line.Length && char.IsWhiteSpace(line[valStart])) valStart++;
-            if (valStart >= line.Length) return false;
-
-            if (isBpmDirective)
-            {
-                return TryParseBmsFloat(line.Substring(valStart), out float exBpm) && float.IsFinite(exBpm) && exBpm > 0f;
-            }
-            if (isStopDirective)
-            {
-                return TryParseBmsDouble(line.Substring(valStart), out double exStop) && double.IsFinite(exStop) && exStop > 0.0;
-            }
-            return true; // 확장 3글자 #WAV ID 감지
+            string value = line.Substring(keyEnd).Trim();
+            if (value.Length == 0) return SlotKind.None;
+            if (isWav) return SlotKind.Wav;
+            bool valid = isStop ? TryParsePositiveDouble(value, out _) : TryParsePositiveFloat(value, out _);
+            return valid ? SlotKind.Table : SlotKind.None;
         }
 
-        private static bool TryMatchNoteWidthPrefix(
-            string line, int start, out int prefixLen, out bool isBpmDirective, out bool isStopDirective)
+        /// <summary>번호가 붙는 지시어의 이름 길이(아니면 0). 이름만 비슷한 <c>#WAVCMD</c>·<c>#BPMMAX</c>와 번호 없는 <c>#BPM 150</c>은 뺀다.</summary>
+        private static int MatchSlotPrefix(string line, int start, out bool isWav, out bool isStop)
         {
-            prefixLen = 0;
-            isBpmDirective = false;
-            isStopDirective = false;
-
-            if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) == 0
-                && !IsNonSlotWavDirective(line, start))
+            isWav = isStop = false;
+            if (string.Compare(line, start, "#WAV", 0, 4, StringComparison.OrdinalIgnoreCase) == 0)
             {
-                prefixLen = 4;
-                return true;
+                isWav = true;
+                return IsNonSlotWavDirective(line, start) ? 0 : 4;
             }
-            if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) == 0
-                && line.Length > start + 4 && !char.IsWhiteSpace(line[start + 4]) && !IsBpmRangeDirective(line, start))
+            if (string.Compare(line, start, "#BPM", 0, 4, StringComparison.OrdinalIgnoreCase) == 0)
             {
-                prefixLen = 4;
-                isBpmDirective = true;
-                return true;
+                return char.IsWhiteSpace(line[start + 4]) || IsBpmRangeDirective(line, start) ? 0 : 4;
             }
-            if (string.Compare(line, start, "#STOP", 0, 5, StringComparison.OrdinalIgnoreCase) == 0
-                && line.Length > start + 5 && !char.IsWhiteSpace(line[start + 5]))
+            if (string.Compare(line, start, "#STOP", 0, 5, StringComparison.OrdinalIgnoreCase) == 0)
             {
-                prefixLen = 5;
-                isStopDirective = true;
-                return true;
+                isStop = true;
+                return line.Length <= start + 5 || char.IsWhiteSpace(line[start + 5]) ? 0 : 5;
             }
-            return false;
+            return 0;
         }
 
         /// <summary>
@@ -250,8 +242,9 @@ namespace DEFLATE_custom_chart.Core.Bms
             // #RANDOM/#IF·#SWITCH 갈래: 풀지 않으면 모든 갈래의 노트가 겹쳐 나온다. 늘 같은 갈래 하나만 남긴다.
             bmsContent = BmsControlFlow.Apply(bmsContent, out var branches);
 
-            int noteWidth = DetectNoteValueWidth(bmsContent);
+            (int noteWidth, int tableWidth) = DetectIdWidths(bmsContent);
             chart.Header.NoteValueWidth = noteWidth;
+            chart.Header.TableKeyWidth = tableWidth;
 
             var rawChannelData = new List<RawMeasureChannel>();
             var measureLengths = new Dictionary<int, float>();
@@ -269,7 +262,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             var measureStartTicks = CalculateMeasureStartTicks(measureLengths, maxMeasure);
 
             // BPM 변경 및 STOP 이벤트 목록 수집 및 틱 순서 정렬 (타임라인 통합 계산)
-            BuildBpmTimeline(chart, rawChannelData, measureStartTicks, noteWidth, diagnostics);
+            BuildBpmTimeline(chart, rawChannelData, measureStartTicks, tableWidth, diagnostics);
             diagnostics.AppendTo(chart);
 
             // 마디선 / 박자선 위치 계산 (인게임 라인바 주입용)

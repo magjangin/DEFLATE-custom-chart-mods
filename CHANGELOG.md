@@ -2,6 +2,17 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.18] - 2027-01-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 수정
+- `#WAV`는 두 글자 번호, `#BPM`·`#STOP`은 세 글자 번호를 쓰는 채보(또는 반대)에서 변속·정지가 통째로 빠지던 것을 고쳤습니다. 번호 폭을 노트용과 변속·정지용으로 따로 정합니다(`BmsParser.DetectIdWidths`).
+- BMS 머리줄의 이름과 값 사이가 전각 공백(　)이나 줄바꿈 없는 공백이면 그 줄을 못 읽던 것을 고쳤습니다.
+
+### 테스트 & 품질
+- 무작위로 만든 채보 3,000곡의 노트 시각이 따로 계산한 값과 모두 같습니다. `tests/DEFLATE.CustomChart.Tests` 405/405 통과.
+
 ## [1.4.17] - 2027-01-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.

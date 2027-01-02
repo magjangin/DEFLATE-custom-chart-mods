@@ -427,8 +427,8 @@ namespace DEFLATE_custom_chart.Tests
         public void Null_또는_빈_BMS_입력은_예외_없이_빈_차트를_반환한다()
         {
             var parser = new BmsParser();
-            Assert.Equal(2, parser.DetectNoteValueWidth(null));
-            Assert.Equal(2, parser.DetectNoteValueWidth(string.Empty));
+            Assert.Equal(2, BmsParser.DetectIdWidths(null).Note);
+            Assert.Equal(2, BmsParser.DetectIdWidths(string.Empty).Note);
             Assert.Empty(parser.Parse(null).Notes);
             Assert.Empty(parser.Parse(string.Empty).Notes);
         }
