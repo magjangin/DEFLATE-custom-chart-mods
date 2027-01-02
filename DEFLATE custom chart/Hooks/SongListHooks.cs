@@ -30,25 +30,7 @@ namespace DEFLATE_custom_chart.Hooks
                     // LogLevel >= 1에서만 커스텀 곡 요약을 기록한다(LogLevel=0에서는 래퍼 생성과 18개 IL2CPP 읽기도 생략).
                     if (ModLog.IsVerbose)
                     {
-                        int customCount = 0;
-                        for (int i = 0; i < __instance.tracks.Length; i++)
-                        {
-                            var track = __instance.tracks[i];
-                            if (!SongInjectorHooks.IsCustomBlock(track)) continue;
-
-                            customCount++;
-                            try
-                            {
-                                var wrapped = new CustomTrackWrapper(track);
-                                ModLog.Verbose($"  [커스텀 트랙 #{i + 1}] '{wrapped.Title}' / {wrapped.Artist} (앨범: '{wrapped.AlbumName}', ID: {wrapped.UniqueID}, ★{wrapped.EZ_Star}/{wrapped.NM_Star}/{wrapped.HD_Star})");
-                            }
-                            catch (Exception trackEx)
-                            {
-                                MelonLogger.Warning($"[곡 목록 스캔] 커스텀 트랙 #{i + 1} 로깅 중 예외: {trackEx.Message}");
-                            }
-                        }
-
-                        ModLog.Verbose($"[곡 목록 카탈로그] 총 {__instance.tracks.Length}곡 (커스텀 {customCount}곡)");
+                        LogCustomTrackCatalog(__instance.tracks);
                     }
 
                     // config.txt SmokeTest=1이면 첫 커스텀 곡을 자동 선택·플레이해 파이프라인 전체를 점검한다.
@@ -58,6 +40,29 @@ namespace DEFLATE_custom_chart.Hooks
                 {
                     MelonLogger.Warning($"[곡 목록 스캔] MainTrackList.Start 로깅 중 예외: {ex.Message}");
                 }
+            }
+
+            private static void LogCustomTrackCatalog(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<MainTrackListBlock> tracks)
+            {
+                int customCount = 0;
+                for (int i = 0; i < tracks.Length; i++)
+                {
+                    var track = tracks[i];
+                    if (!SongInjectorHooks.IsCustomBlock(track)) continue;
+
+                    customCount++;
+                    try
+                    {
+                        var wrapped = new CustomTrackWrapper(track);
+                        ModLog.Verbose($"  [커스텀 트랙 #{i + 1}] '{wrapped.Title}' / {wrapped.Artist} (앨범: '{wrapped.AlbumName}', ID: {wrapped.UniqueID}, ★{wrapped.EZ_Star}/{wrapped.NM_Star}/{wrapped.HD_Star})");
+                    }
+                    catch (Exception trackEx)
+                    {
+                        MelonLogger.Warning($"[곡 목록 스캔] 커스텀 트랙 #{i + 1} 로깅 중 예외: {trackEx.Message}");
+                    }
+                }
+
+                ModLog.Verbose($"[곡 목록 카탈로그] 총 {tracks.Length}곡 (커스텀 {customCount}곡)");
             }
         }
 
@@ -300,15 +305,7 @@ namespace DEFLATE_custom_chart.Hooks
 
             public static void Postfix(DiffCtrl __instance)
             {
-                try
-                {
-                    if (__instance == null) return;
-                    ApplyCustomDiffDisplay(__instance, logUpdate: true);
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[난이도 변경] SelectNextDifficulty 처리 중 예외: {ex.Message}");
-                }
+                ApplyCustomDiffDisplay(__instance, logUpdate: true);
             }
         }
 
@@ -319,15 +316,7 @@ namespace DEFLATE_custom_chart.Hooks
 
             public static void Postfix(DiffCtrl __instance)
             {
-                try
-                {
-                    if (__instance == null) return;
-                    ApplyCustomDiffDisplay(__instance, logUpdate: true);
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Warning($"[난이도 변경] SelectPreviousDifficulty 처리 중 예외: {ex.Message}");
-                }
+                ApplyCustomDiffDisplay(__instance, logUpdate: true);
             }
         }
     }
