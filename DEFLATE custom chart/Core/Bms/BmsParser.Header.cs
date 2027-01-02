@@ -196,7 +196,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         {
             if (line.StartsWith("#STOP", StringComparison.OrdinalIgnoreCase))
             {
-                ParseStopHeader(line, chart, noteWidth, diagnostics);
+                ParseStopHeader(line, chart, chart.Header.TableKeyWidth, diagnostics);
             }
             else if (line.StartsWith("#WAV", StringComparison.OrdinalIgnoreCase) && !IsNonSlotWavDirective(line, 0))
             {
@@ -207,7 +207,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
             // "#BPMxx 150" ➔ 확장 BPM 테이블 (08 채널용)
             else if (line.StartsWith("#BPM", StringComparison.OrdinalIgnoreCase) && !IsBpmRangeDirective(line, 0)
-                && TryExtractIndexedHeaderKeyValue(line, 4, noteWidth, out string bpmKey, out string bpmStr))
+                && TryExtractIndexedHeaderKeyValue(line, 4, chart.Header.TableKeyWidth, out string bpmKey, out string bpmStr))
             {
                 if (TryParsePositiveFloat(bpmStr, out float exBpm))
                 {
@@ -221,12 +221,12 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
         }
 
-        private void ParseStopHeader(string line, BmsChart chart, int noteWidth, BmsDiagnostics diagnostics)
+        private void ParseStopHeader(string line, BmsChart chart, int keyWidth, BmsDiagnostics diagnostics)
         {
             if (line.Length > 5 && !char.IsWhiteSpace(line[5]))
             {
                 // "#STOPxx 192" ➔ 확장 STOP 테이블 (09 채널용)
-                if (!TryExtractIndexedHeaderKeyValue(line, 5, noteWidth, out string stopKey, out string stopStr)) return;
+                if (!TryExtractIndexedHeaderKeyValue(line, 5, keyWidth, out string stopKey, out string stopStr)) return;
                 if (TryParsePositiveDouble(stopStr, out double exStop))
                 {
                     diagnostics.StopKeyWidths.Add(RawKeyLength(line, 5));
@@ -241,7 +241,7 @@ namespace DEFLATE_custom_chart.Core.Bms
             }
 
             // "#STOP 192" 단일 기본 정지값 (01 / 001 키로 등록)
-            string defaultKey = "01".PadLeft(noteWidth, '0');
+            string defaultKey = "01".PadLeft(keyWidth, '0');
             string defaultStr = ExtractHeaderValue(line, "#STOP").Trim('\"', '\'').Trim();
             if (TryParsePositiveDouble(defaultStr, out double defStop))
             {

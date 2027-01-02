@@ -269,9 +269,31 @@ namespace DEFLATE_custom_chart.Tests
         [InlineData("#STOP001 96", 3)]
         [InlineData("#WAVXYZ", 2)]
         [InlineData("#BPMMAX 200", 2)]
-        public void DetectNoteValueWidth는_리팩토링_후에도_확장_지시어를_정확히_구분한다(string line, int expectedWidth)
+        public void DetectIdWidths는_리팩토링_후에도_확장_지시어를_정확히_구분한다(string line, int expectedWidth)
         {
-            Assert.Equal(expectedWidth, new BmsParser().DetectNoteValueWidth(line));
+            Assert.Equal(expectedWidth, BmsParser.DetectIdWidths(line).Note);
+        }
+
+        [Theory]
+        [InlineData("#00008:001")] // 이름대로 3자리
+        [InlineData("#00008:01")]  // 편집기가 늘 2자리로 저장
+        public void 두자리_WAV_차트에_3자리_BPM_정의가_섞여도_노트가_사라지지_않는다(string change)
+        {
+            var chart = Parse("#BPM 120", "#WAV01 hihat.wav", "#BPM001 240", "#STOP001 96", change, "#00116:01", "#00209:001", "#00216:0001");
+
+            Assert.Equal(2, chart.Header.NoteValueWidth);
+            Assert.Equal(3, chart.Header.TableKeyWidth);
+            Assert.Equal(new[] { 1.0, 3.0 }, chart.Notes.ConvertAll(n => Math.Round(n.TimeSeconds, 6))); // 240 BPM 1초 마디, 2마디 앞 0.5초 정지 + 반 마디
+        }
+
+        [Theory]
+        [InlineData('\u3000')]
+        [InlineData('\u00A0')]
+        public void 전각_공백으로_띄운_헤더도_읽는다(char blank)
+        {
+            var chart = Parse($"#BPM{blank}160", $"#WAV01{blank}hihat.wav", $"#BPM01{blank}240", "#00108:01", "#00216:01");
+            Assert.Equal(160f, chart.Header.InitialBpm);
+            Assert.Equal(2.5, Assert.Single(chart.Notes).TimeSeconds, 6);
         }
 
         [Fact]

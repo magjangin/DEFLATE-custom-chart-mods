@@ -24,6 +24,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// </summary>
         public int NoteValueWidth { get; set; } = 2;
 
+        /// <summary><see cref="BpmTable"/>·<see cref="StopTable"/> 키의 글자 수. 2자리 <c>#WAV</c> 차트에 3자리 <c>#BPM001</c>이 섞이면 노트 폭보다 넓다.</summary>
+        public int TableKeyWidth { get; set; } = 2;
+
         /// <summary>
         /// 롱노트 타입 (#LNTYPE 1 등)
         /// </summary>
