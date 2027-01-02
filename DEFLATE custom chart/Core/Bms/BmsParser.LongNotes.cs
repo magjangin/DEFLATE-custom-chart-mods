@@ -66,11 +66,12 @@ namespace DEFLATE_custom_chart.Core.Bms
             chart.Warnings.Add($"같은 레인 같은 자리에 겹친 노트 {removed.Count}개를 뺌 (처음: {first.Measure.ToString(CultureInfo.InvariantCulture)}마디 {first.Channel}채널, {first.TimeSeconds.ToString("F3", CultureInfo.InvariantCulture)}초)");
         }
 
-        private static Dictionary<string, List<BmsNote>> GroupNotes(List<BmsNote> sortedNotes, Func<BmsNote, string> keySelector)
+        private static Dictionary<string, List<BmsNote>> GroupNotes(List<BmsNote> sortedNotes, Func<BmsNote, string> keySelector, Predicate<BmsNote> filter = null)
         {
             var grouped = new Dictionary<string, List<BmsNote>>(StringComparer.OrdinalIgnoreCase);
             foreach (var note in sortedNotes)
             {
+                if (filter != null && !filter(note)) continue;
                 string key = keySelector(note);
                 if (string.IsNullOrEmpty(key)) continue;
                 if (!grouped.TryGetValue(key, out var list))
@@ -83,8 +84,8 @@ namespace DEFLATE_custom_chart.Core.Bms
             return grouped;
         }
 
-        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByChannel(List<BmsNote> sortedNotes) =>
-            GroupNotes(sortedNotes, n => n.Channel);
+        private static Dictionary<string, List<BmsNote>> GroupSortedNotesByChannel(List<BmsNote> sortedNotes, Predicate<BmsNote> filter = null) =>
+            GroupNotes(sortedNotes, n => n.Channel, filter);
 
         private static Dictionary<string, List<BmsNote>> GroupSortedNotesByResolvedLane(List<BmsNote> sortedNotes) =>
             GroupNotes(sortedNotes, BmsLaneMapper.ResolveNoteLane);
@@ -108,9 +109,8 @@ namespace DEFLATE_custom_chart.Core.Bms
             HashSet<BmsNote> toRemove = null;
             int paired = 0, orphan = 0;
 
-            foreach (var kvp in GroupSortedNotesByChannel(chart.Notes))
+            foreach (var kvp in GroupSortedNotesByChannel(chart.Notes, n => BmsLaneMapper.IsLnChannel(n.Channel)))
             {
-                if (!BmsLaneMapper.IsLnChannel(kvp.Key)) continue;
                 PairLnChannel(kvp.Value, ref toRemove, ref paired, ref orphan);
             }
 
@@ -163,10 +163,9 @@ namespace DEFLATE_custom_chart.Core.Bms
             HashSet<BmsNote> toRemove = null;
             int paired = 0, orphanTails = 0;
 
-            foreach (var kvp in GroupSortedNotesByChannel(chart.Notes))
+            // 5x/6x LN 채널에서 이미 페어링된 Head가 우연히 #LNOBJ와 같은 NoteValue를 써도 고아 Tail로 삭제하지 않는다.
+            foreach (var kvp in GroupSortedNotesByChannel(chart.Notes, n => !BmsLaneMapper.IsLnChannel(n.Channel)))
             {
-                // 5x/6x LN 채널에서 이미 페어링된 Head가 우연히 #LNOBJ와 같은 NoteValue를 써도 고아 Tail로 삭제하지 않는다.
-                if (BmsLaneMapper.IsLnChannel(kvp.Key)) continue;
                 PairLnObjInChannel(kvp.Value, lnObjKey, ref toRemove, ref paired, ref orphanTails);
             }
 
