@@ -2272,3 +2272,8 @@
 - **한 일:** `info.txt` 이름표를 형제 모드 일곱 개가 같은 목록으로 읽게 맞췄다(중국어·일본어 제목·부제·아티스트, 시험 9건). `EnsureInGameCustomBgm`을 `AssignLoadedCustomBgm`·`SilenceHostAudio`·`OnInGameBgmLoaded`·`OnInGameBgmFailed`로, `SafePatcher.PatchAll`을 `TryCollectTypes`·`ApplyPatchClass`·`LogSummary`로 나누고 `Il2CppReflectionHelper`의 중복을 `TryCandidates<TMember>`로 합쳤다. 이전 판과 곡 정보·ACF 80,000건을 견줘, 새 이름표를 빼면 차이 0.
 - **주의:** 배포 없이 빌드만 하려면 `-p:SkipDeploy=true`를 쓴다. 다른 이름의 속성은 조용히 무시되고 게임 `Mods\`에 배포된다.
 - **확인:** `bump_version.py --check`, `check_docs.py`, Release 빌드 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과. 게시 전 `tools/smoke/run.py` 첫 회 PASS(노트 552개 주입, 드롭 0).
+
+## 139. 130차 심층 감사 기록 (2027-01-02, v1.4.16) — 긴 함수 분리와 덤프 도구 대조
+
+- **한 일:** `SmokeTest.SelectAndPlay`(118줄)를 `FindSongListUi`·`WaitUntilUiSettled`·`SelectUntilHeld`·`ConfirmPlay`로 나누고 함께 보는 값을 `SelectionRun`에 담았다. 단계가 실패하면 `run.Fail`이 `Stopped`를 세워 다음 단계로 가지 않는다. `CreateTrackBlock`의 ID 확보는 `AssignNewId`, 로딩 화면 표지는 `SetLoadingCover`, 로그는 `LogLoadingEntry`로 뺐다. `SignatureDumper`는 `Collect<T>`가 멤버 다섯 종류의 같은 반복을 맡는다.
+- **확인:** 덤프 도구 전후 출력 819개 파일 같음(기록 시각만 다름), `check_hook_targets.py` 66개 문제 0건, `bump_version.py --check`, `check_docs.py`, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과. @@DEFLATE@@

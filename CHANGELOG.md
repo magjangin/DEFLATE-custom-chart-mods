@@ -2,6 +2,18 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.16] - 2027-01-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 리팩토링
+- 플레이 동작은 그대로입니다. 무인 점검(`SmokeTest.SelectAndPlay`)을 네 단계로, 곡 주입(`CreateTrackBlock`)·로딩 화면(`ApplyLoadingUiMetadata`)을 작은 함수로 나눴습니다.
+- 개발용 `SignatureDumper`의 긴 함수 두 개와 형식 이름 조건문을 나누고 표로 바꿨습니다.
+
+### 테스트 & 품질
+- `SignatureDumper`로 뽑은 C# 파일 819개가 이전과 모두 같습니다. 훅 66개 대상 확인 문제 0건.
+- `tests/DEFLATE.CustomChart.Tests` 400개, Python 도구 시험 53개 통과.
+
 ## [1.4.15] - 2027-01-01
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
