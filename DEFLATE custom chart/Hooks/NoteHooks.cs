@@ -277,6 +277,23 @@ namespace DEFLATE_custom_chart.Hooks
                 }
             }
 
+            private static float ComputeSpeedMultiplier(ModConfig cfg, NoteObject note)
+            {
+                // Unity Mathf는 Il2CppInterop에서 IL2CPP 호출이므로 관리 코드 Math를 쓴다(노트마다 불리는 경로).
+                float minSpeed = Math.Max(0.1f, cfg.NoteSpeedChaosMin);
+                float maxSpeed = Math.Max(minSpeed, cfg.NoteSpeedChaosMax);
+
+                object rawNoteType = Il2CppReflectionHelper.GetValueResilient<object>(note, () => note.noteType, "noteType", MemberFallbacks.NoteObject.NoteType, null);
+                int noteTypeId = ValueConversionHelper.TryConvertValue(rawNoteType, out int parsedType) ? parsedType : 0;
+
+                int seed = cfg.NoteSpeedChaosPerLane
+                    ? unchecked(noteTypeId + 100)
+                    : unchecked(note.Note_Index + noteTypeId * 1000);
+
+                float speedMultiplier = DeterministicFloat01(seed) * (maxSpeed - minSpeed) + minSpeed;
+                return speedMultiplier <= 0f ? 1.0f : speedMultiplier;
+            }
+
             public static void Postfix(NoteObject __instance)
             {
                 try
@@ -284,20 +301,7 @@ namespace DEFLATE_custom_chart.Hooks
                     var cfg = ModConfig.Instance;
                     if (!cfg.NoteSpeedChaos || __instance == null) return;
 
-                    // Unity Mathf는 Il2CppInterop에서 IL2CPP 호출이므로 관리 코드 Math를 쓴다(노트마다 불리는 경로).
-                    float minSpeed = Math.Max(0.1f, cfg.NoteSpeedChaosMin);
-                    float maxSpeed = Math.Max(minSpeed, cfg.NoteSpeedChaosMax);
-
-                    object rawNoteType = Il2CppReflectionHelper.GetValueResilient<object>(__instance, () => __instance.noteType, "noteType", MemberFallbacks.NoteObject.NoteType, null);
-                    int noteTypeId = ValueConversionHelper.TryConvertValue(rawNoteType, out int parsedType) ? parsedType : 0;
-
-                    int seed = cfg.NoteSpeedChaosPerLane
-                        ? unchecked(noteTypeId + 100)
-                        : unchecked(__instance.Note_Index + noteTypeId * 1000);
-
-                    float speedMultiplier = DeterministicFloat01(seed) * (maxSpeed - minSpeed) + minSpeed;
-                    if (speedMultiplier <= 0f) speedMultiplier = 1.0f;
-
+                    float speedMultiplier = ComputeSpeedMultiplier(cfg, __instance);
                     float hitSample = __instance.moveEndSample;
                     float originalDuration = hitSample - __instance.moveStartSample;
                     if (originalDuration > 0f)

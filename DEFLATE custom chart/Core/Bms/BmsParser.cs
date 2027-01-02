@@ -136,7 +136,7 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>
         /// 파일 경로로부터 BMS 데이터를 파싱합니다.
         /// </summary>
-        public BmsChart ParseFile(string filePath, int targetSampleRate = 44100)
+        public BmsChart ParseFile(string filePath, int targetSampleRate = DefaultSampleRate)
         {
             if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             {
@@ -227,9 +227,9 @@ namespace DEFLATE_custom_chart.Core.Bms
         /// <summary>
         /// BMS 문자열 내용을 파싱하여 BmsChart 객체로 반환합니다.
         /// </summary>
-        public BmsChart Parse(string bmsContent, int targetSampleRate = 44100)
+        public BmsChart Parse(string bmsContent, int targetSampleRate = DefaultSampleRate)
         {
-            int safeSampleRate = targetSampleRate > 0 ? targetSampleRate : 44100;
+            int safeSampleRate = targetSampleRate > 0 ? targetSampleRate : DefaultSampleRate;
             var chart = new BmsChart { SampleRate = safeSampleRate };
             if (string.IsNullOrEmpty(bmsContent)) return chart;
 
