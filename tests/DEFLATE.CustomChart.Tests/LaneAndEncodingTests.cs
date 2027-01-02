@@ -506,5 +506,31 @@ namespace DEFLATE_custom_chart.Tests
                 if (File.Exists(path)) File.Delete(path);
             }
         }
+
+        [Fact]
+        public void TextDecoder_Decode는_5종_BOM과_짧은_바이트_경계를_정확히_구분한다()
+        {
+            Assert.Equal("A", TextDecoder.Decode(new byte[] { 0xFF, 0xFE, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00 }, TextDecoder.Preference.Chart, out string enc32Le));
+            Assert.Equal("utf-32le (BOM)", enc32Le);
+
+            Assert.Equal("A", TextDecoder.Decode(new byte[] { 0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x41 }, TextDecoder.Preference.Chart, out string enc32Be));
+            Assert.Equal("utf-32be (BOM)", enc32Be);
+
+            Assert.Equal("A", TextDecoder.Decode(new byte[] { 0xEF, 0xBB, 0xBF, 0x41 }, TextDecoder.Preference.Chart, out string enc8));
+            Assert.Equal("utf-8 (BOM)", enc8);
+
+            Assert.Equal("A", TextDecoder.Decode(new byte[] { 0xFF, 0xFE, 0x41, 0x00 }, TextDecoder.Preference.Chart, out string enc16Le));
+            Assert.Equal("utf-16le (BOM)", enc16Le);
+
+            Assert.Equal("A", TextDecoder.Decode(new byte[] { 0xFE, 0xFF, 0x00, 0x41 }, TextDecoder.Preference.Chart, out string enc16Be));
+            Assert.Equal("utf-16be (BOM)", enc16Be);
+
+            Assert.Equal("x", TextDecoder.Decode(new byte[] { 0x78 }, TextDecoder.Preference.Chart, out string enc1));
+            Assert.Equal("utf-8", enc1);
+            Assert.Equal("xy", TextDecoder.Decode(new byte[] { 0x78, 0x79 }, TextDecoder.Preference.Chart, out string enc2));
+            Assert.Equal("utf-8", enc2);
+            Assert.Equal("xyz", TextDecoder.Decode(new byte[] { 0x78, 0x79, 0x7A }, TextDecoder.Preference.Chart, out string enc3));
+            Assert.Equal("utf-8", enc3);
+        }
     }
 }

@@ -122,22 +122,18 @@ namespace DEFLATE_custom_chart.Core
             return all;
         }
 
-        private static int CountNear(List<int> source, List<int> targetSorted, int tol)
+        private static int CountNear(List<int> sourceSorted, List<int> targetSorted, int tol)
         {
             int count = 0;
-            for (int i = 0; i < source.Count; i++)
+            int j = 0;
+            int targetCount = targetSorted.Count;
+            for (int i = 0; i < sourceSorted.Count; i++)
             {
-                if (NearAny(targetSorted, source[i], tol)) count++;
+                long x = sourceSorted[i];
+                while (j < targetCount && targetSorted[j] < x - tol) j++;
+                if (j < targetCount && targetSorted[j] <= x + tol) count++;
             }
             return count;
-        }
-
-        private static bool NearAny(List<int> sorted, int x, int tol)
-        {
-            int idx = sorted.BinarySearch(x);
-            if (idx >= 0) return true;
-            idx = ~idx;
-            return (idx < sorted.Count && sorted[idx] - x <= tol) || (idx > 0 && x - sorted[idx - 1] <= tol);
         }
 
         private static void DumpLane(string name, LaneController lane)

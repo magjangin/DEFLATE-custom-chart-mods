@@ -516,5 +516,22 @@ namespace DEFLATE_custom_chart.Tests
             Assert.Equal(1, SongInfoParser.DetectChartDifficultyFromFileName("hard_dir/track_nm.bme"));
             Assert.Equal(-1, SongInfoParser.DetectChartDifficultyFromFileName(@"C:\hard_dir\chart.bms"));
         }
+
+        [Fact]
+        public void SongInfoParser_영상_제작자_키는_제작_단어가_있을_때만_BgaAuthor로_인식한다()
+        {
+            var info = SongInfoParser.Parse(new[]
+            {
+                "video : bg.mp4",
+                "movie : intro.mp4",
+                "artist : RealArtist",
+                "video_artist : VideoMaker"
+            });
+            Assert.Equal("RealArtist", info.Artist);
+            Assert.Equal("VideoMaker", info.BgaAuthor);
+
+            var ko = SongInfoParser.Parse(new[] { "영상 제작 : 코더" });
+            Assert.Equal("코더", ko.BgaAuthor);
+        }
     }
 }

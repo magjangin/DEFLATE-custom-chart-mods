@@ -383,6 +383,27 @@ public static class TargetMethodHook
         for key in ('\\"source\\"', '\\"sourceSha256\\"'):
             self.assertIn(key, text, "체커가 읽는 키를 SignatureDumper가 써야 함")
 
+    def test_return_type_of_does_not_corrupt_substring_in_return_type(self):
+        self.assertEqual(cht.return_type_of("public Player Play(int mode)", "Play"), "Player")
+        self.assertEqual(cht.return_type_of("private static StartInfo Start()", "Start"), "StartInfo")
+        self.assertEqual(cht.return_type_of("public virtual System.Boolean IsReady()", "IsReady"), "bool")
+
+    def test_dump_freshness_handles_oserror_while_hashing(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dump_dir = os.path.join(tmp, "Decompiled")
+            os.makedirs(dump_dir)
+            source = os.path.join(tmp, "Assembly-CSharp.dll")
+            with open(source, "wb") as f:
+                f.write(b"locked")
+            with open(os.path.join(dump_dir, cht.DUMP_INFO_NAME), "w", encoding="utf-8") as f:
+                json.dump({"source": source, "sourceSha256": "abc"}, f)
+            with mock.patch.object(cht, "file_sha256", side_effect=PermissionError("locked")):
+                result = cht.dump_freshness(dump_dir)
+            self.assertEqual(result["status"], "UNKNOWN")
+            self.assertIn("읽지 못해", result["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

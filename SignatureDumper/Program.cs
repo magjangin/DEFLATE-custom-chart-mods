@@ -77,7 +77,16 @@ namespace SignatureDumper
                 return;
             }
 
-            var csFiles = Directory.GetFiles(decompiledDir, "*.cs", SearchOption.AllDirectories);
+            string[] csFiles;
+            try
+            {
+                csFiles = Directory.GetFiles(decompiledDir, "*.cs", SearchOption.AllDirectories);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed to enumerate decompiled sources: {ex.Message}");
+                return;
+            }
             Console.WriteLine($"Scanning {csFiles.Length} decompiled C# source files...");
 
             var combinedPattern = new Regex(

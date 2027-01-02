@@ -19,6 +19,7 @@
 5. **릴리스 규칙:** `DeflateMod.Version`(`Core/DeflateMod.cs`), `Properties/AssemblyInfo.cs`, `CHANGELOG.md` 3곳 버전(+문서 현행 마커)을 `tools/bump_version.py`로 동기화한다. 패치 번호가 50에 도달·초과하면 마이너(중간) 버전을 올리고 패치를 0으로 롤오버한다(`python tools/bump_version.py --next`). GitHub 릴리스는 zip 금지, `.dll` 파일만 개별 첨부한다.
 6. **텍스트 편집 위생:** 셸 heredoc에 Python/C# 문자열을 넣으면 `\b`·`\r` 같은 이스케이프가 실제 제어 문자로 바뀔 수 있고(v1.1.27·v1.1.33·v1.1.34 작업 중 실제 발생), CRLF 파일을 LF 기준으로 치환하면 `\r\r\n`이 생긴다. 편집 스크립트는 파일로 작성해 실행하고 BOM·줄바꿈을 보존하며, `python -m unittest discover -s tools -p "test_*.py"`의 `test_repo_hygiene.py`(제어 문자·짝 없는 CR·`.ps1` BOM)로 확인한다.
 7. **게임 안 .NET은 Invariant 모드:** `string.Normalize`와 `new CultureInfo("…")`가 동작하지 않는다(예외도 없음). 글자 정규화는 `Core/TextNormalizer.cs`를 쓰고, 테스트 프로젝트의 `InvariantGlobalization`을 끄지 않는다([dead-ends.md](docs/handover/dead-ends.md) §5-24).
+8. **보호 구역 (Do-Not-Touch):** `[HarmonyPatch]` 대상 타입·메서드·시그니처, 패치 클래스명, `MelonInfo`/`MelonGame`, 훅 순서, 의도된 이름 바인딩 5곳(`PlayAudioWhenReady`, `UpdateSongDurationScrollbar`, `EnsureAudioSourceBound`, `BindAudioClipWhenReady`, `SetSelected`), `SafeGenerateStarImages`, `TextNormalizer`, `BlockSave`/`StartUpload`·`IsTrackUnlockedOrFree` 동작, `BmsControlFlow.cs`(8개 형제 모드 공용), BMS 타이밍·`BmsLaneMapper` 공식, `TargetSha256`/`dump-info.json` 검증을 임의로 변경하지 않는다.
 
 ---
 
@@ -29,11 +30,14 @@
 dotnet build -c Release
 dotnet build -c Release -p:GameDir="D:\SteamLibrary\steamapps\common\DEFLATE\"
 
+# 배포 없이 검증 빌드
+dotnet build -c Release -warnaserror -p:SkipDeploy=true
+
 # 시그니처 덤퍼 (--framework 필수)
 dotnet build SignatureDumper/SignatureDumper.csproj -c Release
 dotnet run --project SignatureDumper -c Release --framework net8.0
 
-# 단위 테스트 · 훅 대조 · 게임 실행
+# 단위 테스트 (C# 408 / Python 55) · 훅 대조 · 게임 실행
 dotnet test tests/DEFLATE.CustomChart.Tests
 python -m unittest discover -s tools -p "test_*.py"
 python tools/check_hook_targets.py

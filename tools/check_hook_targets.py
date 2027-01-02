@@ -184,8 +184,10 @@ def param_types_by_name(param_list):
 
 def return_type_of(decl, method):
     """덤프 선언 문자열에서 반환 타입(정규화)을 꺼낸다. 못 찾으면 None."""
-    head = decl.split("(", 1)[0]
-    tokens = head.replace(method, " ").split()
+    head = decl.split("(", 1)[0].strip()
+    head = re.sub(r"(?:<[^>]*>)?\s*$", "", head)
+    head = re.sub(r"\b" + re.escape(method) + r"\s*$", "", head)
+    tokens = head.split()
     modifiers = {"public", "private", "protected", "internal", "static", "virtual", "override",
                  "abstract", "sealed", "extern", "unsafe", "new", "async", "readonly"}
     candidates = [tok for tok in tokens if tok not in modifiers]
@@ -303,7 +305,11 @@ def dump_freshness(dump_dir=DUMP_DIR):
         return {"status": "UNKNOWN", "source": source, "message": f"{DUMP_INFO_NAME}에 source/sourceSha256 없음"}
     if not os.path.isfile(source):
         return {"status": "UNKNOWN", "source": source, "message": f"덤프 원본이 이 PC에 없어 비교하지 못함: {source}"}
-    if file_sha256(source).lower() != str(recorded).lower():
+    try:
+        current_sha = file_sha256(source)
+    except OSError as e:
+        return {"status": "UNKNOWN", "source": source, "message": f"덤프 원본을 읽지 못해 비교하지 못함: {source} ({e})"}
+    if current_sha.lower() != str(recorded).lower():
         return {"status": "STALE", "source": source,
                 "message": f"덤프 뒤에 원본이 바뀜(게임·MelonLoader 업데이트?): {source} — "
                            "`dotnet run --project SignatureDumper -c Release --framework net8.0`로 재덤프 후 다시 실행하세요."}

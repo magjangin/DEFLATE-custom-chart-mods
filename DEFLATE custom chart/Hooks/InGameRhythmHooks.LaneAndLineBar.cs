@@ -171,6 +171,22 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        private static void ReplaceLaneEvents(RhythmGameController instance, string trackID, LaneController lane, object[] sampleArgs, string source)
+        {
+            try
+            {
+                if (lane == null) return;
+                var events = BuildBmsLaneEvents(instance, trackID, lane, source);
+                if (events == null) return;
+
+                lane.ReplaceEvents(events, ResolveCurrentSample(instance, sampleArgs));
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"[{source}] Postfix 처리 중 예외 (trackID='{trackID}'): {ex.Message}");
+            }
+        }
+
         // 재시작/배속/드럼 모드 전환 등 레인 이벤트 재로드 경로에서 원본 차트로 되돌아가는 것을 방지한다.
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLaneEventsFromTrack))]
         public static class RhythmGameController_ReplaceLaneEventsFromTrack_Patch
@@ -181,18 +197,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LaneController>(__args);
-                try
-                {
-                    if (lane == null) return;
-                    var events = BuildBmsLaneEvents(__instance, trackID, lane, "ReplaceLaneEventsFromTrack");
-                    if (events == null) return;
-
-                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, null));
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Error($"[ReplaceLaneEventsFromTrack] Postfix 처리 중 예외 (trackID='{trackID}'): {ex.Message}");
-                }
+                ReplaceLaneEvents(__instance, trackID, lane, null, "ReplaceLaneEventsFromTrack");
             }
         }
 
@@ -205,18 +210,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LaneController>(__args);
-                try
-                {
-                    if (lane == null) return;
-                    var events = BuildBmsLaneEvents(__instance, trackID, lane, "ReplaceLaneEventsFromTrackAtSample");
-                    if (events == null) return;
-
-                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, __args));
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Error($"[ReplaceLaneEventsFromTrackAtSample] Postfix 처리 중 예외 (trackID='{trackID}'): {ex.Message}");
-                }
+                ReplaceLaneEvents(__instance, trackID, lane, __args, "ReplaceLaneEventsFromTrackAtSample");
             }
         }
 
@@ -383,6 +377,22 @@ namespace DEFLATE_custom_chart.Hooks
             }
         }
 
+        private static void ReplaceLineBarEvents(RhythmGameController instance, string trackID, LineBarController lane, object[] sampleArgs, string source)
+        {
+            try
+            {
+                if (lane == null) return;
+                var events = BuildBmsLineBarEvents(instance, lane, trackID, source);
+                if (events == null) return;
+
+                lane.ReplaceEvents(events, ResolveCurrentSample(instance, sampleArgs));
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Error($"[{source}] Postfix 처리 중 예외 (trackID='{trackID}'): {ex.Message}");
+            }
+        }
+
         // 재시작/재로드 경로에서 원본 beat 트랙으로 라인바가 되돌아가는 것을 막는다.
         [HarmonyPatch(typeof(RhythmGameController), nameof(RhythmGameController.ReplaceLineBarEventsFromTrack))]
         public static class RhythmGameController_ReplaceLineBarEventsFromTrack_Patch
@@ -393,18 +403,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LineBarController>(__args);
-                try
-                {
-                    if (lane == null) return;
-                    var events = BuildBmsLineBarEvents(__instance, lane, trackID, "ReplaceLineBarEventsFromTrack");
-                    if (events == null) return;
-
-                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, null));
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Error($"[ReplaceLineBarEventsFromTrack] Postfix 처리 중 예외 (trackID='{trackID}'): {ex.Message}");
-                }
+                ReplaceLineBarEvents(__instance, trackID, lane, null, "ReplaceLineBarEventsFromTrack");
             }
         }
 
@@ -417,18 +416,7 @@ namespace DEFLATE_custom_chart.Hooks
             {
                 string trackID = HookArgs.First<string>(__args);
                 var lane = HookArgs.First<LineBarController>(__args);
-                try
-                {
-                    if (lane == null) return;
-                    var events = BuildBmsLineBarEvents(__instance, lane, trackID, "ReplaceLineBarEventsFromTrackAtSample");
-                    if (events == null) return;
-
-                    lane.ReplaceEvents(events, ResolveCurrentSample(__instance, __args));
-                }
-                catch (Exception ex)
-                {
-                    MelonLogger.Error($"[ReplaceLineBarEventsFromTrackAtSample] Postfix 처리 중 예외 (trackID='{trackID}'): {ex.Message}");
-                }
+                ReplaceLineBarEvents(__instance, trackID, lane, __args, "ReplaceLineBarEventsFromTrackAtSample");
             }
         }
     }

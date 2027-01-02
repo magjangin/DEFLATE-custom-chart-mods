@@ -60,7 +60,7 @@ namespace DEFLATE_custom_chart.Hooks
                     null);
                 if (diffStarsCtrl != null) HwaAssetManager.SafeGenerateStarImages(diffStarsCtrl, targetStar);
 
-                if (customCover != null && customCover.texture != null)
+                if (HwaAssetManager.HasLiveTexture(customCover))
                 {
                     SetLoadingCover(instance, () => instance.NowTrackCover, "NowTrackCover", MemberFallbacks.LoadingUi.Cover, customCover);
                     SetLoadingCover(instance, () => instance.NowTrackCover_bg, "NowTrackCover_bg", MemberFallbacks.LoadingUi.CoverBg, customCover);
