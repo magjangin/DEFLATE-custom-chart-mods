@@ -76,6 +76,9 @@ namespace DEFLATE_custom_chart.Core
             return isAsciiLetter && (normalized.Length == 2 || normalized[2] == '/');
         }
 
+        private static bool IsUncPath(string normalized) =>
+            normalized.Length > 2 && normalized[0] == '/' && normalized[1] == '/' && normalized[2] != '/';
+
         /// <summary>로컬 파일 경로를 특수문자(#, % 등)가 안전하게 인코딩된 file:// URI로 변환합니다.</summary>
         /// <remarks>
         /// <c>new Uri(path).AbsoluteUri</c>는 쓰지 않습니다. 경로 안의 <c>%41</c> 같은 조각을 이스케이프로 보고 풀어 버려
@@ -89,7 +92,7 @@ namespace DEFLATE_custom_chart.Core
             bool isExtendedOrUnc = rawNormalized.StartsWith(ExtendedPathPrefix, StringComparison.Ordinal) ||
                                    rawNormalized.StartsWith(DevicePathPrefix, StringComparison.Ordinal);
             bool skipGetFullPath = isExtendedOrUnc ||
-                                   (!OperatingSystem.IsWindows() && (rawNormalized.StartsWith("//", StringComparison.Ordinal) || IsWindowsDrivePath(rawNormalized)));
+                                   (!OperatingSystem.IsWindows() && (IsUncPath(rawNormalized) || IsWindowsDrivePath(rawNormalized)));
             string normalized;
             if (skipGetFullPath)
             {
@@ -109,7 +112,7 @@ namespace DEFLATE_custom_chart.Core
             {
                 normalized = normalized.Substring(ExtendedPathPrefix.Length);
             }
-            bool isUnc = normalized.StartsWith("//", StringComparison.Ordinal);
+            bool isUnc = IsUncPath(normalized);
             string[] segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
             if (segments.Length == 0) return string.Empty;
             var builder = new System.Text.StringBuilder(isUnc ? "file:/" : "file://", normalized.Length + 16);

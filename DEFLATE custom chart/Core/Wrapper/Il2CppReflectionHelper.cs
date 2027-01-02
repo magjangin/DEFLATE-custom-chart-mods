@@ -63,7 +63,6 @@ namespace DEFLATE_custom_chart.Core.Wrapper
         }
 
         /// <summary>구조적 실패면 기록하고 경고 문구에 덧붙일 안내를, 아니면 빈 문자열을 돌려줍니다.</summary>
-        /// <summary>구조적 실패면 기록하고 경고 문구에 덧붙일 안내를, 아니면 빈 문자열을 돌려줍니다.</summary>
         private static string RecordDirectAccessFailure(object target, string memberName, char kind, Exception ex)
         {
             if (target == null || !IsStructuralFailure(ex) || string.IsNullOrEmpty(memberName)) return string.Empty;
