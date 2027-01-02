@@ -79,123 +79,116 @@ namespace SignatureDumper
 
         public void Dump()
         {
-            string assemblyPath = _options.TargetAssemblyPath;
-
-            if (string.IsNullOrEmpty(assemblyPath))
-            {
-                string il2cppPath = Path.Combine(_options.GameDirectory, "MelonLoader", "Il2CppAssemblies", "Assembly-CSharp.dll");
-                string managedPath = Directory.Exists(_options.GameDirectory)
-                    ? Directory.GetDirectories(_options.GameDirectory, "*_Data")
-                        .Select(dataDir => Path.Combine(dataDir, "Managed", "Assembly-CSharp.dll"))
-                        .FirstOrDefault(File.Exists)
-                    : null;
-
-                if (File.Exists(il2cppPath))
-                {
-                    assemblyPath = il2cppPath;
-                }
-                else if (managedPath != null)
-                {
-                    assemblyPath = managedPath;
-                }
-                else
-                {
-                    throw new FileNotFoundException($"Assembly-CSharp.dll not found in default paths: '{il2cppPath}' or '<GameDir>\\*_Data\\Managed\\Assembly-CSharp.dll'");
-                }
-            }
-
+            string assemblyPath = string.IsNullOrEmpty(_options.TargetAssemblyPath) ? FindGameAssembly() : _options.TargetAssemblyPath;
             Console.WriteLine($"[SignatureDumper] Target Assembly: {assemblyPath}");
-            string searchDir = Path.GetDirectoryName(assemblyPath);
-            var searchDirs = BuildSearchDirectories(searchDir);
 
-            ResolveEventHandler resolveHandler = (sender, args) =>
-            {
-                try
-                {
-                    var asmName = new AssemblyName(args.Name).Name + ".dll";
-                    for (int i = 0; i < searchDirs.Count; i++)
-                    {
-                        string path = Path.Combine(searchDirs[i], asmName);
-                        if (File.Exists(path))
-                        {
-                            return Assembly.LoadFrom(path);
-                        }
-                    }
-                }
-                catch { }
-                return null;
-            };
-
+            var searchDirs = BuildSearchDirectories(Path.GetDirectoryName(assemblyPath));
+            ResolveEventHandler resolveHandler = (sender, args) => LoadFromFirst(searchDirs, args.Name);
             AppDomain.CurrentDomain.AssemblyResolve += resolveHandler;
             try
             {
-                Assembly asm = Assembly.LoadFrom(assemblyPath);
-                Type[] types;
-
-                try
-                {
-                    types = asm.GetTypes();
-                }
-                catch (ReflectionTypeLoadException ex)
-                {
-                    types = ex.Types.Where(t => t != null).ToArray();
-                    Console.WriteLine($"[SignatureDumper] Warning: Loaded {types.Length} types with some unresolved dependencies.");
-                }
-
-                Console.WriteLine($"[SignatureDumper] Analyzing {types.Length} types...");
-
-                List<TypeSignatureInfo> infos = new List<TypeSignatureInfo>();
-
-                foreach (var type in types.OrderBy(t => t.Namespace).ThenBy(t => t.Name))
-                {
-                    try
-                    {
-                        infos.Add(AnalyzeType(type));
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine($"[SignatureDumper] Error analyzing type '{type.FullName}': {ex.Message}");
-                    }
-                }
-
+                var infos = AnalyzeTypes(LoadTypes(assemblyPath));
                 Directory.CreateDirectory(_options.OutputDirectory);
-                string asmBaseName = Path.GetFileNameWithoutExtension(assemblyPath);
-
-                if (_options.DumpCSharpSignatures)
-                {
-                    string csPath = Path.Combine(_options.OutputDirectory, $"{asmBaseName}_Signatures.cs");
-                    WriteCSharpSignatures(csPath, asmBaseName, infos);
-                    Console.WriteLine($"[SignatureDumper] Dumped single C# signature file to: {csPath}");
-                }
-
-                if (_options.DumpIndividualFiles)
-                {
-                    string decompileDir = Path.Combine(_options.OutputDirectory, _options.DecompileFolderName);
-                    if (WriteIndividualFiles(decompileDir, infos))
-                    {
-                        Console.WriteLine($"[SignatureDumper] Generated {infos.Count} individual C# files in folder: {decompileDir}");
-                        string infoPath = WriteDumpInfo(decompileDir, assemblyPath, infos.Count);
-                        Console.WriteLine($"[SignatureDumper] Recorded dump source (SHA256) to: {infoPath}");
-                    }
-                }
-
-                if (_options.DumpSummaryText)
-                {
-                    string summaryPath = Path.Combine(_options.OutputDirectory, $"{asmBaseName}_Summary.txt");
-                    WriteSummaryText(summaryPath, asmBaseName, infos);
-                    Console.WriteLine($"[SignatureDumper] Dumped Summary to: {summaryPath}");
-                }
-
-                if (_options.DumpJsonMetadata)
-                {
-                    string jsonPath = Path.Combine(_options.OutputDirectory, $"{asmBaseName}_Signatures.json");
-                    WriteJsonMetadata(jsonPath, infos);
-                    Console.WriteLine($"[SignatureDumper] Dumped JSON metadata to: {jsonPath}");
-                }
+                WriteOutputs(assemblyPath, infos);
             }
             finally
             {
                 AppDomain.CurrentDomain.AssemblyResolve -= resolveHandler;
+            }
+        }
+
+        private string FindGameAssembly()
+        {
+            string il2cppPath = Path.Combine(_options.GameDirectory, "MelonLoader", "Il2CppAssemblies", "Assembly-CSharp.dll");
+            if (File.Exists(il2cppPath)) return il2cppPath;
+
+            string managedPath = Directory.Exists(_options.GameDirectory)
+                ? Directory.GetDirectories(_options.GameDirectory, "*_Data")
+                    .Select(dataDir => Path.Combine(dataDir, "Managed", "Assembly-CSharp.dll"))
+                    .FirstOrDefault(File.Exists)
+                : null;
+            return managedPath
+                ?? throw new FileNotFoundException($"Assembly-CSharp.dll not found in default paths: '{il2cppPath}' or '<GameDir>\\*_Data\\Managed\\Assembly-CSharp.dll'");
+        }
+
+        private static Assembly LoadFromFirst(List<string> directories, string assemblyName)
+        {
+            try
+            {
+                string file = new AssemblyName(assemblyName).Name + ".dll";
+                string path = directories.Select(d => Path.Combine(d, file)).FirstOrDefault(File.Exists);
+                return path == null ? null : Assembly.LoadFrom(path);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static Type[] LoadTypes(string assemblyPath)
+        {
+            try
+            {
+                return Assembly.LoadFrom(assemblyPath).GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                var types = ex.Types.Where(t => t != null).ToArray();
+                Console.WriteLine($"[SignatureDumper] Warning: Loaded {types.Length} types with some unresolved dependencies.");
+                return types;
+            }
+        }
+
+        private List<TypeSignatureInfo> AnalyzeTypes(Type[] types)
+        {
+            Console.WriteLine($"[SignatureDumper] Analyzing {types.Length} types...");
+            var infos = new List<TypeSignatureInfo>();
+            foreach (var type in types.OrderBy(t => t.Namespace).ThenBy(t => t.Name))
+            {
+                try
+                {
+                    infos.Add(AnalyzeType(type));
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[SignatureDumper] Error analyzing type '{type.FullName}': {ex.Message}");
+                }
+            }
+            return infos;
+        }
+
+        private void WriteOutputs(string assemblyPath, List<TypeSignatureInfo> infos)
+        {
+            string asmBaseName = Path.GetFileNameWithoutExtension(assemblyPath);
+            string OutputPath(string suffix) => Path.Combine(_options.OutputDirectory, asmBaseName + suffix);
+
+            if (_options.DumpCSharpSignatures)
+            {
+                WriteCSharpSignatures(OutputPath("_Signatures.cs"), asmBaseName, infos);
+                Console.WriteLine($"[SignatureDumper] Dumped single C# signature file to: {OutputPath("_Signatures.cs")}");
+            }
+
+            if (_options.DumpIndividualFiles)
+            {
+                string decompileDir = Path.Combine(_options.OutputDirectory, _options.DecompileFolderName);
+                if (WriteIndividualFiles(decompileDir, infos))
+                {
+                    Console.WriteLine($"[SignatureDumper] Generated {infos.Count} individual C# files in folder: {decompileDir}");
+                    string infoPath = WriteDumpInfo(decompileDir, assemblyPath, infos.Count);
+                    Console.WriteLine($"[SignatureDumper] Recorded dump source (SHA256) to: {infoPath}");
+                }
+            }
+
+            if (_options.DumpSummaryText)
+            {
+                WriteSummaryText(OutputPath("_Summary.txt"), asmBaseName, infos);
+                Console.WriteLine($"[SignatureDumper] Dumped Summary to: {OutputPath("_Summary.txt")}");
+            }
+
+            if (_options.DumpJsonMetadata)
+            {
+                WriteJsonMetadata(OutputPath("_Signatures.json"), infos);
+                Console.WriteLine($"[SignatureDumper] Dumped JSON metadata to: {OutputPath("_Signatures.json")}");
             }
         }
 
@@ -273,93 +266,60 @@ namespace SignatureDumper
         {
             const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-            foreach (var field in type.GetFields(flags))
+            Collect(type, "field", type.GetFields(flags).Where(f => !f.IsSpecialName), info.Fields, DescribeField);
+            Collect(type, "property", type.GetProperties(flags), info.Properties, DescribeProperty);
+            Collect(type, "event", type.GetEvents(flags), info.Events, e => $"public event {GetTypeName(e.EventHandlerType)} {e.Name};");
+            Collect(type, "ctor", type.GetConstructors(flags), info.Constructors, c => $"{GetMethodAccess(c)} {info.Name}({FormatParameters(c)});");
+            Collect(type, "method", type.GetMethods(flags).Where(m => !m.IsSpecialName), info.Methods, DescribeMethod);
+        }
+
+        /// <summary>참조를 못 찾는 멤버 하나 때문에 타입 전체가 빠지지 않게, 실패한 멤버만 건너뛴다.</summary>
+        private static void Collect<T>(Type type, string kind, IEnumerable<T> members, List<string> output, Func<T, string> describe)
+            where T : MemberInfo
+        {
+            foreach (var member in members)
             {
                 try
                 {
-                    if (field.IsSpecialName) continue;
-                    string mods = GetFieldModifiers(field);
-                    string fType = GetTypeName(field.FieldType);
-                    string val = "";
-                    if (field.IsLiteral && !field.IsInitOnly)
-                    {
-                        try { val = $" = {FormatLiteral(field.GetRawConstantValue())}"; } catch { }
-                    }
-                    info.Fields.Add($"{mods} {fType} {field.Name}{val};");
+                    output.Add(describe(member));
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[SignatureDumper] Warning: skipped field '{type.FullName}.{field.Name}': {ex.GetType().Name}");
-                }
-            }
-
-            foreach (var prop in type.GetProperties(flags))
-            {
-                try
-                {
-                    string pType = GetTypeName(prop.PropertyType);
-                    var getMethod = prop.GetGetMethod(true);
-                    var setMethod = prop.GetSetMethod(true);
-
-                    string getStr = getMethod != null ? (getMethod.IsPublic ? "get; " : $"{GetMethodAccess(getMethod)} get; ") : "";
-                    string setStr = setMethod != null ? (setMethod.IsPublic ? "set; " : $"{GetMethodAccess(setMethod)} set; ") : "";
-                    string access = getMethod != null ? GetMethodAccess(getMethod) : (setMethod != null ? GetMethodAccess(setMethod) : "public");
-                    if ((getMethod ?? setMethod)?.IsStatic == true) access += " static";
-
-                    info.Properties.Add($"{access} {pType} {prop.Name} {{ {getStr}{setStr}}}");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[SignatureDumper] Warning: skipped property '{type.FullName}.{prop.Name}': {ex.GetType().Name}");
-                }
-            }
-
-            foreach (var ev in type.GetEvents(flags))
-            {
-                try
-                {
-                    string eType = GetTypeName(ev.EventHandlerType);
-                    info.Events.Add($"public event {eType} {ev.Name};");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[SignatureDumper] Warning: skipped event '{type.FullName}.{ev.Name}': {ex.GetType().Name}");
-                }
-            }
-
-            foreach (var ctor in type.GetConstructors(flags))
-            {
-                try
-                {
-                    string access = GetMethodAccess(ctor);
-                    string paramsStr = string.Join(", ", ctor.GetParameters().Select(FormatParameter));
-                    info.Constructors.Add($"{access} {info.Name}({paramsStr});");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[SignatureDumper] Warning: skipped ctor '{type.FullName}': {ex.GetType().Name}");
-                }
-            }
-
-            foreach (var method in type.GetMethods(flags))
-            {
-                try
-                {
-                    if (method.IsSpecialName) continue;
-                    string access = GetMethodAccess(method);
-                    string mods = GetMethodModifiers(method);
-                    string retType = GetTypeName(method.ReturnType);
-                    string paramsStr = string.Join(", ", method.GetParameters().Select(FormatParameter));
-                    string genArgs = method.IsGenericMethod ? $"<{string.Join(", ", method.GetGenericArguments().Select(t => t.Name))}>" : "";
-
-                    info.Methods.Add($"{access}{mods} {retType} {method.Name}{genArgs}({paramsStr});");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[SignatureDumper] Warning: skipped method '{type.FullName}.{method.Name}': {ex.GetType().Name}");
+                    Console.WriteLine($"[SignatureDumper] Warning: skipped {kind} '{type.FullName}.{member.Name}': {ex.GetType().Name}");
                 }
             }
         }
+
+        private string DescribeField(FieldInfo field)
+        {
+            string value = "";
+            if (field.IsLiteral && !field.IsInitOnly)
+            {
+                try { value = $" = {FormatLiteral(field.GetRawConstantValue())}"; } catch { }
+            }
+            return $"{GetFieldModifiers(field)} {GetTypeName(field.FieldType)} {field.Name}{value};";
+        }
+
+        private string DescribeProperty(PropertyInfo prop)
+        {
+            var getter = prop.GetGetMethod(true);
+            var setter = prop.GetSetMethod(true);
+            string Accessor(MethodInfo method, string keyword)
+                => method == null ? "" : method.IsPublic ? $"{keyword}; " : $"{GetMethodAccess(method)} {keyword}; ";
+
+            var first = getter ?? setter;
+            string access = first != null ? GetMethodAccess(first) : "public";
+            if (first?.IsStatic == true) access += " static";
+            return $"{access} {GetTypeName(prop.PropertyType)} {prop.Name} {{ {Accessor(getter, "get")}{Accessor(setter, "set")}}}";
+        }
+
+        private string DescribeMethod(MethodInfo method)
+        {
+            string genArgs = method.IsGenericMethod ? $"<{string.Join(", ", method.GetGenericArguments().Select(t => t.Name))}>" : "";
+            return $"{GetMethodAccess(method)}{GetMethodModifiers(method)} {GetTypeName(method.ReturnType)} {method.Name}{genArgs}({FormatParameters(method)});";
+        }
+
+        private string FormatParameters(MethodBase method) => string.Join(", ", method.GetParameters().Select(FormatParameter));
 
         private string FormatParameter(ParameterInfo p)
         {
@@ -444,28 +404,21 @@ namespace SignatureDumper
             return string.Join("+", chain);
         }
 
+        private static readonly Dictionary<Type, string> CSharpKeywords = new Dictionary<Type, string>
+        {
+            [typeof(void)] = "void", [typeof(bool)] = "bool", [typeof(char)] = "char", [typeof(string)] = "string", [typeof(object)] = "object",
+            [typeof(byte)] = "byte", [typeof(sbyte)] = "sbyte", [typeof(short)] = "short", [typeof(ushort)] = "ushort",
+            [typeof(int)] = "int", [typeof(uint)] = "uint", [typeof(long)] = "long", [typeof(ulong)] = "ulong",
+            [typeof(float)] = "float", [typeof(double)] = "double", [typeof(decimal)] = "decimal",
+        };
+
         private string GetTypeName(Type t) => GetTypeName(t, qualifyIl2CppSystem: true);
 
         /// <param name="qualifyIl2CppSystem">false면 선언부(타입 자신의 이름)용으로 네임스페이스를 붙이지 않는다.</param>
         private string GetTypeName(Type t, bool qualifyIl2CppSystem)
         {
             if (t == null) return "void";
-            if (t == typeof(void)) return "void";
-            if (t == typeof(int)) return "int";
-            if (t == typeof(uint)) return "uint";
-            if (t == typeof(long)) return "long";
-            if (t == typeof(ulong)) return "ulong";
-            if (t == typeof(short)) return "short";
-            if (t == typeof(ushort)) return "ushort";
-            if (t == typeof(byte)) return "byte";
-            if (t == typeof(sbyte)) return "sbyte";
-            if (t == typeof(char)) return "char";
-            if (t == typeof(bool)) return "bool";
-            if (t == typeof(float)) return "float";
-            if (t == typeof(double)) return "double";
-            if (t == typeof(decimal)) return "decimal";
-            if (t == typeof(string)) return "string";
-            if (t == typeof(object)) return "object";
+            if (CSharpKeywords.TryGetValue(t, out string keyword)) return keyword;
 
             if (t.IsGenericParameter) return t.Name;
             if (t.IsByRef) return GetTypeName(t.GetElementType());
