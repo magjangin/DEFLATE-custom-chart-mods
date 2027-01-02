@@ -533,5 +533,44 @@ namespace DEFLATE_custom_chart.Tests
             var ko = SongInfoParser.Parse(new[] { "영상 제작 : 코더" });
             Assert.Equal("코더", ko.BgaAuthor);
         }
+
+        [Fact]
+        public void SteamManifestParser_UTF8_BOM으로_시작하는_첫줄_키를_정확히_읽는다()
+        {
+            Assert.Equal("27472588", SteamManifestParser.ReadAcfValue("\uFEFF\"buildid\"\t\t\"27472588\"\n", "buildid"));
+            Assert.Equal("4", SteamManifestParser.ReadAcfValue("\uFEFF\"StateFlags\" \"4\"\r\n\"buildid\" \"1\"", "StateFlags"));
+            Assert.Null(SteamManifestParser.ReadAcfValue("\uFEFF", "buildid"));
+        }
+
+        [Fact]
+        public void ModConfigParser_BuildConfigLines_왕복과_충돌_및_읽기불가_경고를_정확히_기록한다()
+        {
+            var values = new ModConfigParser.ConfigValues { AutoPlay = true, LogLevel = 1, NoteSwaySpeed = 1.25f };
+            var built = ModConfigParser.BuildConfigLines(values);
+            var roundTrip = ModConfigParser.ParseLines(built);
+            Assert.Empty(roundTrip.UnknownKeys);
+            Assert.Empty(roundTrip.InvalidValues);
+            Assert.Empty(roundTrip.UnreadableLines);
+            Assert.Empty(roundTrip.ConflictingKeys);
+            Assert.True(roundTrip.Values.AutoPlay);
+            Assert.Equal(1, roundTrip.Values.LogLevel);
+            Assert.Equal(1.25f, roundTrip.Values.NoteSwaySpeed, 3);
+
+            var messy = ModConfigParser.ParseLines(new[] { "AutoPlay 1", "LogLevel=0", "LogLevel=9" });
+            Assert.Single(messy.UnreadableLines);
+            Assert.Equal(new[] { ("LogLevel", "9") }, messy.ConflictingKeys);
+            Assert.Equal(new[] { ("LogLevel", "9", "2") }, messy.AdjustedValues);
+            Assert.Equal(2, messy.Values.LogLevel);
+        }
+
+        [Fact]
+        public void SongInfoParser_ResolveLevel은_기본값1과_상한초과_및_음수를_올바르게_폴백한다()
+        {
+            Assert.Equal(12, SongInfoParser.ResolveLevel(12, 5, 8));
+            Assert.Equal(10, SongInfoParser.ResolveLevel(null, 10, 8));
+            Assert.Equal(8, SongInfoParser.ResolveLevel(null, 1, 8));
+            Assert.Equal(8, SongInfoParser.ResolveLevel(null, SongInfoParser.MaxLevel + 1, 8));
+            Assert.Equal(8, SongInfoParser.ResolveLevel(null, -3, 8));
+        }
     }
 }

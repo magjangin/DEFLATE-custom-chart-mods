@@ -62,6 +62,31 @@ class CheckDocsTests(unittest.TestCase):
         self.assertEqual(checked, 1)
         self.assertEqual(broken, [("Foo.cs:42", "대상 없음")])
 
+    def test_nested_fence_requires_matching_or_longer_closer(self):
+        broken, checked = self._check(
+            "````markdown\n"
+            "```\n"
+            "[안쪽](missing/inner.md)\n"
+            "```\n"
+            "``` trailing\n"
+            "[아직안쪽](missing/still-inner.md)\n"
+            "# 펜스안제목\n"
+            "````\n"
+            "[밖](docs/missing.md)\n"
+            "[펜스링크](#펜스안제목)\n")
+        self.assertEqual(checked, 2)
+        self.assertEqual(broken, [("docs/missing.md", "대상 없음"), ("#펜스안제목", "앵커 없음")])
+
+    def test_tilde_fence_and_backtick_info_string_edge_cases(self):
+        broken, checked = self._check(
+            "~~~\n"
+            "```\n"
+            "[물결안](missing/tilde.md)\n"
+            "~~~~\n"
+            "```text`not-fence [진짜링크](docs/missing.md)\n")
+        self.assertEqual(checked, 1)
+        self.assertEqual(broken, [("docs/missing.md", "대상 없음")])
+
     def test_repository_docs_have_no_broken_links(self):
         broken, checked = cd.check()
         self.assertEqual(broken, [], "깨진 문서 링크")
