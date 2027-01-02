@@ -2,6 +2,22 @@
 
 버전 기준은 `DEFLATE custom chart/Core/DeflateMod.cs`의 `DeflateMod.Version`입니다. 릴리즈는 `tools/release.ps1`이 이 값과 이 파일 최상단 `## [버전]`, `Properties/AssemblyInfo.cs`가 같은지 확인한 뒤 만듭니다.
 
+## [1.4.17] - 2027-01-02
+
+기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.
+
+### 수정 & 개선
+- `SongAssetRules.BuildFileUri`: `///hwa/song.ogg`처럼 슬래시 3개 이상으로 시작하는 경로를 UNC 호스트(`file://hwa/...`)로 오판하던 경계 조건을 `IsUncPath`로 수정했습니다(회귀 테스트 1건 추가).
+- `BmsParser.FindEarliestBgmChannelTime`: BGM 01채널 줄이 여러 개일 때 `IsConstantBpmTimeline`을 매번 재스캔하지 않도록 1회 계산 후 `CalculateTimeAtTickCore`로 전달합니다.
+- `Il2CppReflectionHelper.RecordDirectAccessFailure`의 중복 `<summary>` 주석을 제거했습니다.
+
+### 리팩토링
+- 600줄 초과 파일 2개(`SmokeTest.cs` 608줄, `BmsParserEdgeCaseTests.cs` 665줄)를 각각 `partial` 파일(`SmokeTest.Selection.cs`, `BmsParserEdgeCaseTests.Extended.cs`)로 분할해 저장소 내 모든 C# 파일을 600줄 이하로 정리했습니다.
+
+### 테스트 & 품질
+- 2026-12-31 Linux CI 실패 건(`TextDecoderTests.BuildFileUri는_확장경로_UNC_퍼센트리터럴_구분자전용_경계를_안전하게_처리한다`)은 `0ea7cb5`·`f9e3e1e`에서 수정 및 `windows-latest` 러너 전환(`f55df12`) 완료됨을 재확인했습니다.
+- `tests/DEFLATE.CustomChart.Tests` 401/401 통과(+1), Python 도구 시험 53/53 통과, `check_docs.py` 242개 링크 유효, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건` (`dump=FRESH`), Release 모드 빌드·`SignatureDumper`(`net8.0`) 경고 0/오류 0. 인게임 실행은 생략.
+
 ## [1.4.16] - 2027-01-02
 
 기준 게임 빌드는 그대로입니다: DEFLATE **1.2** (Steam Build `27472588`), Unity `2022.3.62f2`, MelonLoader **0.7.5**.

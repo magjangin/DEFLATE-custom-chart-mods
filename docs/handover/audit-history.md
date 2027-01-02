@@ -2277,3 +2277,9 @@
 
 - **한 일:** `SmokeTest.SelectAndPlay`(118줄)를 `FindSongListUi`·`WaitUntilUiSettled`·`SelectUntilHeld`·`ConfirmPlay`로 나누고 함께 보는 값을 `SelectionRun`에 담았다. 단계가 실패하면 `run.Fail`이 `Stopped`를 세워 다음 단계로 가지 않는다. `CreateTrackBlock`의 ID 확보는 `AssignNewId`, 로딩 화면 표지는 `SetLoadingCover`, 로그는 `LogLoadingEntry`로 뺐다. `SignatureDumper`는 `Collect<T>`가 멤버 다섯 종류의 같은 반복을 맡는다.
 - **확인:** 덤프 도구 전후 출력 819개 파일 같음(기록 시각만 다름), `check_hook_targets.py` 66개 문제 0건, `bump_version.py --check`, `check_docs.py`, `tests/DEFLATE.CustomChart.Tests` 400/400, `tools` Python 시험 53건 통과. 커스텀 곡을 자동으로 연주해 통과(노트 552개 주입, 빠진 노트 0개).
+
+## 140. 131차 심층 감사 기록 (2027-01-02, v1.4.17) — 4차 풀코스 감사 (조기 종료: 2연속 무변경)
+
+- **한 일:** 1회차에서 `SongAssetRules.BuildFileUri`가 `///hwa/song.ogg` 같은 3개 이상 슬래시 경로를 UNC 호스트로 오판하는 경계 버그를 `IsUncPath`로 수정하고 회귀 테스트를 추가했으며, `BmsParser.FindEarliestBgmChannelTime`의 `IsConstantBpmTimeline` 반복 호출을 1회 계산으로 줄이고 `Il2CppReflectionHelper` 중복 `<summary>` 주석을 제거했다. 2회차에서 600줄 초과 파일(`SmokeTest.cs` 608줄 → `SmokeTest.cs` + `SmokeTest.Selection.cs`, `BmsParserEdgeCaseTests.cs` 665줄 → `BmsParserEdgeCaseTests.cs` + `BmsParserEdgeCaseTests.Extended.cs`)을 동작 변경 없이 `partial` 분할했다. 3·4회차 정적 패턴·`IDisposable`·`check_hook_targets.py --json`·이름 바인딩 인벤토리 점검에서 추가 실질 변경 사항이 없어 2회 연속 무변경으로 조기 종료했다.
+- **CI 실패 건 재확인:** 2026-12-31 Linux 러너에서 실패했던 `BuildFileUri는_확장경로_UNC_퍼센트리터럴_구분자전용_경계를_안전하게_처리한다`는 `0ea7cb5`·`f9e3e1e`에서 이미 수정되었고 `.github/workflows/offline-tests.yml`도 `windows-latest`로 전환(`f55df12`) 완료됨.
+- **확인:** `bump_version.py --check` 통과(1.4.17), `check_docs.py` 242개 링크 유효, `check_hook_targets.py` 66훅 `64 OK / 2 SKIP / 문제 0건` (`dump=FRESH`), Release 모드 빌드(`-warnaserror -p:SkipDeploy=true`) 및 `SignatureDumper`(`net8.0`) 경고 0/오류 0, `tests/DEFLATE.CustomChart.Tests` 401/401 통과(+1), `tools` Python 단위 테스트 53건 OK. 인게임 실행은 생략.
